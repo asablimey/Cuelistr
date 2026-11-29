@@ -8,11 +8,15 @@
  * the master grid show up on the very next poll, even for the song playing now.
  *
  * Row shape:
- *   { id, song, artist, spotifyId, youtubeId, startMs, enabled, nsfw,
+ *   { id, song, artist, spotifyId, youtubeId, startMs, enabled, rating,
  *     isrc, notes, updatedAt }
  *   enabled = the sheet's "Video ON/OFF" column.
- *   nsfw    = the sheet's "NSFW YES/NO" column: 'yes' | 'no' | '' (not set).
- *             Family mode only plays rows marked 'no'; a blank is NOT treated as safe.
+ *   rating  = the sheet's "Age rating" column: 'g' | '13' | '16' | '18' | '' (not set),
+ *             shown as G, 13+, 16+, 18+. An event can set the highest rating it allows;
+ *             a video rated above that is blocked, and a blank (unrated) row is NOT
+ *             treated as safe, so it is blocked too whenever a limit is set.
+ *             Rows saved before ratings existed carry the old nsfw flag instead:
+ *             'no' reads as G and 'yes' as 18+ (see legacyRating).
  *   startMs = how far into the YouTube video the song actually begins
  *             (what the player calls introOffsetMs).
  */
@@ -145,15 +149,35 @@ function parseKind(input) {
     return null;
 }
 
-// "Suggestive? YES/NO" column (was "NSFW YES/NO"). Returns 'yes' | 'no' | '' (blank), or null if unrecognised.
-function parseNsfw(input) {
-    if (typeof input === 'boolean') return input ? 'yes' : 'no';
-    const s = String(input == null ? '' : input).trim().toLowerCase();
+// "Age rating" column (was "Suggestive? YES/NO"). Returns 'g' | '13' | '16' | '18' | '' (blank), or null if
+// unrecognised. The old YES/NO answers still import: NO -> G, YES -> 18+.
+const RATINGS = ['g', '13', '16', '18'];
+const RATING_RANK = { g: 1, '13': 2, '16': 3, '18': 4 };
+const RATING_LABELS = { g: 'G', '13': '13+', '16': '16+', '18': '18+' };
+function parseRating(input) {
+    if (input === null || input === undefined) return '';
+    if (typeof input === 'boolean') return input ? '18' : 'g';   // old true/false = suggestive / not
+    const s = String(input).trim().toLowerCase().replace(/[\s+]/g, '');
     if (s === '') return '';
-    // yes = video is suggestive in any way (blocked in Family mode); no = fine (plays in Family mode)
-    if (['yes', 'y', 'true', '1', 'nsfw', 'suggestive', 'explicit', 'e'].includes(s)) return 'yes';
-    if (['no', 'n', 'false', '0', 'safe', 'clean', 'c', 'family', 'ok', 'not suggestive'].includes(s)) return 'no';
+    if (['g', 'pg', 'all', 'allages', 'everyone', 'family', 'safe', 'clean', 'ok', 'notsuggestive', 'no', 'n', 'false', '0', 'c'].includes(s)) return 'g';
+    if (['13', '13+', 'teen', 'pg13', 'pg-13'].includes(s)) return '13';
+    if (['16', '16+', 'mature', 'ma'].includes(s)) return '16';
+    if (['18', '18+', 'adult', 'r', 'x', 'nsfw', 'suggestive', 'explicit', 'e', 'yes', 'y', 'true', '1'].includes(s)) return '18';
     return null;
+}
+// Rating of a stored row, reading the old nsfw flag when the row has no rating yet.
+function legacyRating(row) {
+    if (!row) return '';
+    if (RATINGS.includes(row.rating)) return row.rating;
+    if (row.rating === '') return '';
+    return row.nsfw === 'no' ? 'g' : row.nsfw === 'yes' ? '18' : '';
+}
+// An event's limit: '' = no limit, otherwise the highest rating it will show. With a limit set, a row
+// with no rating is blocked (unchecked is not safe) and so is any rating above the limit.
+function ratingAllowed(row, maxRating) {
+    if (!RATINGS.includes(maxRating)) return true;
+    const r = legacyRating(row);
+    return !!r && RATING_RANK[r] <= RATING_RANK[maxRating];
 }
 
 function parseBool(input, fallback) {
@@ -290,7 +314,7 @@ function normalizeInput(input, existing) {
     const src = input || {};
     const errors = {};
     const has = (k) => Object.prototype.hasOwnProperty.call(src, k);
-    const base = existing || { enabled: true, nsfw: '', startMs: 0 };
+    const base = existing || { enabled: true, rating: '', startMs: 0 };
     const row = {
         id: existing ? existing.id : undefined,
         song: has('song') ? clampStr(src.song, 200) : (base.song || ''),
@@ -299,7 +323,7 @@ function normalizeInput(input, existing) {
         youtubeId: base.youtubeId || '',
         startMs: base.startMs || 0,
         enabled: base.enabled !== false,
-        nsfw: base.nsfw === 'yes' || base.nsfw === 'no' ? base.nsfw : '',
+        rating: legacyRating(base),
         kind: ['video', 'visualizer', 'lyric', 'audio'].includes(base.kind) ? base.kind : '',
         skips: Array.isArray(base.skips) ? base.skips : [],
         isrc: base.isrc || '',
@@ -330,10 +354,16 @@ function normalizeInput(input, existing) {
         if (v === null) errors.enabled = 'Use ON or OFF.';
         else row.enabled = v;
     }
-    if (has('nsfw')) {
-        const v = parseNsfw(src.nsfw);
-        if (v === null) errors.nsfw = 'Use YES (suggestive) or NO (or leave blank).';
-        else row.nsfw = v;
+    // `nsfw` (YES/NO) is still accepted from older pastes, CSVs and open tabs; `rating` wins if both are sent.
+    if (has('nsfw') && !has('rating')) {
+        const v = parseRating(src.nsfw);
+        if (v === null) errors.rating = 'Use G, 13+, 16+ or 18+ (or leave blank).';
+        else row.rating = v;
+    }
+    if (has('rating')) {
+        const v = parseRating(src.rating);
+        if (v === null) errors.rating = 'Use G, 13+, 16+ or 18+ (or leave blank).';
+        else row.rating = v;
     }
     if (has('kind')) {
         const v = parseKind(src.kind);
@@ -384,12 +414,12 @@ module.exports = function createVideoCatalog({ redis }) {
             for (let i = 0; i + 1 < flat.length; i += 2) {
                 try {
                     const row = JSON.parse(flat[i + 1]);
-                    if (row && row.id) out[row.id] = row;
+                    if (row && row.id) { row.rating = legacyRating(row); out[row.id] = row; }
                 } catch (e) { /* skip a corrupt row rather than lose the catalog */ }
             }
         } else if (flat && typeof flat === 'object') {
             for (const [id, v] of Object.entries(flat)) {
-                try { const row = JSON.parse(v); if (row && row.id) out[id] = row; } catch (e) { /* skip */ }
+                try { const row = JSON.parse(v); if (row && row.id) { row.rating = legacyRating(row); out[id] = row; } } catch (e) { /* skip */ }
             }
         }
         return out;
@@ -423,21 +453,23 @@ module.exports = function createVideoCatalog({ redis }) {
 
     // Lower = preferred. Blank (unlabelled, e.g. older rows) sits between a real music video and a visualizer.
     const KIND_RANK = { video: 0, '': 1, visualizer: 2, lyric: 3, audio: 4 };
-    function pickBest(list, familyMode) {
+    function pickBest(list, maxRating) {
         // A row that is enabled and has a video always beats one that does not.
         // Among usable rows the order is:
-        //   1. Family mode: ON prefers Suggestive = NO, OFF prefers the other one.
-        //   2. Video type: Music video, then (blank), Visualizer, Lyric video, Audio.
-        //   3. The newest edit.
-        const want = familyMode ? (r => r.nsfw === 'no' ? 1 : 0) : (r => r.nsfw === 'no' ? 0 : 1);
+        //   1. Age limit: a row inside the event's limit beats one over it (or unrated, when a limit is set).
+        //   2. The highest rating that is still allowed (the fullest version of the video). A row with no
+        //      rating counts as the highest, so with no limit set it is chosen as before.
+        //   3. Video type: Music video, then (blank), Visualizer, Lyric video, Audio.
+        //   4. The newest edit.
+        const rank = r => RATING_RANK[legacyRating(r)] || 5;
         return [...list].sort((a, b) => {
             const sa = (a.enabled && a.youtubeId) ? 1 : 0, sb = (b.enabled && b.youtubeId) ? 1 : 0;
             if (sa !== sb) return sb - sa;
             if (sa) {
-                const wa = want(a), wb = want(b);
-                if (wa !== wb) return wb - wa;
-            }
-            if (sa) {
+                const oa = ratingAllowed(a, maxRating) ? 1 : 0, ob = ratingAllowed(b, maxRating) ? 1 : 0;
+                if (oa !== ob) return ob - oa;
+                const ra = rank(a), rb = rank(b);
+                if (ra !== rb) return rb - ra;
                 const ka = KIND_RANK[a.kind || ''], kb = KIND_RANK[b.kind || ''];
                 if (ka !== kb) return ka - kb;
             }
@@ -454,10 +486,10 @@ module.exports = function createVideoCatalog({ redis }) {
     // blank. The first tier holding a usable row wins; a row a person switched
     // OFF stops the search; a row with no YouTube ID yet does not block a
     // looser match that has one.
-    // opts.familyMode: when a song has both a suggestive and a family-friendly
-    // video, pick the family-friendly one (see pickBest).
+    // opts.maxRating: the event's age limit ('g' | '13' | '16' | '18', or '' for none). When a song has
+    // several videos, one inside the limit is picked over one that is not (see pickBest).
     async function lookup(np, opts) {
-        const familyMode = !!(opts && opts.familyMode);
+        const maxRating = RATINGS.includes(opts && opts.maxRating) ? opts.maxRating : '';
         const st = await ensureLoaded();
         const n = np || {};
         const tiers = [['spotify', st.bySpotify.get(n.trackId) || []],
@@ -472,7 +504,7 @@ module.exports = function createVideoCatalog({ redis }) {
         let noVideo = null;
         for (const [via, list] of tiers) {
             if (!list.length) continue;
-            const row = pickBest(list, familyMode);
+            const row = pickBest(list, maxRating);
             if (!row.enabled) return { status: 'disabled', via, row };
             if (!row.youtubeId) { noVideo = noVideo || { status: 'no_video', via, row }; continue; }
             return { status: 'hit', via, row };
@@ -570,5 +602,9 @@ module.exports = function createVideoCatalog({ redis }) {
     }
 
     return { lookup, list, stats, upsert, upsertMany, remove, invalidate,
-             parse: { parseKind, parseYouTubeId, parseSpotifyId, parseIsrc, parseStartMs, titleKey, coreTitle, artistKeys } };
+             ratingAllowed,
+             parse: { parseKind, parseRating, parseYouTubeId, parseSpotifyId, parseIsrc, parseStartMs, titleKey, coreTitle, artistKeys } };
 };
+module.exports.RATINGS = RATINGS;
+module.exports.ratingAllowed = ratingAllowed;
+module.exports.RATING_LABELS = RATING_LABELS;
