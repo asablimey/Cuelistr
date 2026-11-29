@@ -1555,7 +1555,7 @@ body.has-player { overflow: hidden; }
                 <div class="row-set"><div><div class="rl">Prefer Visualisers/Lyric Vids</div></div><button type="button" class="switch" id="sw-vviz" role="switch" aria-checked="false" aria-label="Prefer Visualisers/Lyric Vids" onclick="toggleSwitch('vviz')"></button></div>
                 <div class="row-set"><div><div class="rl">Lyrics</div></div><button type="button" class="switch" id="sw-vsub" role="switch" aria-checked="false" aria-label="Lyrics" onclick="toggleSwitch('vsub')"></button></div>
                 <div class="row-set"><div><div class="rl">Lyrics style</div><div class="rs">Look of the lyrics shown when Lyrics or Karaoke mode is on</div></div><select id="sel-vlyr" class="row-select" aria-label="Lyrics style" onchange="setLyricsStyle(this.value)"><option value="classic">Classic (3 lines)</option><option value="karaoke">Karaoke (fills as sung)</option><option value="subtitle">Subtitle box</option><option value="bold">Bold caps</option><option value="soft">Soft italic</option><option value="neon">Neon glow</option><option value="outline">Outline</option><option value="gradient">Gradient</option><option value="reveal">Reveal (wipes in)</option><option value="lowerthird">Lower third</option><option value="centre">Centre stage</option></select></div>
-                <div class="row-set"><div><div class="rl">Family mode</div></div><button type="button" class="switch" id="sw-vfam" role="switch" aria-checked="false" aria-label="Family mode" onclick="toggleSwitch('vfam')"></button></div>
+                <div class="row-set"><div><div class="rl">Age limit</div><div class="rs">Highest video age rating to show. Unrated videos are held back while a limit is set</div></div><select id="sel-vrating" class="row-select" aria-label="Age limit" onchange="setMaxVideoRating(this.value)"><option value="">No limit</option><option value="18">Up to 18+</option><option value="16">Up to 16+</option><option value="13">Up to 13+</option><option value="g">G only</option></select></div>
             </div>
             <div class="settings-card" id="custom-card">
                 <div class="settings-section-label">Custom Screen</div>
@@ -1900,7 +1900,6 @@ body.has-player { overflow: hidden; }
             vmv:      { el: 'sw-vmv',      path: '/api/admin/visuals/toggle-music-videos',     body: v => ({ enabled: v }) },
             vviz:     { el: 'sw-vviz',     path: '/api/admin/visuals/toggle-prefer-visualizers', body: v => ({ enabled: v }) },
             vsub:     { el: 'sw-vsub',     path: '/api/admin/visuals/toggle-music-video-subtitles', body: v => ({ enabled: v }) },
-            vfam:     { el: 'sw-vfam',     path: '/api/admin/visuals/toggle-family-mode',      body: v => ({ enabled: v }) },
             vcustom:  { el: 'sw-vcustom',  path: '/api/admin/visuals/toggle-show-custom',      body: v => ({ enabled: v }) }
         };
         function paintSwitch(name, on) {
@@ -1948,6 +1947,25 @@ body.has-player { overflow: hidden; }
             if (!isAuthorized) return;
             await adminPost('/api/admin/pending/accept-all', {});
             updateDashboard();
+        }
+
+        // Age limit dropdown (Display Controls -> Music Videos). Held for a few seconds after a change,
+        // like the lyrics style, so a background sync can't flip it back before the server has saved it.
+        let vratingLock = 0;
+        async function setMaxVideoRating(rating) {
+            if (!isAuthorized) return;
+            vratingLock = Date.now() + 3000;
+            try {
+                const res = await adminPost('/api/admin/visuals/max-video-rating', { rating });
+                if (!res.ok) {
+                    const d = await res.json().catch(() => ({}));
+                    vratingLock = 0;
+                    showToast(d.error || 'Could not change the age limit.', 'error');
+                }
+            } catch (e) {
+                vratingLock = 0;
+                showToast('Could not reach the server.', 'error');
+            }
         }
 
         // Lyrics style dropdown (Display Controls -> Music Videos). Held for a few seconds after a
@@ -2908,7 +2926,7 @@ body.has-player { overflow: hidden; }
                     setSwitchFromServer('vviz', !!data.visuals.preferVisualizersEnabled);
                     setSwitchFromServer('vsub', !!data.visuals.musicVideoSubtitlesEnabled);
                     if (Date.now() > vlyrLock) setIfIdle('sel-vlyr', data.visuals.musicVideoLyricsStyle || 'classic');
-                    setSwitchFromServer('vfam', !!data.visuals.familyModeEnabled);
+                    if (Date.now() > vratingLock) setIfIdle('sel-vrating', data.visuals.maxVideoRating || '');
                     setSwitchFromServer('vcustom', !!data.visuals.showCustom);
                     csSync(data.visuals.customSlide);
                 }
