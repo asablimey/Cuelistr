@@ -8,7 +8,9 @@ const events = require('./eventStore');
 // Curated music-video catalog (see videoCatalog.js): the primary source of
 // music videos. Rows live in one global Redis hash, edited from the Videos tab
 // on /master.
-const videoCatalog = require('./videoCatalog')({ redis: events.redis });
+const createVideoCatalog = require('./videoCatalog');
+const videoCatalog = createVideoCatalog({ redis: events.redis });
+const { RATINGS: VIDEO_RATINGS, ratingAllowed: videoRatingAllowed, RATING_LABELS: VIDEO_RATING_LABELS } = createVideoCatalog;
 // The old automatic pipeline (YouTube search -> ytdl -> ffmpeg -> audio
 // cross-correlation -> frame checks) is permanently OFF: the only music videos
 // that ever play are the ones in the catalog. (It used to be switchable with the
@@ -1958,9 +1960,9 @@ function musicVideoCacheSnapshot() {
 // added to the denylist.
 // musicVideoAllowlist: the opposite direction, trackId -> the specific
 // {videoId, introOffsetMs} a human has manually approved for family-mode
-// playback. Only consulted when an event has familyModeEnabled on (see
-// ensureVisualsConfigs) - with family mode on, a track plays its video ONLY
-// if it's here, regardless of what the automated pipeline concluded. This
+// playback. Only consulted when an event has an age limit set (maxVideoRating,
+// see ensureVisualsConfigs) - with a limit on, an auto-matched track plays its
+// video ONLY if it's here, regardless of what the automated pipeline concluded. This
 // flips the default from "show unless automatically rejected" to "don't
 // show unless a human already approved it", which is the actual point of
 // family mode.
@@ -2384,10 +2386,21 @@ const MUSIC_VIDEO_LYRICS_STYLES = ['classic', 'karaoke', 'subtitle', 'bold', 'so
 const MUSIC_VIDEO_LYRICS_STYLE_DEFAULT = 'classic';
 const MUSIC_VIDEO_OFFSET_MIN_MS = -5000;
 const MUSIC_VIDEO_OFFSET_MAX_MS = 5000;
+// What the catalog needs from an event's settings for a lookup.
+function catalogLookupOpts(vcfg) {
+    return { maxRating: vcfg.maxVideoRating || '', preferVisualizers: !!vcfg.preferVisualizersEnabled };
+}
+// Human-readable limit for diagnostics ("13+", "G", or "none").
+function ratingLimitLabel(vcfg) { return VIDEO_RATING_LABELS[vcfg.maxVideoRating] || 'none'; }
 function ensureVisualsConfigs(event) {
     if (!event.visualsConfigs || typeof event.visualsConfigs !== 'object') event.visualsConfigs = {};
     const v = event.visualsConfigs;
-    for (const key of ['muteVisuals', 'muteAll', 'showQueue', 'musicVideosEnabled', 'musicVideoSubtitlesEnabled', 'pausedByMuteAll', 'familyModeEnabled', 'preferVisualizersEnabled', 'showClockEnabled', 'showVenueCodeEnabled', 'showLogoEnabled', 'showCustom']) {
+    // Age limit for music videos: '' = no limit, else the highest rating allowed ('g' | '13' | '16' | '18').
+    // This replaced the Family mode on/off switch. An event saved with Family mode ON keeps its behaviour:
+    // it becomes "G only", which is what Family mode allowed (rows marked Suggestive = NO).
+    if (v.maxVideoRating !== '' && !VIDEO_RATINGS.includes(v.maxVideoRating)) v.maxVideoRating = v.familyModeEnabled === true ? 'g' : '';
+    delete v.familyModeEnabled;
+    for (const key of ['muteVisuals', 'muteAll', 'showQueue', 'musicVideosEnabled', 'musicVideoSubtitlesEnabled', 'pausedByMuteAll', 'preferVisualizersEnabled', 'showClockEnabled', 'showVenueCodeEnabled', 'showLogoEnabled', 'showCustom']) {
         if (typeof v[key] !== 'boolean') v[key] = false;
     }
     // Manager -> Display Controls -> Show Custom: layout of the simple custom slide
@@ -3029,8 +3042,8 @@ async function annotateQueueVideo(event, queue) {
         try {
             if (musicVideoDenylist.has(t.id)) { has = false; }
             else {
-                const r = await videoCatalog.lookup({ trackId: t.id, title: t.title, artist: t.artist }, { familyMode: !!vcfg.familyModeEnabled, preferVisualizers: !!vcfg.preferVisualizersEnabled });
-                has = r.status === 'hit'; // curated catalog only - auto-matched videos don't count
+                const r = await videoCatalog.lookup({ trackId: t.id, title: t.title, artist: t.artist }, catalogLookupOpts(vcfg));
+                has = r.status === 'hit' && (videoRatingAllowed(r.row, vcfg.maxVideoRating) || musicVideoAllowlist.has(t.id)); // curated catalog only - auto-matched videos don't count
             }
         } catch (e) { has = false; }
         return { ...t, hasVideo: has };
@@ -3673,7 +3686,7 @@ catalogApi.get('/rows', async (req, res) => {
 
 // Create/update one row. Body = any of: id, song, artist, spotifyId, youtubeId
 // (links are accepted and reduced to IDs), startMs (number or "m:ss.s"),
-// enabled (ON/OFF), nsfw (YES/NO), isrc, notes. `restore:true` + id re-creates a deleted row (undo).
+// enabled (ON/OFF), rating (G / 13+ / 16+ / 18+; the old nsfw YES/NO is still read), isrc, notes. `restore:true` + id re-creates a deleted row (undo).
 catalogApi.post('/row', async (req, res) => {
     try {
         const result = await videoCatalog.upsert(req.body || {});
@@ -5610,7 +5623,23 @@ app.post('/e/:slug/api/admin/visuals/toggle-music-videos', makeVisualsToggleRout
 app.post('/e/:slug/api/admin/visuals/toggle-music-video-subtitles', makeVisualsToggleRoute('musicVideoSubtitlesEnabled'));
 // Karaoke Mode: the display goes black and shows full-screen synced lyrics for the current song (see /api/karaoke).
 app.post('/e/:slug/api/admin/visuals/toggle-karaoke-mode', makeVisualsToggleRoute('karaokeModeEnabled'));
-app.post('/e/:slug/api/admin/visuals/toggle-family-mode', makeVisualsToggleRoute('familyModeEnabled'));
+// Age limit for music videos: the highest rating this event will show ('' = no limit).
+app.post('/e/:slug/api/admin/visuals/max-video-rating', (req, res) => {
+    const raw = String((req.body || {}).rating == null ? '' : (req.body || {}).rating).trim().toLowerCase().replace(/\+$/, '');
+    const rating = raw === 'none' || raw === 'off' || raw === 'any' ? '' : raw;
+    if (rating !== '' && !VIDEO_RATINGS.includes(rating)) return res.status(400).json({ error: 'rating must be one of: none, ' + VIDEO_RATINGS.join(', ') });
+    ensureVisualsConfigs(req.event).maxVideoRating = rating;
+    events.scheduleSave(req.event.slug);
+    res.json({ success: true, rating });
+});
+// Old Family mode switch (older open tabs): ON = G only, OFF = no limit.
+app.post('/e/:slug/api/admin/visuals/toggle-family-mode', (req, res) => {
+    const { enabled } = req.body || {};
+    if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be true or false.' });
+    ensureVisualsConfigs(req.event).maxVideoRating = enabled ? 'g' : '';
+    events.scheduleSave(req.event.slug);
+    res.json({ success: true });
+});
 app.post('/e/:slug/api/admin/visuals/toggle-prefer-visualizers', makeVisualsToggleRoute('preferVisualizersEnabled'));
 app.post('/e/:slug/api/admin/visuals/toggle-show-clock', makeVisualsToggleRoute('showClockEnabled'));
 app.post('/e/:slug/api/admin/visuals/toggle-show-venue-code', makeVisualsToggleRoute('showVenueCodeEnabled'));
@@ -5782,13 +5811,13 @@ app.get('/e/:slug/api/admin/visuals/music-video-debug', async (req, res) => {
     for (const v of verifiedMusicVideoCache.values()) { if (v === null) nulls++; else matches++; }
     const out = {
         env: { youtubeApiKeySet: !!YOUTUBE_API_KEY, ffmpegPath: ffmpegPath || null, quotaUsedToday: youtubeQuotaUsedToday, quotaBudget: YOUTUBE_DAILY_QUOTA_BUDGET },
-        gates: { musicVideosEnabled: vcfg.musicVideosEnabled, muteVisuals: vcfg.muteVisuals, muteAll: vcfg.muteAll, showQueue: vcfg.showQueue, familyMode: vcfg.familyModeEnabled, schedulerEnabled: !!event.musicScheduler?.enabled },
+        gates: { musicVideosEnabled: vcfg.musicVideosEnabled, muteVisuals: vcfg.muteVisuals, muteAll: vcfg.muteAll, showQueue: vcfg.showQueue, maxVideoRating: ratingLimitLabel(vcfg), schedulerEnabled: !!event.musicScheduler?.enabled },
         nowPlaying: { trackId: np.trackId || null, title: np.title || null, artist: np.artist || null, durationMs: np.durationMs || null, isPlaying: !!np.isPlaying },
         cache: {
             verifiedMatches: matches, verifiedNoMatch: nulls,
             thisTrack: np.trackId ? (verifiedMusicVideoCache.has(np.trackId) ? verifiedMusicVideoCache.get(np.trackId) : 'not verified yet') : null,
             denylisted: np.trackId ? musicVideoDenylist.has(np.trackId) : null,
-            familyModeAllowlisted: np.trackId ? musicVideoAllowlist.has(np.trackId) : null,
+limitAllowlisted: np.trackId ? musicVideoAllowlist.has(np.trackId) : null,
             retryState: np.trackId ? (verificationRetryState.get(np.trackId) || null) : null,
             inFlight: np.trackId ? verificationInFlight.has(np.trackId) : null,
             eventRuntimeCache: runtime.cache
@@ -5799,7 +5828,7 @@ app.get('/e/:slug/api/admin/visuals/music-video-debug', async (req, res) => {
         out.catalog = {
             autoMatchEnabled: MV_AUTO_MATCH,
             ...(await videoCatalog.stats()),
-            thisTrack: np.trackId ? await videoCatalog.lookup({ trackId: np.trackId, isrc: np.isrc, title: np.title, artist: np.artist }, { familyMode: !!vcfg.familyModeEnabled, preferVisualizers: !!vcfg.preferVisualizersEnabled }) : null
+            thisTrack: np.trackId ? await videoCatalog.lookup({ trackId: np.trackId, isrc: np.isrc, title: np.title, artist: np.artist }, catalogLookupOpts(vcfg)) : null
         };
     } catch (e) {
         out.catalog = { autoMatchEnabled: MV_AUTO_MATCH, error: e.message };
@@ -6253,7 +6282,7 @@ app.post('/e/:slug/api/admin/action', (req, res) => {
         vcfg.musicVideosEnabled = false;
         vcfg.musicVideoSubtitlesEnabled = false;
         vcfg.karaokeModeEnabled = false;
-        vcfg.familyModeEnabled = false;
+        vcfg.maxVideoRating = '';
         vcfg.preferVisualizersEnabled = false;
         vcfg.showClockEnabled = false;
         vcfg.showVenueCodeEnabled = false;
@@ -6704,13 +6733,13 @@ async function mvBuildClockAndNext(event, vcfg, runtime, np) {
         }
         if (!allowed) { next.known = true; return { clock, next }; }
 
-        const lookup = await videoCatalog.lookup({ trackId: up.id, title: up.title, artist: up.artist }, { familyMode: !!vcfg.familyModeEnabled, preferVisualizers: !!vcfg.preferVisualizersEnabled });
+        const lookup = await videoCatalog.lookup({ trackId: up.id, title: up.title, artist: up.artist }, catalogLookupOpts(vcfg));
         if (lookup.status === 'hit') {
             const row = lookup.row;
             const ytCheck = await youtubeCheckVideo(row.youtubeId);
             let blocked = false;
             if (musicVideoDenylist.has(up.id)) blocked = true;
-            else if (vcfg.familyModeEnabled && row.nsfw !== 'no' && !musicVideoAllowlist.has(up.id)) blocked = true;
+            else if (!videoRatingAllowed(row, vcfg.maxVideoRating) && !musicVideoAllowlist.has(up.id)) blocked = true;
             else if (ytCheck && ytCheck.embeddable === false) blocked = true;
             else if (catalogRecentlyFailed(runtime, up.id, row)) blocked = true;
             next.known = true;
@@ -6845,7 +6874,7 @@ app.get('/e/:slug/api/music-video', publicReadLimiter, async (req, res) => {
     // the song playing right now, not only to the next one.
     let catalogLookup;
     try {
-        catalogLookup = await videoCatalog.lookup({ trackId: np.trackId, isrc: np.isrc, title: np.title, artist: np.artist }, { familyMode: !!vcfg.familyModeEnabled, preferVisualizers: !!vcfg.preferVisualizersEnabled });
+        catalogLookup = await videoCatalog.lookup({ trackId: np.trackId, isrc: np.isrc, title: np.title, artist: np.artist }, catalogLookupOpts(vcfg));
     } catch (e) {
         catalogLookup = { status: 'error', error: e.message };
     }
@@ -6859,7 +6888,7 @@ app.get('/e/:slug/api/music-video', publicReadLimiter, async (req, res) => {
         runtime.lastYtCheck = { videoId: row.youtubeId, ...ytCheck };
         let blockedBy = null;
         if (musicVideoDenylist.has(np.trackId)) blockedBy = 'denylist';
-        else if (vcfg.familyModeEnabled && row.nsfw !== 'no' && !musicVideoAllowlist.has(np.trackId)) blockedBy = 'family_mode_on_but_catalog_row_not_marked_NSFW_NO';
+        else if (!videoRatingAllowed(row, vcfg.maxVideoRating) && !musicVideoAllowlist.has(np.trackId)) blockedBy = 'over_age_limit: limit is ' + ratingLimitLabel(vcfg) + ' but this catalog row is rated ' + (VIDEO_RATING_LABELS[row.rating] || 'not set');
         else if (ytCheck && ytCheck.embeddable === false) blockedBy = 'catalog_video_cannot_play: ' + (ytCheck.problem || 'embedding disabled') ;
         else if (catalogRecentlyFailed(runtime, np.trackId, row)) blockedBy = 'catalog_video_failed_recently_will_retry_in_2_min_or_when_row_is_edited';
         if (blockedBy) {
@@ -6962,8 +6991,8 @@ app.get('/e/:slug/api/music-video', publicReadLimiter, async (req, res) => {
         // covers a track that was verified and cached BEFORE it was added to
         // the denylist (triggerMusicVideoVerification only stops NEW checks,
         // it can't retroactively un-cache one that already resolved).
-        // Family mode's allowlist only matters when the event has it on: with
-        // it on, a track's video plays ONLY if a human has already approved
+        // The allowlist only matters when the event has an age limit set: with
+        // one set, a track's video plays ONLY if a human has already approved
         // it here, regardless of what the automated pipeline concluded -
         // deliberately stricter than the normal "show unless rejected"
         // default, since automated moderation alone isn't a strong enough
@@ -6974,10 +7003,10 @@ app.get('/e/:slug/api/music-video', publicReadLimiter, async (req, res) => {
                 runtime.cache.matched = false;
                 runtime.cache.videoId = null;
                 runtime.cache.blockedBy = 'denylist';
-            } else if (vcfg.familyModeEnabled && !musicVideoAllowlist.has(np.trackId)) {
+            } else if (vcfg.maxVideoRating && !musicVideoAllowlist.has(np.trackId)) {
                 runtime.cache.matched = false;
                 runtime.cache.videoId = null;
-                runtime.cache.blockedBy = 'family_mode_not_allowlisted';
+                runtime.cache.blockedBy = 'age_limit_not_allowlisted';
             }
         }
     }
