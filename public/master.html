@@ -223,12 +223,14 @@
         table.vc td.rn::before { content: attr(data-num); }
         table.vc th.rn { cursor: pointer; color: #202124; }
         table.vc td { border-right: 1px solid #e1e3e6; border-bottom: 1px solid #e1e3e6; padding: 0; background: #fff; }
-        table.vc td.c-onoff, table.vc td.c-nsfw { width: 110px; }
+        table.vc td.c-onoff, table.vc td.c-rating { width: 110px; }
         table.vc td.c-kind { width: 120px; }
         table.vc td.c-skips { width: 210px; }
-        table.vc td.nsfw-clean input { background: #e6f4ea; color: #137333; font-weight: 700; }
-        table.vc td.nsfw-explicit input { background: #fce8e6; color: #c5221f; font-weight: 700; }
-        table.vc td.nsfw-unset input { background: #fff7e0; }
+        table.vc td.rating-g input { background: #e6f4ea; color: #137333; font-weight: 700; }
+        table.vc td.rating-13 input { background: #e8f0fe; color: #1a56c4; font-weight: 700; }
+        table.vc td.rating-16 input { background: #fef0e0; color: #b45309; font-weight: 700; }
+        table.vc td.rating-18 input { background: #fce8e6; color: #c5221f; font-weight: 700; }
+        table.vc td.rating-unset input { background: #fff7e0; }
         table.vc input[type=text] { color: #202124; background: transparent; border: 2px solid transparent; border-radius: 0; padding: 0 8px; height: 34px; font-size: 0.9rem; }
         table.vc input[type=text]:hover { border-color: transparent; }
         table.vc input[type=text]:focus { border-color: #1a73e8; background: #fff; }
@@ -362,7 +364,7 @@
                     <li><b>A row only needs Title, Artist and the YouTube link/ID.</b> The Spotify ID is optional and only pins an exact version.</li>
                     <li>Paste a full Spotify or YouTube link into a cell and it becomes the ID. Paste a block from Google Sheets to fill rows downward from that cell (a header row is skipped).</li>
                     <li>The player matches songs by Title + Artist, ignoring things like "- Remastered" or "(feat. X)". No row, or Video OFF, means ambient visuals.</li>
-                    <li><b>Start time</b> is how far into the YouTube video the song begins. If the video should begin <i>after</i> the song has started, put a minus in front, e.g. <b>-0:05</b> starts the video 5 seconds into the song. <b>Suggestive?</b>: answer YES if the video is suggestive in any way, NO if it is fine for all audiences. With Family mode on, only rows marked NO play; blank means not checked yet and is treated as suggestive.</li>
+                    <li><b>Start time</b> is how far into the YouTube video the song begins. If the video should begin <i>after</i> the song has started, put a minus in front, e.g. <b>-0:05</b> starts the video 5 seconds into the song. <b>Age rating</b> is the youngest audience the video suits: <b>G</b> (everyone), <b>13+</b>, <b>16+</b> or <b>18+</b>. Each event picks the highest rating it allows (Admin, Settings, Visuals). A video rated above that is not shown, and a blank rating means not checked yet, so it is also blocked whenever an event has a limit set.</li>
                     <li><b>#</b> is each row's catalog number (order added). Click the # header, or use the Sort menu, to order by it.</li>
                 </ul>
             </details>
@@ -373,7 +375,11 @@
                         <option value="all">All rows</option>
                         <option value="novideo">No video yet</option>
                         <option value="disabled">Disabled</option>
-                        <option value="notfamily">Suggestive or not set</option>
+                        <option value="unrated">No age rating yet</option>
+                        <option value="rated-g">Rated G</option>
+                        <option value="rated-13">Rated 13+</option>
+                        <option value="rated-16">Rated 16+</option>
+                        <option value="rated-18">Rated 18+</option>
                     </select>
                     <select id="vc-sort" onchange="vcSetSort(this.value)" title="Sort by">
                         <option value="_num">Sort: Number</option>
@@ -381,7 +387,7 @@
                         <option value="artist">Sort: Artist</option>
                         <option value="startMs">Sort: Start time</option>
                         <option value="enabled">Sort: Video ON/OFF</option>
-                        <option value="nsfw">Sort: Suggestive?</option>
+                        <option value="rating">Sort: Age rating</option>
                     </select>
                     <button class="btn btn-admin vc-dir" id="vc-dir" onclick="vcFlipSort()" title="Reverse the sort order">▲</button>
                 </div>
@@ -402,7 +408,7 @@
             <div class="vc-wrap">
                 <table class="vc">
                     <thead>
-                        <tr class="heads"><th class="rn" data-k="_num" onclick="vcSort('_num')" title="Catalog number. Click to sort by it.">#</th><th data-k="song" onclick="vcSort('song')">Title</th><th data-k="artist" onclick="vcSort('artist')">Artist</th><th data-k="spotifyId" onclick="vcSort('spotifyId')">Spotify link/ID</th><th data-k="youtubeId" onclick="vcSort('youtubeId')">Youtube Link/ID</th><th data-k="startMs" onclick="vcSort('startMs')">Start time</th><th class="nosort" title="Parts of the video to jump over while it plays (talking, skits, breaks the song does not have). Use VIDEO times, as ranges: 2:14-2:31, 3:40-3:52. The video skips each one seamlessly and stays in sync afterwards.">Skip points</th><th data-k="enabled" onclick="vcSort('enabled')">Video ON/OFF</th><th data-k="nsfw" onclick="vcSort('nsfw')" title="Is the video suggestive in any way? YES = blocked in Family mode. NO = plays in Family mode. Blank = not checked yet (treated as suggestive).">Suggestive? YES/NO</th><th data-k="notes" onclick="vcSort('notes')">Notes</th><th data-k="kind" onclick="vcSort('kind')" title="What kind of video this is. If a song has several videos, Music video is preferred over Visualizer, then Lyric video, then Audio.">Video type</th><th class="nosort"></th></tr>
+                        <tr class="heads"><th class="rn" data-k="_num" onclick="vcSort('_num')" title="Catalog number. Click to sort by it.">#</th><th data-k="song" onclick="vcSort('song')">Title</th><th data-k="artist" onclick="vcSort('artist')">Artist</th><th data-k="spotifyId" onclick="vcSort('spotifyId')">Spotify link/ID</th><th data-k="youtubeId" onclick="vcSort('youtubeId')">Youtube Link/ID</th><th data-k="startMs" onclick="vcSort('startMs')">Start time</th><th class="nosort" title="Parts of the video to jump over while it plays (talking, skits, breaks the song does not have). Use VIDEO times, as ranges: 2:14-2:31, 3:40-3:52. The video skips each one seamlessly and stays in sync afterwards.">Skip points</th><th data-k="enabled" onclick="vcSort('enabled')">Video ON/OFF</th><th data-k="rating" onclick="vcSort('rating')" title="Age rating of the video: G, 13+, 16+ or 18+. An event with an age limit only shows videos rated at or below it. Blank = not checked yet (blocked whenever a limit is set).">Age rating</th><th data-k="notes" onclick="vcSort('notes')">Notes</th><th data-k="kind" onclick="vcSort('kind')" title="What kind of video this is. If a song has several videos, Music video is preferred over Visualizer, then Lyric video, then Audio.">Video type</th><th class="nosort"></th></tr>
                     </thead>
                     <tbody id="vc-body"></tbody>
                 </table>
@@ -412,11 +418,11 @@
 
     <datalist id="vc-dl-onoff"><option value="ON"><option value="OFF"></datalist>
     <datalist id="vc-dl-kind"><option value="Music video"><option value="Visualizer"><option value="Lyric video"><option value="Audio"></datalist>
-    <datalist id="vc-dl-nsfw"><option value="NO"><option value="YES"></datalist>
+    <datalist id="vc-dl-rating"><option value="G"><option value="13+"><option value="16+"><option value="18+"></datalist>
     <div class="vc-modal" id="vc-paste-modal">
         <div class="vc-modal-card">
             <h2 style="margin:0 0 6px;font-size:1.1rem">Paste rows from a spreadsheet</h2>
-            <p class="vc-help" style="margin-bottom:10px">Columns in this order: Title, Artist, Spotify link/ID, Youtube Link/ID, Start time, Skip points (optional, e.g. 2:14-2:31, 3:40-3:52), Video ON/OFF, Suggestive? YES/NO (YES = the video is suggestive), Notes, Video type (Music video, Visualizer, Lyric video or Audio; optional). A header row is skipped. Spotify link/ID can be left blank. Rows with a Spotify ID already in the catalog update that row.</p>
+            <p class="vc-help" style="margin-bottom:10px">Columns in this order: Title, Artist, Spotify link/ID, Youtube Link/ID, Start time, Skip points (optional, e.g. 2:14-2:31, 3:40-3:52), Video ON/OFF, Age rating (G, 13+, 16+ or 18+; old YES/NO answers still work, NO = G and YES = 18+), Notes, Video type (Music video, Visualizer, Lyric video or Audio; optional). A header row is skipped. Spotify link/ID can be left blank. Rows with a Spotify ID already in the catalog update that row.</p>
             <textarea id="vc-paste-text" placeholder="Paste here"></textarea>
             <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
                 <button class="btn btn-admin" onclick="document.getElementById('vc-paste-modal').classList.remove('show')">Cancel</button>
@@ -621,7 +627,7 @@
     </script>
     <script>
         /* ===================== Videos tab (curated catalog) ===================== */
-        const VC_FIELDS = ['song', 'artist', 'spotifyId', 'youtubeId', 'startMs', 'skips', 'enabled', 'nsfw', 'notes', 'kind'];
+        const VC_FIELDS = ['song', 'artist', 'spotifyId', 'youtubeId', 'startMs', 'skips', 'enabled', 'rating', 'notes', 'kind'];
         const VC_TEXT_FIELDS = ['song', 'artist', 'spotifyId', 'youtubeId', 'startMs', 'skips', 'notes'];
         const VC_RENDER_CAP = 600;
         let vcRows = [];            // saved rows, as the server has them
@@ -737,6 +743,7 @@
         function vcCompare(a, b) {
             const k = vcSortKey;
             let x = a[k], y = b[k];
+            if (k === 'rating') { x = vcRatingRank(vcRatingOf(a)); y = vcRatingRank(vcRatingOf(b)); }
             if (typeof x === 'boolean' || typeof y === 'boolean') { x = x ? 1 : 0; y = y ? 1 : 0; }
             let c;
             if (typeof x === 'number' && typeof y === 'number') c = x - y;
@@ -748,7 +755,8 @@
         function vcMatches(r, q, filter) {
             if (filter === 'novideo' && r.youtubeId) return false;
             if (filter === 'disabled' && r.enabled) return false;
-            if (filter === 'notfamily' && r.nsfw === 'no') return false;
+            if (filter === 'unrated' && vcRatingOf(r)) return false;
+            if (filter.startsWith('rated-') && vcRatingOf(r) !== filter.slice(6)) return false;
             if (!q) return true;
             return [r.song, r.artist, r.spotifyId, r.youtubeId, r.notes].join(' ').toLowerCase().includes(q);
         }
@@ -757,12 +765,15 @@
         // Skip points as typed in the grid: "2:14-2:31, 3:40-3:52" (video times).
         function vcFmtSkips(v) { return Array.isArray(v) ? v.map(s => vcFmtStart(s.fromMs) + '-' + vcFmtStart(s.toMs)).join(', ') : String(v == null ? '' : v); }
         function vcShowOnOff(v) { return typeof v === 'boolean' ? (v ? 'ON' : 'OFF') : String(v == null ? '' : v); }
-        function vcShowNsfw(v) { return v === 'yes' ? 'YES' : v === 'no' ? 'NO' : String(v == null ? '' : v); }
-        // Colour the cell so the state reads at a glance: green NO, red YES (suggestive), amber not set.
-        function vcNsfwClass(v) { return v === 'no' ? 'nsfw-clean' : v === 'yes' ? 'nsfw-explicit' : 'nsfw-unset'; }
-        function vcTintNsfw(tr, v) {
-            const td = tr.querySelector('td.c-nsfw');
-            if (td) td.classList.remove('nsfw-clean', 'nsfw-explicit', 'nsfw-unset'), td.classList.add(vcNsfwClass(v));
+        // Rating of a row; rows saved before ratings existed carry the old nsfw flag (NO = G, YES = 18+).
+        function vcRatingOf(r) { return r && (['g', '13', '16', '18'].includes(r.rating) ? r.rating : (r.rating === '' ? '' : (r.nsfw === 'no' ? 'g' : r.nsfw === 'yes' ? '18' : ''))); }
+        function vcShowRating(v) { return v === 'g' ? 'G' : v === '13' ? '13+' : v === '16' ? '16+' : v === '18' ? '18+' : String(v == null ? '' : v); }
+        function vcRatingRank(v) { return { g: 1, '13': 2, '16': 3, '18': 4 }[v] || 0; }
+        // Colour the cell so the rating reads at a glance: green G, blue 13+, orange 16+, red 18+, amber not set.
+        function vcRatingClass(v) { return v === 'g' ? 'rating-g' : v === '13' ? 'rating-13' : v === '16' ? 'rating-16' : v === '18' ? 'rating-18' : 'rating-unset'; }
+        function vcTintRating(tr, v) {
+            const td = tr.querySelector('td.c-rating');
+            if (td) td.classList.remove('rating-g', 'rating-13', 'rating-16', 'rating-18', 'rating-unset'), td.classList.add(vcRatingClass(v));
         }
         // Stable catalog number = order the row was added. Row ids start with a
         // creation timestamp (and an in-order counter), so sorting ids gives that order.
@@ -797,7 +808,7 @@
                 ${txt('startMs', start, 'c-start', '0:00')}
                 ${txt('skips', raw ? (r.skips == null ? '' : r.skips) : vcFmtSkips(r.skips), 'c-skips', 'e.g. 2:14-2:31')}
                 ${txt('enabled', vcShowOnOff(r.enabled == null ? true : r.enabled), 'c-onoff', '', 'vc-dl-onoff')}
-                ${txt('nsfw', vcShowNsfw(r.nsfw), 'c-nsfw ' + (r._raw ? '' : vcNsfwClass(r.nsfw)), 'not set', 'vc-dl-nsfw')}
+                ${txt('rating', vcShowRating(raw ? r.rating : vcRatingOf(r)), 'c-rating ' + (raw ? '' : vcRatingClass(vcRatingOf(r))), 'not set', 'vc-dl-rating')}
                 ${txt('notes', r.notes || '', 'c-notes')}
                 ${txt('kind', vcShowKind(r.kind), 'c-kind', 'not set', 'vc-dl-kind')}
                 <td class="c-act"><span class="tick">✓</span><div class="act-wrap">
@@ -891,7 +902,7 @@
                 const f = el.dataset.f;
                 if (f === 'startMs') el.value = vcFmtStart(row.startMs);
                 else if (f === 'enabled') el.value = vcShowOnOff(!!row.enabled);
-                else if (f === 'nsfw') { el.value = vcShowNsfw(row.nsfw); vcTintNsfw(tr, row.nsfw); }
+                else if (f === 'rating') { el.value = vcShowRating(vcRatingOf(row)); vcTintRating(tr, vcRatingOf(row)); }
                 else if (f === 'kind') el.value = vcShowKind(row.kind);
                 else if (f === 'skips') el.value = vcFmtSkips(row.skips);
                 else el.value = row[f] || '';
@@ -1198,7 +1209,7 @@
             spotify: 'spotifyId', spotifyid: 'spotifyId', spotifylinkid: 'spotifyId',
             youtube: 'youtubeId', youtubeid: 'youtubeId', youtubelinkid: 'youtubeId',
             songstartsat: 'startMs', startsat: 'startMs', start: 'startMs', startms: 'startMs', starttime: 'startMs',
-            enabled: 'enabled', videoonoff: 'enabled', videoon: 'enabled', nsfw: 'nsfw', nsfwyesno: 'nsfw', suggestive: 'nsfw', suggestiveyesno: 'nsfw', content: 'nsfw', cleanexplicit: 'nsfw', explicit: 'nsfw',
+            enabled: 'enabled', videoonoff: 'enabled', videoon: 'enabled', rating: 'rating', agerating: 'rating', age: 'rating', nsfw: 'rating', nsfwyesno: 'rating', suggestive: 'rating', suggestiveyesno: 'rating', content: 'rating', cleanexplicit: 'rating', explicit: 'rating',
             notes: 'notes', videotype: 'kind', type: 'kind', kind: 'kind', skippoints: 'skips', skips: 'skips', cuepoints: 'skips' };
         function vcImportCsv(input) {
             const file = input.files && input.files[0];
@@ -1223,10 +1234,10 @@
         }
         function vcExportCsv() {
             const esc = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-            const head = ['id', 'Title', 'Artist', 'Spotify link/ID', 'Youtube Link/ID', 'Start time', 'Skip points', 'Video ON/OFF', 'NSFW YES/NO', 'Notes', 'Video type'];
+            const head = ['id', 'Title', 'Artist', 'Spotify link/ID', 'Youtube Link/ID', 'Start time', 'Skip points', 'Video ON/OFF', 'Age rating', 'Notes', 'Video type'];
             const lines = [head.join(',')];
             vcRows.slice().sort(vcCompare).forEach(r => lines.push([r.id, r.song, r.artist, r.spotifyId, r.youtubeId, vcFmtStart(r.startMs), vcFmtSkips(r.skips),
-                r.enabled ? 'ON' : 'OFF', r.nsfw === 'yes' ? 'YES' : r.nsfw === 'no' ? 'NO' : '', r.notes, vcShowKind(r.kind)].map(esc).join(',')));
+                r.enabled ? 'ON' : 'OFF', vcShowRating(vcRatingOf(r)), r.notes, vcShowKind(r.kind)].map(esc).join(',')));
             const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
@@ -1912,7 +1923,7 @@
             const wrap = table.closest('.vc-wrap');
             const ths = Array.from(table.querySelectorAll('thead tr.heads th'));
             const N = ths.length - 1;                       // resizable columns (all but actions)
-            const BASE = [56, 210, 210, 190, 180, 96, 210, 130, 170, 210, 130]; // # Title Artist Spotify YouTube Start Skips ON/OFF Suggestive Notes Type
+            const BASE = [56, 210, 210, 190, 180, 96, 210, 130, 170, 210, 130]; // # Title Artist Spotify YouTube Start Skips ON/OFF Rating Notes Type
             const MIN  = [46, 80, 80, 80, 80, 64, 100, 100, 120, 80, 80];
             const ACT_MIN = 200;
             const baseSum = BASE.reduce((a, b) => a + b, 0);
