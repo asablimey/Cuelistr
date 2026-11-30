@@ -453,6 +453,10 @@ module.exports = function createVideoCatalog({ redis }) {
 
     // Lower = preferred. Blank (unlabelled, e.g. older rows) sits between a real music video and a visualizer.
     const KIND_RANK = { video: 0, '': 1, visualizer: 2, lyric: 3, audio: 4 };
+    // ==========================================================
+    // LOOKING UP A VIDEO FOR A SONG
+    // ==========================================================
+
     function pickBest(list, maxRating) {
         // A row that is enabled and has a video always beats one that does not.
         // Among usable rows the order is:
@@ -512,6 +516,10 @@ module.exports = function createVideoCatalog({ redis }) {
         return noVideo || { status: 'miss', rowCount: st.rows.size };
     }
 
+    // ==========================================================
+    // LIST, STATS & WARNINGS
+    // ==========================================================
+
     async function list() {
         const st = await ensureLoaded();
         return [...st.rows.values()].sort((a, b) =>
@@ -536,6 +544,10 @@ module.exports = function createVideoCatalog({ redis }) {
         }
         return warnings;
     }
+
+    // ==========================================================
+    // ADD / EDIT / DELETE ROWS
+    // ==========================================================
 
     // Creates or updates one row. `input.id` updates that row (or recreates it
     // for undo when `input.restore` is set). With no id, a row with the same
