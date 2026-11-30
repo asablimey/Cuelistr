@@ -1,3 +1,55 @@
+/* =============================================================
+   CUELISTR SERVER - TABLE OF CONTENTS
+   Search the file for any title below (they appear as section banners).
+   Rule of thumb: helpers and settings live at the top, guest routes next,
+   then admin routes, then visuals / lyrics feeds, then startup at the bottom.
+   -------------------------------------------------------------
+   - SETUP & DEPENDENCIES
+   - RATE LIMITS
+   - MIDDLEWARE
+   - ACCOUNT SESSIONS & PASSWORD-RESET EMAIL
+   - SPOTIFY PLAYBACK CONTROL
+   - SCHEDULER TIME & RULE HELPERS
+   - MUSIC-VIDEO MATCHING RULES
+   - YOUTUBE API: QUOTA, SEARCH & CACHES
+   - VIDEO PICKING & VERIFICATION
+   - VISUALS SETTINGS (PER EVENT)
+   - SCHEDULED PLAYLIST SWITCHING
+   - QUEUE, BLOCKLIST & COOLDOWN HELPERS
+   - Global (non-event) routes: creating events, and the one fixed
+   - Accounts: signup / login / logout / session / My Events
+   - Event-scoped routes: everything under /e/:slug/*
+   - Basic / Full site mode
+   - ADMIN & MASTER AUTH
+   - MASTER CONSOLE ROUTES
+   - CURATED PLAYLISTS CATALOGUE
+   - CURATED VISUALS CATALOGUE
+   - GUEST: CONFIG & SEARCH
+   - Rotating 6-digit venue code
+   - GUEST: SONG REQUESTS
+   - Approval mode: requests wait in event.pendingRequests until the DJ accepts
+   - GUEST: USERNAME, VOTES & LIVE DATA
+   - ADMIN: DASHBOARD DATA & STATS
+   - ADMIN: SETTINGS & SPOTIFY CONNECTION
+   - ADMIN: MUSIC SCHEDULER & AMBIENT MEDIA
+   - ADMIN: PLAYBACK CONTROLS
+   - ADMIN: SITE TOGGLES & KIOSK SETTINGS
+   - ADMIN: VISUALS SCREEN SETTINGS
+   - ADMIN: BLOCKLISTS
+   - ADMIN: SEARCH, ADD TRACK & QUEUE ACTIONS
+   - NOW-PLAYING SYNC
+   - VISUALS SCREEN FEEDS
+   - LYRICS
+   - BPM, KARAOKE & VIDEO FEEDBACK
+   - Fallback routes
+   - SHUTDOWN & STARTUP
+   ============================================================= */
+
+// =========================================================
+// SETUP & DEPENDENCIES
+// Libraries, optional heavy modules (ytdl / ffmpeg / TensorFlow), YouTube request gate
+// =========================================================
+
 const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
@@ -86,6 +138,11 @@ const { spawn } = require('child_process');
 const app = express();
 const PORT = process.env.PORT || 10000;
 
+// =========================================================
+// RATE LIMITS
+// Throttles for event creation, logins, password resets and guest actions
+// =========================================================
+
 // --- Rate limiting ---
 // Event creation needs no auth at all (anyone can spin one up), so without a
 // limit it's a free unauthenticated way to burn disk, memory, and CPU (every
@@ -139,6 +196,11 @@ const forgotPasswordLimiter = rateLimit({
 // Render (and most hosts) terminate HTTPS at a proxy in front of your app -
 // needed so secure cookies and req.protocol behave correctly.
 app.set('trust proxy', 1);
+
+// =========================================================
+// MIDDLEWARE
+// JSON parsing, guest identity cookie, static files
+// =========================================================
 
 app.use(express.json());
 
@@ -209,6 +271,11 @@ const YOUTUBE_API_KEY = (process.env.YOUTUBE_API_KEY || '').trim();
 // just operate on the same Map.
 const ACCOUNT_COOKIE = 'crowddj_session';
 const SESSION_IDLE_TIMEOUT_MS = 72 * 60 * 60 * 1000; // 72 hours of inactivity
+// =========================================================
+// ACCOUNT SESSIONS & PASSWORD-RESET EMAIL
+// Login sessions, session cleanup, Brevo reset emails
+// =========================================================
+
 const accountSessions = new Map(); // token -> { username, lastUsedAt }
 
 function createAccountSession(username) {
@@ -380,6 +447,11 @@ async function getDjAccessToken(event) {
         return null;
     }
 }
+
+// =========================================================
+// SPOTIFY PLAYBACK CONTROL
+// Queueing tracks, switching playlists, player commands, now-playing sync helpers
+// =========================================================
 
 // Adds a track to the DJ's live Spotify playback queue. Fails silently (logged,
 // not thrown) so a guest's request always succeeds locally even if the DJ's
@@ -574,6 +646,11 @@ async function spotifyPlayerCommand(event, method, playerPath, query = '') {
 // see SCHEDULER_FAST_POLL_MS below - to keep that gap as small as
 // possible rather than up to a full normal poll interval late.
 
+// =========================================================
+// SCHEDULER TIME & RULE HELPERS
+// Working out which schedule rule is active right now
+// =========================================================
+
 // HH:MM -> minutes since midnight. Returns null for anything malformed so
 // callers can just skip a bad rule instead of crashing on it.
 function parseHHMM(str) {
@@ -692,6 +769,11 @@ function getActiveMusicVideoRule(event, now = new Date()) {
 // no "good enough" tier below that; anything that fails any of them is
 // treated exactly like no match at all, and the display falls back to
 // Ambient Visuals.
+
+// =========================================================
+// MUSIC-VIDEO MATCHING RULES
+// Channel / title matching used to pick official videos
+// =========================================================
 
 // Strips everything but letters/digits down to lowercase so "Ed Sheeran",
 // "EdSheeranVEVO", and "ed-sheeran official" all normalize to something
@@ -876,6 +958,11 @@ let youtubeQuotaDayKey = null;
 function youtubeQuotaDateKey() {
     return new Date().toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles' });
 }
+
+// =========================================================
+// YOUTUBE API: QUOTA, SEARCH & CACHES
+// Daily quota tracking, backoff, artist uploads, text search
+// =========================================================
 
 function youtubeQuotaRolloverIfNeeded() {
     const key = youtubeQuotaDateKey();
@@ -1281,6 +1368,11 @@ async function youtubeSearchVideos(query, maxResults = 10) {
         return [];
     }
 }
+
+// =========================================================
+// VIDEO PICKING & VERIFICATION
+// Best-video choice, audio matching, intro offsets, frame / safety checks
+// =========================================================
 
 // Strips everything from the first bracketed qualifier - "(feat. X)",
 // "(Radio Edit)", "[Explicit]" - or the first " - " separator onward,
@@ -2392,6 +2484,11 @@ function catalogLookupOpts(vcfg) {
 }
 // Human-readable limit for diagnostics ("13+", "G", or "none").
 function ratingLimitLabel(vcfg) { return VIDEO_RATING_LABELS[vcfg.maxVideoRating] || 'none'; }
+// =========================================================
+// VISUALS SETTINGS (PER EVENT)
+// Default visuals config and change signature
+// =========================================================
+
 function ensureVisualsConfigs(event) {
     if (!event.visualsConfigs || typeof event.visualsConfigs !== 'object') event.visualsConfigs = {};
     const v = event.visualsConfigs;
@@ -2464,6 +2561,11 @@ function musicSchedulerActiveIsKaraoke(event, now = new Date()) {
     const playlist = (event.musicScheduler.playlists || []).find(p => p.id === activeRule.playlistId);
     return !!playlist && playlist.type === 'karaoke';
 }
+
+// =========================================================
+// SCHEDULED PLAYLIST SWITCHING
+// Fires playlist changes at schedule boundaries
+// =========================================================
 
 // Is this playlist already what Spotify is playing? Uses Spotify's own reported
 // context when we have it - "the last playlist we switched to" can be stale (the
@@ -2715,6 +2817,11 @@ function findOverlappingRuleAcrossLanes(rules) {
 function nextQueueOrder(event) {
     return event.activeQueue.reduce((max, t) => Math.max(max, t.order || 0), 0) + 1;
 }
+
+// =========================================================
+// QUEUE, BLOCKLIST & COOLDOWN HELPERS
+// Genres, venue distance, blocked voters / artists / tracks, repeat cooldown, queue shapes
+// =========================================================
 
 function isQueueFull(event) {
     return event.systemConfigs.queueCapEnabled && event.activeQueue.length >= event.systemConfigs.maxQueueLength;
@@ -3487,6 +3594,11 @@ app.get('/e/:slug/visuals', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'visuals.html'));
 });
 
+// =========================================================
+// ADMIN & MASTER AUTH
+// Checks for event admin pages and the master password
+// =========================================================
+
 // Constant-time compare against the master password. Hashing both sides
 // first (instead of comparing the raw strings/buffers directly) means a
 // length mismatch can't short-circuit the comparison and leak timing info,
@@ -3616,6 +3728,11 @@ const publicReadLimiter = rateLimit({
     keyGenerator: (req) => `${ipKeyGenerator(req)}:${req.params.slug}`,
     message: { error: 'Too many requests from this network - slow down and try again in a moment.' }
 });
+// =========================================================
+// MASTER CONSOLE ROUTES
+// Master-only: list events, reset passwords
+// =========================================================
+
 app.get('/api/master/events', masterAuthLimiter, async (req, res) => {
     if (!verifyMasterPassword(req.headers['x-admin-password'])) {
         return res.status(401).json({ error: 'Unauthorized.' });
@@ -3726,6 +3843,11 @@ catalogApi.delete('/row/:id', async (req, res) => {
 const CURATED_PLAYLISTS_KEY = 'curated-playlists:rows';
 const CURATED_PLAYLISTS_MAX = 200;
 
+// =========================================================
+// CURATED PLAYLISTS CATALOGUE
+// Master edits the list; DJs read it
+// =========================================================
+
 async function curatedPlaylistsList() {
     const flat = await events.redis(['HGETALL', CURATED_PLAYLISTS_KEY]);
     const rows = [];
@@ -3760,7 +3882,6 @@ async function spotifyPlaylistMeta(id) {
         };
     } catch (e) { return { title: '', image: '' }; }
 }
-async function spotifyPlaylistTitle(id) { return (await spotifyPlaylistMeta(id)).title; }
 
 // Rows saved before covers were stored have no image. The scheduler's list
 // route fills them in on first read (and saves the result, so it is a
@@ -3865,6 +3986,11 @@ app.get('/e/:slug/api/admin/curated-playlists', async (req, res) => {
 // isCloudinaryUrl) - this server only ever stores the URL and the box.
 const CURATED_VISUALS_KEY = 'curated-visuals:rows';
 const CURATED_VISUALS_MAX = 200;
+
+// =========================================================
+// CURATED VISUALS CATALOGUE
+// Master edits the list; DJs read it
+// =========================================================
 
 async function curatedVisualsList() {
     const flat = await events.redis(['HGETALL', CURATED_VISUALS_KEY]);
@@ -4124,6 +4250,10 @@ app.delete('/e/:slug/api/admin', async (req, res) => {
         res.status(500).json({ error: 'Could not delete the event. Try again.' });
     }
 });
+
+// =========================================================
+// GUEST: CONFIG & SEARCH
+// =========================================================
 
 // The guest page's "Connect Spotify" button needs the Client ID (not the secret) to run
 // its own PKCE login. Client IDs aren't sensitive - this is safe to expose publicly.
@@ -4392,6 +4522,10 @@ app.get('/e/:slug/api/venue-code-display', publicReadLimiter, (req, res) => {
     if (!pinned && !guestActive) return res.json({ show: false });
     res.json({ show: true, code: getCurrentVenueCode(slug).code, pinned, secondsLeft: guestActive ? Math.ceil((st.until - Date.now()) / 1000) : null });
 });
+
+// =========================================================
+// GUEST: SONG REQUESTS
+// =========================================================
 
 // Which config (system vs kiosk) applies used to be decided by an `isKiosk`
 // flag the CLIENT sent in the request body - trivially spoofable by anyone
@@ -4704,6 +4838,11 @@ app.post('/e/:slug/api/admin/pending/:id/reject', (req, res) => {
 app.post('/e/:slug/api/request', publicActionLimiter, voterIdentityMiddleware, buildRequestHandler(false));
 app.post('/e/:slug/api/kiosk-request', publicActionLimiter, voterIdentityMiddleware, buildRequestHandler(true));
 
+// =========================================================
+// GUEST: USERNAME, VOTES & LIVE DATA
+// Also the kiosk data feed and "my requests"
+// =========================================================
+
 // Registers/refreshes this voter's name in the Blocked tab's guest directory
 // as soon as they set or change it - not just the first time a request goes
 // through. Lets the admin see (and block) every guest who's logged in, even
@@ -4820,6 +4959,10 @@ app.get('/e/:slug/kiosk-data', publicReadLimiter, voterIdentityMiddleware, (req,
         blocked: isVoterBlocked(event, req.serverVoterId)
     });
 });
+
+// =========================================================
+// ADMIN: DASHBOARD DATA & STATS
+// =========================================================
 
 app.get('/e/:slug/api/admin/data', async (req, res) => {
     const event = req.event;
@@ -4981,6 +5124,10 @@ app.get('/e/:slug/api/my-requests', publicReadLimiter, voterIdentityMiddleware, 
     res.json({ requests: mine });
 });
 
+// =========================================================
+// ADMIN: SETTINGS & SPOTIFY CONNECTION
+// =========================================================
+
 app.post('/e/:slug/api/admin/config', (req, res) => {
     const event = req.event;
     const { maxCredits, countdownLength, eventName, venueName, maxQueueLength, genreFilter, decadeFilter, songRepeatGap, artistMaxSongs, artistWindow } = req.body;
@@ -5071,6 +5218,11 @@ app.post('/e/:slug/api/admin/switch-playlist', async (req, res) => {
     events.scheduleSave(event.slug);
     res.status(result.success ? 200 : 400).json(result);
 });
+
+// =========================================================
+// ADMIN: MUSIC SCHEDULER & AMBIENT MEDIA
+// Schedule rules, visuals blocks, uploaded media
+// =========================================================
 
 // --- Music Scheduler --------------------------------------------------
 // Returns everything the Scheduler page needs to render itself: the saved
@@ -5437,6 +5589,11 @@ app.delete('/e/:slug/api/admin/ambient-media/:mediaId', (req, res) => {
     res.json({ success: true, ambientMedia: event.ambientMedia, rules: event.musicScheduler.rules });
 });
 
+// =========================================================
+// ADMIN: PLAYBACK CONTROLS
+// Play, pause, skip, volume, shuffle, repeat, seek
+// =========================================================
+
 // --- DJ transport controls ---
 // All of these ride on the same user-modify-playback-state scope already
 // granted by the existing "Connect Spotify" flow (see DJ_QUEUE_SCOPES above)
@@ -5537,6 +5694,11 @@ app.post('/e/:slug/api/admin/playback/play-track', async (req, res) => {
     }
 });
 
+// =========================================================
+// ADMIN: SITE TOGGLES & KIOSK SETTINGS
+// Basic/Full mode, content filters, location lock, kiosk
+// =========================================================
+
 app.post('/e/:slug/api/admin/site-mode', (req, res) => {
     const { mode } = req.body || {};
     if (mode !== 'basic' && mode !== 'full') return res.status(400).json({ error: 'mode must be "basic" or "full".' });
@@ -5632,6 +5794,11 @@ app.post('/e/:slug/api/admin/kiosk/toggle-display-only', (req, res) => {
     events.scheduleSave(req.event.slug);
     res.json({ success: true });
 });
+
+// =========================================================
+// ADMIN: VISUALS SCREEN SETTINGS
+// Toggles, custom slide, family mode lists, music-video options
+// =========================================================
 
 // ---- Admin -> Settings -> Content toggles ----
 function makeVisualsToggleRoute(key) {
@@ -5977,6 +6144,10 @@ app.post('/e/:slug/api/admin/kiosk/config', (req, res) => {
     res.json({ success: true });
 });
 
+// =========================================================
+// ADMIN: BLOCKLISTS
+// =========================================================
+
 // Blocks a specific guest (by voterId, from a row in the admin Stats
 // "Recent Requests" list) from requesting or voting for the rest of this
 // event. `label` is just the name they were requesting under at the time -
@@ -6125,6 +6296,10 @@ app.get('/e/:slug/api/admin/blocklist-search', async (req, res) => {
         res.status(500).json({ error: 'Search unavailable' });
     }
 });
+
+// =========================================================
+// ADMIN: SEARCH, ADD TRACK & QUEUE ACTIONS
+// =========================================================
 
 // Admin-only search, used by the "Add a Song" panel in the Live Queue tab.
 // Deliberately much simpler than the public /api/search: one page of 10
@@ -6365,6 +6540,11 @@ app.post('/e/:slug/api/admin/reorder', (req, res) => {
 //      Spotify's API directly every few seconds.
 const spotifyErrLoggedAt = new Map();
 const spotifyQueueErrLoggedAt = new Map();
+
+// =========================================================
+// NOW-PLAYING SYNC
+// Keeps the queue in step with what Spotify is playing
+// =========================================================
 
 async function syncNowPlayingForEvent(event) {
     const token = await getDjAccessToken(event);
@@ -6656,6 +6836,11 @@ app.get('/e/:slug/api/now-playing', publicReadLimiter, async (req, res) => {
         serverNow: Date.now()
     });
 });
+
+// =========================================================
+// VISUALS SCREEN FEEDS
+// Ambient slides and music-video selection for visuals.html
+// =========================================================
 
 // Public (no admin auth) - whatever eventually renders the Ambient Visuals
 // lane (kiosk, a standalone signage screen, etc.) polls this for "what
@@ -7117,6 +7302,10 @@ const LYRICS_MISS_TTL_MS = 3600 * 1000;
 const LYRICS_CACHE_MAX = 2000;
 const LYRICS_UA = 'dj-request-station (synced lyrics for the visuals display)';
 
+// =========================================================
+// LYRICS
+// =========================================================
+
 // "[01:23.45] text" (also [mm:ss] and [mm:ss.xxx], and several stamps on one line) -> [{ t (ms), text }] sorted.
 function parseLrc(lrc) {
     const out = [];
@@ -7216,6 +7405,10 @@ const BPM_HIT_TTL_MS = 30 * 24 * 3600 * 1000;
 const BPM_MISS_TTL_MS = 6 * 3600 * 1000;
 const BPM_CACHE_MAX = 20000;
 const BPM_BATCH = 25;
+
+// =========================================================
+// BPM, KARAOKE & VIDEO FEEDBACK
+// =========================================================
 
 async function fetchBpmBatch(ids) {
     const found = new Map();
@@ -7452,6 +7645,10 @@ app.get(['/request', '/join', '/app', '/cuelistr'], (req, res) => {
 app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
+
+// =========================================================
+// SHUTDOWN & STARTUP
+// =========================================================
 
 // Flush any debounced-but-not-yet-written event saves on shutdown.
 async function shutdown() {
