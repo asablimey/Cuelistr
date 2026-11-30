@@ -732,14 +732,13 @@
         #screensaver .ss-slab { position: absolute; border-radius: 6vmax; transform: rotate(-24deg); will-change: transform;
             background: linear-gradient(135deg, rgba(255,255,255,0.30), rgba(255,255,255,0.04));
             box-shadow: 0 2.5vmax 5vmax rgba(0,60,25,0.28), inset 0 0 0 1px rgba(255,255,255,0.28); }
-        #screensaver .ss-slab.s1 { width: 60vmax; height: 24vmax; left: -14vmax; top: 30vh; animation: ssSlabA 34s ease-in-out infinite alternate; }
-        #screensaver .ss-slab.s2 { width: 50vmax; height: 20vmax; right: -16vmax; bottom: 12vh; animation: ssSlabB 42s ease-in-out infinite alternate; background: linear-gradient(135deg, rgba(14,120,55,0.40), rgba(14,120,55,0.05)); }
-        #screensaver .ss-slab.s3 { width: 34vmax; height: 14vmax; left: 38vw; top: -6vh; animation: ssSlabC 30s ease-in-out infinite alternate; }
-        @keyframes ssDriftA { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(16vmax,-12vmax,0) scale(1.18); } }
-        @keyframes ssDriftB { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(-14vmax,13vmax,0) scale(1.15); } }
-        @keyframes ssSlabA { from { transform: rotate(-30deg) translate3d(-6vmax,5vmax,0); } to { transform: rotate(-16deg) translate3d(14vmax,-9vmax,0); } }
-        @keyframes ssSlabB { from { transform: rotate(-18deg) translate3d(8vmax,-6vmax,0); } to { transform: rotate(-32deg) translate3d(-14vmax,8vmax,0); } }
-        @keyframes ssSlabC { from { transform: rotate(-12deg) translate3d(-10vmax,0,0); } to { transform: rotate(-28deg) translate3d(12vmax,6vmax,0); } }
+        #screensaver .ss-slab.s1 { width: 60vmax; height: 24vmax; left: -14vmax; top: 30vh; animation: ssSlabA 40s ease-in-out infinite alternate; }
+        #screensaver .ss-slab.s2 { width: 50vmax; height: 20vmax; right: -16vmax; bottom: 12vh; animation: ssSlabB 46s ease-in-out infinite alternate; background: linear-gradient(135deg, rgba(14,120,55,0.40), rgba(14,120,55,0.05)); }
+        @keyframes ssDriftA { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(7vmax,-5vmax,0) scale(1.12); } }
+        @keyframes ssDriftB { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(-6vmax,6vmax,0) scale(1.1); } }
+        @keyframes ssSlabA { from { transform: rotate(-24deg) translate3d(0,0,0); } to { transform: rotate(-20deg) translate3d(5vmax,-3vmax,0); } }
+        @keyframes ssSlabB { from { transform: rotate(-24deg) translate3d(0,0,0); } to { transform: rotate(-28deg) translate3d(-5vmax,3vmax,0); } }
+        @media (prefers-reduced-motion: reduce) { #screensaver .ss-glow, #screensaver .ss-slab { animation: none; } }
 
         #screensaver .ss-top, #screensaver .ss-qr-wrap, #screensaver .ss-card { position: relative; z-index: 1; }
         #screensaver .ss-top { max-width: 92vw; }
@@ -938,7 +937,7 @@
                     searchInput.placeholder = isBlockedGuest
                         ? "Requests unavailable now"
                         : queueIsFull
-                        ? "Queue is full right now."
+                        ? "Queue is full right now — wait for songs to play, it'll reopen automatically."
                         : "Song submissions are currently paused by the admin.";
                     document.getElementById('list-title').innerText = "Up Next";
                     renderQueue(data.queue);
@@ -1183,7 +1182,7 @@
                 return false;
             }
             if (queueIsFull) {
-                showToast("Queue is full right now.", "error");
+                showToast("Queue is full right now — wait for a song or two to play, it'll reopen automatically.", "error");
                 return false;
             }
             if (availableCredits <= 0) {
@@ -1319,95 +1318,19 @@
         // directly) so this stays cheap even with many guests' browsers open
         // at once. Hides itself entirely when nothing's playing, rather than
         // showing an empty/broken-looking bar.
-        /* =========================================================
-           Smooth progress bars (shared logic)
-           Every bar runs off ONE local clock that counts at exactly real time and is
-           redrawn on every animation frame, so it moves at a single steady speed the
-           whole way through. A new reading from the server (every few seconds) never
-           nudges that clock: it only re-anchors it for a real event - a new track,
-           play/pause, or a seek bigger than PROGRESS_SEEK_SNAP_MS. Spotify's own
-           reading is routinely a second or two off, and re-basing on every poll is
-           what made the old bars jump around.
-           ========================================================= */
-        const PROGRESS_MAX_PLAUSIBLE_AGE_MS = 15000;
-        const PROGRESS_SEEK_SNAP_MS = 3000;
-
-        function makeProgressTracker(getFillEls, onFrame) {
-            let s = null;
-            let raf = 0;
-
-            const currentMs = () => {
-                if (!s) return 0;
-                const ms = s.baseMs + (s.isPlaying ? Date.now() - s.baseAt : 0);
-                return Math.max(0, s.durationMs ? Math.min(ms, s.durationMs) : ms);
-            };
-            const paint = () => {
-                const pos = currentMs();
-                const dur = s ? s.durationMs : 0;
-                const w = (dur ? Math.min(100, (pos / dur) * 100) : 0).toFixed(3) + '%';
-                let els = getFillEls();
-                if (!els) els = []; else if (!Array.isArray(els)) els = [els];
-                for (const el of els) if (el) el.style.width = w;
-                if (onFrame) onFrame(pos, dur, !!(s && s.isPlaying));
-            };
-            const loop = () => {
-                raf = 0;
-                try { paint(); } catch (e) { /* keep ticking */ }
-                if (s && s.isPlaying) raf = requestAnimationFrame(loop);
-            };
-            const run = () => { if (!raf) raf = requestAnimationFrame(loop); };
-            const stop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
-
-            return {
-                update(np) {
-                    const now = Date.now();
-                    const capturedAt = typeof np.progressCapturedAt === 'number' ? np.progressCapturedAt : np.updatedAt;
-                    let age = 0;
-                    if (np.isPlaying && typeof capturedAt === 'number') {
-                        // Judge the reading's age on the server's own clock when it gives one,
-                        // so a phone/tablet clock that is a bit off can't skew the bar.
-                        const ref = typeof np.serverNow === 'number' ? np.serverNow : now;
-                        age = ref - capturedAt;
-                        if (!(age >= 0 && age <= PROGRESS_MAX_PLAUSIBLE_AGE_MS)) age = 0;
-                    }
-                    const est = (np.progressMs || 0) + age;
-                    const next = {
-                        key: np.trackId || ((np.title || '') + '|' + (np.durationMs || 0)),
-                        durationMs: np.durationMs || 0,
-                        isPlaying: !!np.isPlaying
-                    };
-                    if (s && s.key === next.key && s.isPlaying && next.isPlaying &&
-                        Math.abs(est - currentMs()) <= PROGRESS_SEEK_SNAP_MS) {
-                        s.durationMs = next.durationMs;   // same song, still playing: keep counting undisturbed
-                        run();
-                        return;
-                    }
-                    s = { ...next, baseMs: est, baseAt: now };
-                    paint();
-                    run();
-                },
-                // Optimistic play/pause (the button was just pressed, the server hasn't caught up yet)
-                setPlaying(p) {
-                    if (!s || s.isPlaying === !!p) return;
-                    s.baseMs = currentMs(); s.baseAt = Date.now(); s.isPlaying = !!p;
-                    paint();
-                    if (p) run();
-                },
-                // Local seek (the user just dragged the slider)
-                seekTo(ms) {
-                    if (!s) return;
-                    s.baseMs = ms; s.baseAt = Date.now();
-                    paint();
-                },
-                positionMs: currentMs,
-                repaint: paint,
-                clear() { stop(); s = null; paint(); },
-                dispose() { stop(); s = null; }
-            };
-        }
-
+        let nowPlayingState = null;
+        let nowPlayingTicker = null;
         let nowPlayingLastTrackId = null;
-        const nowPlayingTracker = makeProgressTracker(() => [document.getElementById('now-playing-progress-fill'), document.getElementById('ss-progress-fill')]);
+
+        function renderNowPlayingProgress() {
+            if (!nowPlayingState || !nowPlayingState.durationMs) return;
+            const elapsed = nowPlayingState.isPlaying ? (Date.now() - nowPlayingState.fetchedAt) : 0;
+            const pct = Math.min(100, ((nowPlayingState.progressMs + elapsed) / nowPlayingState.durationMs) * 100);
+            const fillEl = document.getElementById('now-playing-progress-fill');
+            if (fillEl) fillEl.style.width = pct + '%';
+            const ssFill = document.getElementById('ss-progress-fill');
+            if (ssFill) ssFill.style.width = pct + '%';
+        }
 
         function updateNowPlayingBar(data) {
             const bar = document.getElementById('now-playing-bar');
@@ -1417,8 +1340,9 @@
             if (!data || !data.connected || !data.title) {
                 bar.classList.remove('is-visible');
                 document.body.classList.remove('has-now-playing-bar');
-                nowPlayingTracker.clear();
+                nowPlayingState = null;
                 nowPlayingLastTrackId = null;
+                if (nowPlayingTicker) { clearInterval(nowPlayingTicker); nowPlayingTicker = null; }
                 spotifyUpcomingQueue = [];
                 renderQueue();
                 return;
@@ -1432,10 +1356,19 @@
             bar.classList.add('is-visible');
             document.body.classList.add('has-now-playing-bar');
 
-            // The tracker keeps its own steady clock; a poll only re-anchors it on a real
-            // change (new track, play/pause, big seek), never on small reading jitter.
-            nowPlayingTracker.update(data);
+            nowPlayingState = {
+                progressMs: data.progressMs || 0,
+                durationMs: data.durationMs || 0,
+                isPlaying: !!data.isPlaying,
+                fetchedAt: Date.now()
+            };
+            // Jump straight to the correct spot on every fresh poll (including
+            // track changes) rather than letting it drift - renderNowPlayingProgress
+            // sets width directly with no CSS transition, so this is instant.
+            renderNowPlayingProgress();
             nowPlayingLastTrackId = data.trackId || null;
+
+            if (!nowPlayingTicker) nowPlayingTicker = setInterval(renderNowPlayingProgress, 250);
 
             // Feeds the merged Up Next renderer (see renderQueue() above)
             // rather than drawing its own separate list - Spotify's live "up
@@ -1520,7 +1453,7 @@
             document.head.appendChild(css);
             var box = document.createElement('div');
             box.id = 'kiosk-picker';
-            box.innerHTML = '<div class="kp-head"><h2>Choose this kiosk\u2019s event</h2><input id="kp-search" type="search" placeholder="Search events\u2026" autocomplete="off"></div><div class="kp-list" id="kp-list">Loading\u2026</div>';
+            box.innerHTML = '<div class="kp-head"><h2>Choose this kiosk\u2019s event</h2><p>You only need to do this once on this device.</p><input id="kp-search" type="search" placeholder="Search events\u2026" autocomplete="off"></div><div class="kp-list" id="kp-list">Loading\u2026</div>';
             document.body.appendChild(box);
             var venues = [];
             function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -1559,7 +1492,7 @@
     </script>
     <!-- Idle screensaver (see the #screensaver styles). Tap anywhere to dismiss. -->
     <div id="screensaver" role="button" aria-label="Tap to return to the kiosk">
-        <div class="ss-bg"><div class="ss-glow g3"></div><div class="ss-glow g1"></div><div class="ss-glow g2"></div><div class="ss-slab s1"></div><div class="ss-slab s2"></div><div class="ss-slab s3"></div></div>
+        <div class="ss-bg"><div class="ss-glow g3"></div><div class="ss-glow g1"></div><div class="ss-glow g2"></div><div class="ss-slab s1"></div><div class="ss-slab s2"></div></div>
         <div class="ss-top">
             <div class="ss-event" id="ss-event">Cuelistr</div>
             <div class="ss-venue" id="ss-venue"></div>
