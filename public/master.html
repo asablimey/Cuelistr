@@ -454,6 +454,10 @@
             setTimeout(() => { el.className = 'toast'; }, 3000);
         }
 
+        // ==========================================================
+        // MASTER LOGIN
+        // ==========================================================
+
         async function verifyMasterLogin() {
             const input = document.getElementById('password-input');
             const errorMsg = document.getElementById('lock-error-msg');
@@ -479,6 +483,10 @@
         document.getElementById('password-input').addEventListener('keydown', (e) => {
             if (e.key === 'Enter') verifyMasterLogin();
         });
+
+        // ==========================================================
+        // EVENTS LIST (reset passwords, close events)
+        // ==========================================================
 
         async function loadEvents() {
             document.getElementById('event-count-label').textContent = 'Loading...';
