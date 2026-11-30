@@ -73,6 +73,10 @@ function userEventsKey(username) {
     return `user-events:${username.toLowerCase()}`;
 }
 
+// ==========================================================
+// REDIS ACCESS (low-level)
+// ==========================================================
+
 // Upstash's REST API takes commands as a path-segment array, e.g.
 // GET /GET/mykey  or  POST /SET  with body ["SET","mykey","value"].
 // Using the pipeline-free single-command form here since event payloads can
@@ -126,6 +130,10 @@ async function redisIndexMembers() {
     const members = await redis(['SMEMBERS', INDEX_KEY]);
     return Array.isArray(members) ? members : [];
 }
+
+// ==========================================================
+// EVENT STATE: DEFAULT SHAPE
+// ==========================================================
 
 // Fresh state for a brand new event - mirrors what used to be hardcoded
 // module-level globals in the single-tenant version of server.js.
@@ -330,6 +338,10 @@ function blankEventState(slug, eventName, adminPasswordHash, venue) {
 // make that copy durable across restarts/deploys/idle-sleeps.
 const cache = new Map();
 
+// ==========================================================
+// EVENT SAVING & LOADING
+// ==========================================================
+
 // slug -> true once we've confirmed (via Redis) that it exists, so repeated
 // getEvent() calls for a live event don't need a network round-trip just to
 // check existence - the cache being populated already implies existence.
@@ -467,6 +479,10 @@ async function flushMusicVideoCacheSave(getSnapshot) {
 // keys and two debounce timers for data this size.
 const FAMILY_LISTS_KEY = 'music-video-family-lists';
 
+// ==========================================================
+// FAMILY MODE LISTS (global)
+// ==========================================================
+
 // Called once at server startup alongside loadMusicVideoCache - see app.listen
 // in server.js. Returns { denylist: [], allowlist: {} } if nothing's been
 // saved yet / the load fails, so callers can seed both in-memory structures
@@ -521,6 +537,10 @@ async function flushFamilyListsSave(getSnapshot) {
 // safe to drop from the in-memory cache below; has no effect on the data
 // itself, which always lives in Redis regardless of cache state.
 const lastAccess = new Map();
+
+// ==========================================================
+// EVENT LOOKUP & MEMORY CLEANUP
+// ==========================================================
 
 // NOTE: this becomes async (unlike the old disk version) since a cache miss
 // now means a network call to Redis instead of a local fs read. Every
@@ -600,6 +620,10 @@ function evictIdleEvents() {
     }
 }
 setInterval(evictIdleEvents, CACHE_SWEEP_INTERVAL_MS);
+
+// ==========================================================
+// CREATING EVENTS & EVENT PASSWORDS
+// ==========================================================
 
 // Copies over a whitelisted, type-checked subset of another event's
 // systemConfigs/kioskConfigs onto a freshly-created blank event - powers
@@ -730,6 +754,10 @@ async function resetEventPassword(slug) {
     await writeToRedisNow(slug); // immediate, like createEvent - don't leave this on the debounce timer
     return { newPassword };
 }
+
+// ==========================================================
+// EVENT LISTS (scheduler preload, master console)
+// ==========================================================
 
 // Only iterates events currently held in memory - used by the Spotify polling
 // loop so it doesn't wake up every event ever created, just ones with recent
@@ -1038,6 +1066,10 @@ async function resetUserPasswordByMaster(username) {
     return { newPassword };
 }
 
+// ==========================================================
+// PASSWORD RESET TOKENS
+// ==========================================================
+
 // Mints a single-use, time-limited token for the "forgot password" email
 // flow - same pattern as the Spotify login ticket in server.js (plaintext
 // value + expiry stored on the record, cleared on first use whether or not
@@ -1072,6 +1104,10 @@ async function verifyAndConsumeResetToken(username, token) {
     await writeUserNow(key); // best-effort; even if this write fails, the in-memory cache no longer honors the token for the rest of this process's life
     return valid;
 }
+
+// ==========================================================
+// A USER'S EVENTS & DELETING EVENTS
+// ==========================================================
 
 async function getUserEventSlugs(username) {
     try {
