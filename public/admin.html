@@ -1706,6 +1706,10 @@
         // always the second path segment - every relative API call below
         // goes through eventUrl() so it hits the right event's data.
         const EVENT_SLUG = location.pathname.split('/')[2] || '';
+        // ==========================================================
+        // SHARED HELPERS: URLS & TOASTS
+        // ==========================================================
+
         function eventUrl(p) { return `/e/${EVENT_SLUG}${p}`; }
 
         // Toast notifications - non-blocking replacement for alert()
@@ -1791,6 +1795,10 @@
 
         // Tab selection switching algorithm
         let approvalMode = false;
+        // ==========================================================
+        // PENDING REQUESTS (approval mode)
+        // ==========================================================
+
         function renderPending(data) {
             approvalMode = !!data.approvalMode;
             const list = data.pending || [];
@@ -1840,6 +1848,10 @@
             await fetch(eventUrl('/api/admin/pending/accept-all'), { method: 'POST', headers: adminHeaders({ 'Content-Type': 'application/json' }), body: '{}' });
             updateDashboard();
         }
+
+        // ==========================================================
+        // TABS & SETTINGS CATEGORIES
+        // ==========================================================
 
         function switchTab(targetTab) {
             TAB_NAMES.forEach(name => {
@@ -1989,6 +2001,10 @@ async function verifyPassword() {
             inputField.focus();
         }
 
+        // ==========================================================
+        // SHARED HELPERS: HTML ESCAPING & REQUEST HEADERS
+        // ==========================================================
+
         // Builds the DJ-only "Requested by" badge HTML for a track's requesters list.
         function buildRequesterBadge(requesters) {
             if (!requesters || requesters.length === 0) return '';
@@ -2033,6 +2049,10 @@ async function verifyPassword() {
         function adminHeaders(extra) {
             return Object.assign(adminAuthHeaders(), extra || {});
         }
+
+        // ==========================================================
+        // TEMPLATES & DJ SEARCH / ADD TRACK
+        // ==========================================================
 
         async function duplicateAsTemplate() {
             try {
@@ -2107,6 +2127,10 @@ async function verifyPassword() {
                 btnEl.textContent = '+ Add';
             }
         }
+
+        // ==========================================================
+        // GUEST QR CODE & LINK
+        // ==========================================================
 
         // Guest link is just origin + /e/:slug - the plain guest page, not
         // /admin. Built once and reused by the QR render, copy, download,
@@ -2219,6 +2243,10 @@ async function verifyPassword() {
             `);
             win.document.close();
         }
+
+        // ==========================================================
+        // CONTENT FILTERS, SPOTIFY & LOCATION SETTINGS
+        // ==========================================================
 
         function renderFilterChips() {
             const decadeEl = document.getElementById('decade-filter-chips');
@@ -2355,6 +2383,10 @@ async function verifyPassword() {
                 showToast(data.error || 'Could not update time.', 'error');
             }
         }
+
+        // ==========================================================
+        // KIOSK & VISUALS QUICK CONTROLS
+        // ==========================================================
 
         function openKioskPage() {
             window.open(eventUrl('/kiosk') + (venueScreenKey ? '?screen=' + encodeURIComponent(venueScreenKey) : ''), '_blank', 'noopener');
@@ -2561,6 +2593,10 @@ async function verifyPassword() {
             updateDashboard();
         }
 
+        // ==========================================================
+        // MUSIC VIDEO MATCH & OFFSET
+        // ==========================================================
+
         // Polled independently of updateDashboard (which only knows this
         // event's settings, not the global music-video match state) - reuses
         // the same public status endpoint the Visuals Display itself polls,
@@ -2641,6 +2677,10 @@ async function verifyPassword() {
             else showToast(data.error || "Could not approve this video.", "error");
             loadFamilyLists();
         }
+
+        // ==========================================================
+        // FAMILY MODE LISTS
+        // ==========================================================
 
         async function loadFamilyLists() {
             if (adminBasicMode) return;
@@ -2768,6 +2808,10 @@ async function verifyPassword() {
             updateDashboard();
         }
 
+        // ==========================================================
+        // STATS EXPORT (CSV)
+        // ==========================================================
+
         function csvEscape(value) {
             const str = String(value ?? '');
             return /[",\n\r]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
@@ -2820,6 +2864,10 @@ async function verifyPassword() {
         // true so a background poll tick can't rebuild the list (and lose
         // the in-progress drag) out from under the DJ's finger/cursor.
         let isDraggingQueue = false;
+
+        // ==========================================================
+        // LIVE QUEUE LIST (drag to reorder)
+        // ==========================================================
 
         function renderQueueList() {
             if (isDraggingQueue) return;
@@ -3017,6 +3065,10 @@ async function verifyPassword() {
                 showToast(mode === 'basic' ? 'DJ (Basic) mode on.' : 'Cuelistr (Full) mode on.', 'success');
             } catch (e) { showToast('Could not reach the server.', 'error'); }
         }
+        // ==========================================================
+        // DASHBOARD REFRESH (main poll)
+        // ==========================================================
+
         async function updateDashboard() {
             if (!isAuthorized) return; 
             
@@ -3243,6 +3295,10 @@ async function verifyPassword() {
             } catch(e) { console.log("Sync error."); }
         }
 
+        // ==========================================================
+        // SYSTEM RULES & DANGER ZONE
+        // ==========================================================
+
         async function saveSystemRules() {
             if (!isAuthorized) return;
             const maxVal = document.getElementById('input-max-credits').value;
@@ -3390,6 +3446,10 @@ async function verifyPassword() {
             }
         }
 
+        // ==========================================================
+        // STATS TAB
+        // ==========================================================
+
         function statSongRow(entry, rightSideHtml) {
             return `
                 <div class="stat-row">
@@ -3461,6 +3521,10 @@ async function verifyPassword() {
                     `)).join('');
             } catch (e) { console.log('Stats load failed.'); }
         }
+
+        // ==========================================================
+        // BLOCKING GUESTS, ARTISTS, TRACKS & GENRES
+        // ==========================================================
 
         async function blockGuest(voterId, label) {
             if (!isAuthorized) return;
@@ -3724,6 +3788,10 @@ async function verifyPassword() {
             const allRows = guestRows.concat(artistRows, trackRows, genreRows).join('');
             el.innerHTML = allRows || '<p class="empty-placeholder">Nothing is blocked right now.</p>';
         }
+
+        // ==========================================================
+        // FULLSCREEN & HINTS
+        // ==========================================================
 
         function toggleFullscreen() {
             if (!document.fullscreenElement) {
