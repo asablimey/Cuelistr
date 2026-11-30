@@ -1815,6 +1815,10 @@
         // resolves late instead of being dropped.
         let ytApiWatchdog = null;
         let ytApiLoadAttempts = 0;
+        // ==========================================================
+        // YOUTUBE PLAYER LOADING & EVENTS
+        // ==========================================================
+
         function loadYouTubeApi() {
             if (window.YT && window.YT.Player) return; // already loaded (e.g. a retry raced a late success)
             ytApiLoadAttempts++;
@@ -2513,6 +2517,10 @@
             st.yt.seekTo(sec + mvSeekLatencyMs / 1000, true);
         }
 
+        // ==========================================================
+        // MUSIC VIDEO SYNC CHECKS
+        // ==========================================================
+
         // Runs about every 500 ms against whichever slot is ACTIVE right
         // now. Small drift is corrected by briefly nudging playback speed
         // (invisible on a muted video, no stutter); only a large drift
@@ -2743,6 +2751,10 @@
                 document.getElementById(`video-loading-cover-${activeSlot}`).classList.add('is-hidden');
             }
         }
+
+        // ==========================================================
+        // STARTING, SWAPPING & STOPPING MUSIC VIDEOS
+        // ==========================================================
 
         // The actual hard cut: makes the pending slot active and the
         // previously-active slot the new standby, with no CSS transition on
