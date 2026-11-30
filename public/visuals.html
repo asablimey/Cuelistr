@@ -592,29 +592,21 @@
         }
 
         /* =========================================================
-           Shared "Now Playing" progress bar
-           The old bars measured elapsed time from when THIS page received
-           the reading, but the reading itself was already up to a few
-           seconds old (it's whatever the server last got from Spotify).
-           So every 4s poll the bar was re-based onto a differently-stale
-           number and visibly jumped backwards/forwards. This tracker:
-             - back-dates each reading using the server's own capture
-               time (updatedAt) when the two clocks plausibly agree,
-             - keeps counting through small disagreements instead of
-               re-basing on every poll (only real seeks / track changes /
-               play-pause snap),
-             - owns exactly one timer, which dispose() always clears, so
-               a torn-down widget can never keep painting a bar that a
-               newer copy of the widget is also painting.
+           Smooth progress bars (shared logic)
+           Every bar runs off ONE local clock that counts at exactly real time and is
+           redrawn on every animation frame, so it moves at a single steady speed the
+           whole way through. A new reading from the server (every few seconds) never
+           nudges that clock: it only re-anchors it for a real event - a new track,
+           play/pause, or a seek bigger than PROGRESS_SEEK_SNAP_MS. Spotify's own
+           reading is routinely a second or two off, and re-basing on every poll is
+           what made the old bars jump around.
            ========================================================= */
         const PROGRESS_MAX_PLAUSIBLE_AGE_MS = 15000;
-        const PROGRESS_FORWARD_SNAP_MS = 600;
-        const PROGRESS_BACK_SNAP_CORRECTED_MS = 1500;
-        const PROGRESS_BACK_SNAP_UNCORRECTED_MS = 6000;
+        const PROGRESS_SEEK_SNAP_MS = 3000;
 
-        function makeProgressTracker(getFillEl) {
+        function makeProgressTracker(getFillEls, onFrame) {
             let s = null;
-            let timer = null;
+            let raf = 0;
 
             const currentMs = () => {
                 if (!s) return 0;
@@ -622,45 +614,67 @@
                 return Math.max(0, s.durationMs ? Math.min(ms, s.durationMs) : ms);
             };
             const paint = () => {
-                const el = getFillEl();
-                if (!el) return;
-                const pct = s && s.durationMs ? (currentMs() / s.durationMs) * 100 : 0;
-                el.style.width = pct.toFixed(2) + '%';
+                const pos = currentMs();
+                const dur = s ? s.durationMs : 0;
+                const w = (dur ? Math.min(100, (pos / dur) * 100) : 0).toFixed(3) + '%';
+                let els = getFillEls();
+                if (!els) els = []; else if (!Array.isArray(els)) els = [els];
+                for (const el of els) if (el) el.style.width = w;
+                if (onFrame) onFrame(pos, dur, !!(s && s.isPlaying));
             };
-            const ensureTimer = () => { if (!timer) timer = smoothTick(paint); };
-            const stopTimer = () => { if (timer) { smoothStop(timer); timer = null; } };
+            const loop = () => {
+                raf = 0;
+                try { paint(); } catch (e) { /* keep ticking */ }
+                if (s && s.isPlaying) raf = requestAnimationFrame(loop);
+            };
+            const run = () => { if (!raf) raf = requestAnimationFrame(loop); };
+            const stop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
 
             return {
                 update(np) {
                     const now = Date.now();
-                    const age = np.isPlaying && typeof np.updatedAt === 'number' ? now - np.updatedAt : 0;
-                    const corrected = age >= 0 && age <= PROGRESS_MAX_PLAUSIBLE_AGE_MS && np.isPlaying;
-                    const estimate = (np.progressMs || 0) + (corrected ? age : 0);
-                    const next = { trackId: np.trackId || null, durationMs: np.durationMs || 0, isPlaying: !!np.isPlaying };
-
-                    const sameTrack = s && next.trackId && s.trackId === next.trackId;
-                    if (sameTrack && s.isPlaying && next.isPlaying) {
-                        const diff = estimate - currentMs();
-                        const backLimit = corrected ? PROGRESS_BACK_SNAP_CORRECTED_MS : PROGRESS_BACK_SNAP_UNCORRECTED_MS;
-                        if (diff > -backLimit && diff <= PROGRESS_FORWARD_SNAP_MS) {
-                            s.durationMs = next.durationMs; // close enough - keep counting undisturbed
-                            ensureTimer();
-                            return;
-                        }
+                    const capturedAt = typeof np.progressCapturedAt === 'number' ? np.progressCapturedAt : np.updatedAt;
+                    let age = 0;
+                    if (np.isPlaying && typeof capturedAt === 'number') {
+                        // Judge the reading's age on the server's own clock when it gives one,
+                        // so a phone/tablet clock that is a bit off can't skew the bar.
+                        const ref = typeof np.serverNow === 'number' ? np.serverNow : now;
+                        age = ref - capturedAt;
+                        if (!(age >= 0 && age <= PROGRESS_MAX_PLAUSIBLE_AGE_MS)) age = 0;
                     }
-                    s = { ...next, baseMs: estimate, baseAt: now };
+                    const est = (np.progressMs || 0) + age;
+                    const next = {
+                        key: np.trackId || ((np.title || '') + '|' + (np.durationMs || 0)),
+                        durationMs: np.durationMs || 0,
+                        isPlaying: !!np.isPlaying
+                    };
+                    if (s && s.key === next.key && s.isPlaying && next.isPlaying &&
+                        Math.abs(est - currentMs()) <= PROGRESS_SEEK_SNAP_MS) {
+                        s.durationMs = next.durationMs;   // same song, still playing: keep counting undisturbed
+                        run();
+                        return;
+                    }
+                    s = { ...next, baseMs: est, baseAt: now };
                     paint();
-                    ensureTimer();
+                    run();
                 },
-                clear() {
-                    stopTimer();
-                    s = null;
+                // Optimistic play/pause (the button was just pressed, the server hasn't caught up yet)
+                setPlaying(p) {
+                    if (!s || s.isPlaying === !!p) return;
+                    s.baseMs = currentMs(); s.baseAt = Date.now(); s.isPlaying = !!p;
+                    paint();
+                    if (p) run();
+                },
+                // Local seek (the user just dragged the slider)
+                seekTo(ms) {
+                    if (!s) return;
+                    s.baseMs = ms; s.baseAt = Date.now();
                     paint();
                 },
-                dispose() {
-                    stopTimer();
-                    s = null;
-                }
+                positionMs: currentMs,
+                repaint: paint,
+                clear() { stop(); s = null; paint(); },
+                dispose() { stop(); s = null; }
             };
         }
 
