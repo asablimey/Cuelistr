@@ -214,7 +214,6 @@
         }
         .playlist-chip:active { cursor: grabbing; }
         .chip-swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
-        .chip-cover { width: 36px; height: 36px; border-radius: 4px; object-fit: cover; flex-shrink: 0; background: var(--border-strong); }
         .chip-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .chip-type { flex-shrink: 0; font-size: 0.68rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.3px; }
         .chip-remove { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 1rem; padding: 0 2px; }
@@ -1840,8 +1839,7 @@
                 curatedPlaylists = (Array.isArray(list) ? list : [])
                     .filter(c => c && typeof c.id === 'string' && c.id && typeof c.label === 'string' && typeof c.uri === 'string')
                     .map(c => ({ id: c.id, label: c.label, uri: c.uri, type: c.type === 'karaoke' ? 'karaoke' : 'crowddj',
-                                 description: typeof c.description === 'string' ? c.description : '',
-                                 image: typeof c.image === 'string' && /^https:\/\//.test(c.image) ? c.image : '' }));
+                                 description: typeof c.description === 'string' ? c.description : '' }));
                 curatedLoaded = true;
                 syncCuratedIntoPlaylists();
             } catch (e) { curatedPlaylists = []; }
@@ -1929,7 +1927,7 @@
                 curatedPlaylists.filter(c => c.type === libraryTab).forEach(c => rows.push(`
                     <div class="playlist-chip curated" style="--lane-color:${LANE_TYPES[libraryTab].color}" draggable="true" data-curated-id="${escapeHtml(c.id)}"
                          ondragstart="onCuratedDragStart(event, '${escapeHtml(c.id)}')" onclick="addFromLibrary('curated', '${escapeHtml(c.id)}')" title="Tap to add to the day shown, or drag onto the timeline. Curated playlists can't be deleted.">
-                        ${c.image ? `<img class="chip-cover" src="${escapeHtml(c.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="chip-swatch" style="background:${LANE_TYPES[libraryTab].color}"></span>`}
+                        <span class="chip-swatch" style="background:${LANE_TYPES[libraryTab].color}"></span>
                         <span class="chip-text"><span class="chip-label">${escapeHtml(c.label)}</span>${c.description ? `<span class="chip-desc">${escapeHtml(c.description)}</span>` : ''}</span>
                     </div>
                 `));
@@ -2321,28 +2319,10 @@
         }
 
         // ---------- Timetable ----------
-        // Picks how many hours apart the ruler labels sit. The more you zoom in (bigger
-        // hourPx), the finer the step gets - 2h, 1h, 30min, 15min - while the labels
-        // always keep a readable minimum width so they never overlap when zoomed out.
-        const RULER_MIN_LABEL_PX = 56;
-        const RULER_STEPS_HOURS = [0.25, 0.5, 1, 2, 3, 4, 6]; // all divide 24 evenly
-        function rulerStepHours() {
-            return RULER_STEPS_HOURS.find(st => st * hourPx >= RULER_MIN_LABEL_PX) || 6;
-        }
-        function formatRulerLabel(hoursFloat) {
-            const totalMin = Math.round(hoursFloat * 60);
-            const h24 = Math.floor(totalMin / 60) % 24;
-            const m = totalMin % 60;
-            const suffix = h24 < 12 ? 'am' : 'pm';
-            const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-            return m === 0 ? `${h12}${suffix}` : `${h12}:${String(m).padStart(2, '0')}${suffix}`;
-        }
         function buildRulerHtml() {
             let html = `<div class="ruler-spacer" style="width:${LANE_LABEL_WIDTH}px;"></div>`;
-            const step = rulerStepHours();
-            const count = Math.round(24 / step);
-            for (let i = 0; i < count; i++) {
-                html += `<div class="hour-label" style="width:${hourPx * step}px;">${formatRulerLabel(i * step)}</div>`;
+            for (let h = 0; h < 24; h += 2) {
+                html += `<div class="hour-label" style="width:${hourPx * 2}px;">${h === 0 ? '12am' : h < 12 ? h + 'am' : h === 12 ? '12pm' : (h - 12) + 'pm'}</div>`;
             }
             return html;
         }
