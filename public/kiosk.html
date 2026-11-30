@@ -814,6 +814,10 @@
 
         // Toast notifications - non-blocking replacement for alert()
         let toastTimer = null;
+        // ==========================================================
+        // TOASTS, CREDITS BADGE & SAFE-HTML HELPERS
+        // ==========================================================
+
         function showToast(message, type = "error") {
             const container = document.getElementById("toast-container");
             if (!container) { console.log(message); return; }
@@ -955,6 +959,10 @@
             } catch (e) { console.log("State sync failure."); }
         }
 
+        // ==========================================================
+        // CREDITS & COUNTDOWN TIMERS
+        // ==========================================================
+
         function setupLocalCredits() {
             if (localStorage.getItem('userCredits') === null) {
                 localStorage.setItem('userCredits', maxCredits);
@@ -1030,6 +1038,10 @@
                 }
             }, 1000);
         }
+
+        // ==========================================================
+        // QUEUE LIST & VOTING
+        // ==========================================================
 
         function renderQueue(queue) {
             if (queue) lastGuestQueue = queue;
@@ -1125,6 +1137,10 @@
                 if (res.ok) fetchSystemState();
             } catch (e) { console.log("Voting entry exception dropped."); }
         }
+
+        // ==========================================================
+        // SEARCH & SONG REQUESTS
+        // ==========================================================
 
         function executeSearch() {
             if (!systemRequestsAllowed || queueIsFull) return; // Prevent querying if system is locked down
