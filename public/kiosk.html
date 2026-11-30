@@ -1319,19 +1319,95 @@
         // directly) so this stays cheap even with many guests' browsers open
         // at once. Hides itself entirely when nothing's playing, rather than
         // showing an empty/broken-looking bar.
-        let nowPlayingState = null;
-        let nowPlayingTicker = null;
-        let nowPlayingLastTrackId = null;
+        /* =========================================================
+           Smooth progress bars (shared logic)
+           Every bar runs off ONE local clock that counts at exactly real time and is
+           redrawn on every animation frame, so it moves at a single steady speed the
+           whole way through. A new reading from the server (every few seconds) never
+           nudges that clock: it only re-anchors it for a real event - a new track,
+           play/pause, or a seek bigger than PROGRESS_SEEK_SNAP_MS. Spotify's own
+           reading is routinely a second or two off, and re-basing on every poll is
+           what made the old bars jump around.
+           ========================================================= */
+        const PROGRESS_MAX_PLAUSIBLE_AGE_MS = 15000;
+        const PROGRESS_SEEK_SNAP_MS = 3000;
 
-        function renderNowPlayingProgress() {
-            if (!nowPlayingState || !nowPlayingState.durationMs) return;
-            const elapsed = nowPlayingState.isPlaying ? (Date.now() - nowPlayingState.fetchedAt) : 0;
-            const pct = Math.min(100, ((nowPlayingState.progressMs + elapsed) / nowPlayingState.durationMs) * 100);
-            const fillEl = document.getElementById('now-playing-progress-fill');
-            if (fillEl) fillEl.style.width = pct + '%';
-            const ssFill = document.getElementById('ss-progress-fill');
-            if (ssFill) ssFill.style.width = pct + '%';
+        function makeProgressTracker(getFillEls, onFrame) {
+            let s = null;
+            let raf = 0;
+
+            const currentMs = () => {
+                if (!s) return 0;
+                const ms = s.baseMs + (s.isPlaying ? Date.now() - s.baseAt : 0);
+                return Math.max(0, s.durationMs ? Math.min(ms, s.durationMs) : ms);
+            };
+            const paint = () => {
+                const pos = currentMs();
+                const dur = s ? s.durationMs : 0;
+                const w = (dur ? Math.min(100, (pos / dur) * 100) : 0).toFixed(3) + '%';
+                let els = getFillEls();
+                if (!els) els = []; else if (!Array.isArray(els)) els = [els];
+                for (const el of els) if (el) el.style.width = w;
+                if (onFrame) onFrame(pos, dur, !!(s && s.isPlaying));
+            };
+            const loop = () => {
+                raf = 0;
+                try { paint(); } catch (e) { /* keep ticking */ }
+                if (s && s.isPlaying) raf = requestAnimationFrame(loop);
+            };
+            const run = () => { if (!raf) raf = requestAnimationFrame(loop); };
+            const stop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
+
+            return {
+                update(np) {
+                    const now = Date.now();
+                    const capturedAt = typeof np.progressCapturedAt === 'number' ? np.progressCapturedAt : np.updatedAt;
+                    let age = 0;
+                    if (np.isPlaying && typeof capturedAt === 'number') {
+                        // Judge the reading's age on the server's own clock when it gives one,
+                        // so a phone/tablet clock that is a bit off can't skew the bar.
+                        const ref = typeof np.serverNow === 'number' ? np.serverNow : now;
+                        age = ref - capturedAt;
+                        if (!(age >= 0 && age <= PROGRESS_MAX_PLAUSIBLE_AGE_MS)) age = 0;
+                    }
+                    const est = (np.progressMs || 0) + age;
+                    const next = {
+                        key: np.trackId || ((np.title || '') + '|' + (np.durationMs || 0)),
+                        durationMs: np.durationMs || 0,
+                        isPlaying: !!np.isPlaying
+                    };
+                    if (s && s.key === next.key && s.isPlaying && next.isPlaying &&
+                        Math.abs(est - currentMs()) <= PROGRESS_SEEK_SNAP_MS) {
+                        s.durationMs = next.durationMs;   // same song, still playing: keep counting undisturbed
+                        run();
+                        return;
+                    }
+                    s = { ...next, baseMs: est, baseAt: now };
+                    paint();
+                    run();
+                },
+                // Optimistic play/pause (the button was just pressed, the server hasn't caught up yet)
+                setPlaying(p) {
+                    if (!s || s.isPlaying === !!p) return;
+                    s.baseMs = currentMs(); s.baseAt = Date.now(); s.isPlaying = !!p;
+                    paint();
+                    if (p) run();
+                },
+                // Local seek (the user just dragged the slider)
+                seekTo(ms) {
+                    if (!s) return;
+                    s.baseMs = ms; s.baseAt = Date.now();
+                    paint();
+                },
+                positionMs: currentMs,
+                repaint: paint,
+                clear() { stop(); s = null; paint(); },
+                dispose() { stop(); s = null; }
+            };
         }
+
+        let nowPlayingLastTrackId = null;
+        const nowPlayingTracker = makeProgressTracker(() => [document.getElementById('now-playing-progress-fill'), document.getElementById('ss-progress-fill')]);
 
         function updateNowPlayingBar(data) {
             const bar = document.getElementById('now-playing-bar');
@@ -1341,9 +1417,8 @@
             if (!data || !data.connected || !data.title) {
                 bar.classList.remove('is-visible');
                 document.body.classList.remove('has-now-playing-bar');
-                nowPlayingState = null;
+                nowPlayingTracker.clear();
                 nowPlayingLastTrackId = null;
-                if (nowPlayingTicker) { clearInterval(nowPlayingTicker); nowPlayingTicker = null; }
                 spotifyUpcomingQueue = [];
                 renderQueue();
                 return;
@@ -1357,19 +1432,10 @@
             bar.classList.add('is-visible');
             document.body.classList.add('has-now-playing-bar');
 
-            nowPlayingState = {
-                progressMs: data.progressMs || 0,
-                durationMs: data.durationMs || 0,
-                isPlaying: !!data.isPlaying,
-                fetchedAt: Date.now()
-            };
-            // Jump straight to the correct spot on every fresh poll (including
-            // track changes) rather than letting it drift - renderNowPlayingProgress
-            // sets width directly with no CSS transition, so this is instant.
-            renderNowPlayingProgress();
+            // The tracker keeps its own steady clock; a poll only re-anchors it on a real
+            // change (new track, play/pause, big seek), never on small reading jitter.
+            nowPlayingTracker.update(data);
             nowPlayingLastTrackId = data.trackId || null;
-
-            if (!nowPlayingTicker) nowPlayingTicker = setInterval(renderNowPlayingProgress, 250);
 
             // Feeds the merged Up Next renderer (see renderQueue() above)
             // rather than drawing its own separate list - Spotify's live "up
