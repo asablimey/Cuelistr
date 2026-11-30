@@ -1659,6 +1659,10 @@
 
         // Toast notifications - non-blocking replacement for alert()
         let toastTimer = null;
+        // ==========================================================
+        // TOASTS, CREDITS BADGE & SAFE-HTML HELPERS
+        // ==========================================================
+
         function showToast(message, type = "error") {
             const container = document.getElementById("toast-container");
             if (!container) { console.log(message); return; }
@@ -1859,6 +1863,10 @@
             input.focus();
         }
 
+        // ==========================================================
+        // NO-VENUE SCREEN
+        // ==========================================================
+
         // Shown in the queue area and as the search placeholder before any
         // venue has been picked - kept in one place so both call sites (init
         // and other resets) can't drift out of sync.
@@ -1884,6 +1892,10 @@
                 '<p class="empty-placeholder">No venue selected yet. Tap the menu button above and choose <strong>Change Venue</strong> to get started.</p>';
             updateCreditBadge(0);
         }
+
+        // ==========================================================
+        // LIVE STATE POLL (queue, credits, settings)
+        // ==========================================================
 
         async function fetchSystemState() {
             if (document.hidden) return; // screen off / tab in background: no need to poll
@@ -1985,6 +1997,10 @@
             } catch (e) { console.log("State sync failure."); }
         }
 
+        // ==========================================================
+        // CREDITS & COUNTDOWN TIMERS
+        // ==========================================================
+
         function setupLocalCredits() {
             if (localStorage.getItem(creditsStorageKey()) === null) {
                 localStorage.setItem(creditsStorageKey(), maxCredits);
@@ -2060,6 +2076,10 @@
                 }
             }, 1000);
         }
+
+        // ==========================================================
+        // QUEUE LIST & VOTING
+        // ==========================================================
 
         function renderQueue(queue) {
             if (queue) lastGuestQueue = queue;
@@ -2165,6 +2185,10 @@
                 if (res.ok) fetchSystemState();
             } catch (e) { console.log("Voting entry exception dropped."); }
         }
+
+        // ==========================================================
+        // SEARCH & SONG REQUESTS
+        // ==========================================================
 
         function executeSearch() {
             if (!hasVenueSelected()) return;
@@ -2432,6 +2456,10 @@
         function closeMyRequestsModal() {
             document.getElementById('my-requests-modal').classList.remove('is-visible');
         }
+
+        // ==========================================================
+        // PRIVACY & TERMS POPUPS
+        // ==========================================================
 
         function openPrivacyModal() {
             document.getElementById('privacy-modal').classList.add('is-visible');
