@@ -3722,7 +3722,7 @@ catalogApi.delete('/row/:id', async (req, res) => {
 // scheduler (read via GET /e/:slug/api/admin/curated-playlists below). One
 // Redis hash, field = row id, value = JSON.
 //   row = { id, label, uri: 'spotify:playlist:<id>', type: 'crowddj'|'karaoke',
-//           description, createdAt, updatedAt }
+//           description, image (Spotify cover URL), createdAt, updatedAt }
 const CURATED_PLAYLISTS_KEY = 'curated-playlists:rows';
 const CURATED_PLAYLISTS_MAX = 200;
 
@@ -3744,16 +3744,37 @@ function parseCuratedPlaylistId(input) {
 }
 
 // Best effort: Spotify's public oEmbed endpoint returns a playlist's title
-// with no login, so the master can paste just a link. Private or odd
-// playlists can fail; the caller then asks for a typed name instead.
-async function spotifyPlaylistTitle(id) {
+// and cover image with no login, so the master can paste just a link.
+// Private or odd playlists can fail; the caller then asks for a typed name
+// instead. The cover (thumbnail_url) is what the scheduler's Curated
+// Playlists list shows as each playlist's icon.
+async function spotifyPlaylistMeta(id) {
     try {
         const url = 'https://open.spotify.com/oembed?url=' + encodeURIComponent('https://open.spotify.com/playlist/' + id);
         const r = await fetch(url, { timeout: 5000 });
-        if (!r.ok) return '';
+        if (!r.ok) return { title: '', image: '' };
         const d = await r.json();
-        return typeof d.title === 'string' ? d.title.trim().slice(0, 60) : '';
-    } catch (e) { return ''; }
+        return {
+            title: typeof d.title === 'string' ? d.title.trim().slice(0, 60) : '',
+            image: typeof d.thumbnail_url === 'string' && /^https:\/\//.test(d.thumbnail_url) ? d.thumbnail_url.slice(0, 500) : ''
+        };
+    } catch (e) { return { title: '', image: '' }; }
+}
+async function spotifyPlaylistTitle(id) { return (await spotifyPlaylistMeta(id)).title; }
+
+// Rows saved before covers were stored have no image. The scheduler's list
+// route fills them in on first read (and saves the result, so it is a
+// one-off). A failed lookup is not retried for 30 minutes.
+const curatedImageRetryAt = new Map(); // row id -> timestamp it may be tried again
+async function backfillCuratedImages(rows) {
+    const todo = rows.filter(r => !r.image && !(curatedImageRetryAt.get(r.id) > Date.now())).slice(0, 12);
+    await Promise.all(todo.map(async (r) => {
+        const sid = parseCuratedPlaylistId(r.uri);
+        const meta = sid ? await spotifyPlaylistMeta(sid) : { image: '' };
+        if (!meta.image) { curatedImageRetryAt.set(r.id, Date.now() + 30 * 60 * 1000); return; }
+        r.image = meta.image;
+        try { await events.redis(['HSET', CURATED_PLAYLISTS_KEY, r.id, JSON.stringify(r)]); } catch (e) { /* still served this time */ }
+    }));
 }
 
 const curatedPlaylistsApi = express.Router();
@@ -3787,14 +3808,18 @@ curatedPlaylistsApi.post('/', async (req, res) => {
         if (!existing && all.length >= CURATED_PLAYLISTS_MAX) return res.status(400).json({ error: `Limit of ${CURATED_PLAYLISTS_MAX} curated playlists reached.` });
 
         let label = typeof body.label === 'string' ? body.label.trim().slice(0, 60) : (existing ? existing.label : '');
-        if (!label) label = await spotifyPlaylistTitle(parseCuratedPlaylistId(uri));
+        // Cover icon: refetched whenever the playlist link changes, or if it was never stored.
+        const uriChanged = !existing || existing.uri !== uri;
+        const meta = (!label || uriChanged || !existing.image) ? await spotifyPlaylistMeta(parseCuratedPlaylistId(uri)) : { title: '', image: '' };
+        if (!label) label = meta.title;
+        const image = meta.image || (existing && !uriChanged ? (existing.image || '') : '');
         if (!label) return res.status(400).json({ error: "Couldn't read the playlist's name from Spotify - type a name in." });
 
         const description = typeof body.description === 'string' ? body.description.trim().slice(0, 120) : (existing ? (existing.description || '') : '');
         const now = Date.now();
         const row = {
             id: existing ? existing.id : crypto.randomBytes(6).toString('hex'),
-            label, uri, type, description,
+            label, uri, type, description, image,
             createdAt: existing ? (existing.createdAt || now) : now,
             updatedAt: now
         };
@@ -3819,7 +3844,8 @@ curatedPlaylistsApi.delete('/:id', async (req, res) => {
 app.get('/e/:slug/api/admin/curated-playlists', async (req, res) => {
     try {
         const rows = await curatedPlaylistsList();
-        res.json({ playlists: rows.map(r => ({ id: r.id, label: r.label, uri: r.uri, type: r.type, description: r.description || '' })) });
+        await backfillCuratedImages(rows);
+        res.json({ playlists: rows.map(r => ({ id: r.id, label: r.label, uri: r.uri, type: r.type, description: r.description || '', image: r.image || '' })) });
     } catch (e) {
         res.status(500).json({ error: 'Could not load curated playlists.' });
     }
