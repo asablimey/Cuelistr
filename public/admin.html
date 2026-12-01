@@ -1164,6 +1164,7 @@
     <div id="tab-panel-settings" class="tab-content">
         <div class="panel">
             <h2>Settings</h2>
+            <p class="settings-card-hint" style="margin-top: -8px; margin-bottom: 16px;">Changes save automatically.</p>
 
             <div class="settings-layout">
                 <div class="settings-sidebar">
@@ -1249,9 +1250,6 @@
                                 Event Name is the headline guests see (e.g. "Sarah's 30th Birthday"). Venue Name is usually
                                 where it's happening, shown underneath in smaller text - leave it blank to hide it.
                             </p>
-                            <div class="control-bar">
-                                <button class="save-config-btn" onclick="saveSystemRules()">Save Event Details</button>
-                            </div>
                         </div>
 
                         <div class="settings-card full-only">
@@ -1289,7 +1287,6 @@
                                     <label>Regen Timer (Secs)</label>
                                     <input type="number" id="input-countdown" min="5">
                                 </div>
-                                <button class="save-config-btn" onclick="saveSystemRules()">Update Rules</button>
                             </div>
                         </div>
 
@@ -1301,7 +1298,6 @@
                                     <label>Max Queue Length</label>
                                     <input type="number" id="input-max-queue" min="1" value="50">
                                 </div>
-                                <button class="save-config-btn" onclick="saveSystemRules()">Update Rules</button>
                                 <div class="queue-cap-status-text" id="queue-cap-status-text"></div>
                             </div>
                         </div>
@@ -1323,7 +1319,6 @@
                                 <p class="filter-hint">Pick any decades to restrict guests to only those. Leave everything unchecked to allow anything.</p>
                                 <div class="filter-group-label">Decades</div>
                                 <div class="filter-chip-row" id="decade-filter-chips"></div>
-                                <button class="save-config-btn" style="margin-top: 18px;" onclick="saveFilters()">Save Filters</button>
                             </div>
                         </div>
                     </div>
@@ -1349,7 +1344,6 @@
                                     <label>Distance (Meters)</label>
                                     <input type="number" id="input-location-radius" min="10" max="5000" step="10">
                                 </div>
-                                <button class="save-config-btn" onclick="saveLocationRadius()">Update Distance</button>
                             </div>
                         </div>
 
@@ -1363,7 +1357,6 @@
                                     <label>Show For (Seconds)</label>
                                     <input type="number" id="input-code-display-seconds" min="5" max="300" step="5">
                                 </div>
-                                <button class="save-config-btn" onclick="saveCodeDisplaySeconds()">Update Time</button>
                             </div>
                         </div>
                     </div>
@@ -1428,7 +1421,6 @@
                                     <label>Kiosk Regen Timer (Secs)</label>
                                     <input type="number" id="input-kiosk-countdown" min="5">
                                 </div>
-                                <button class="save-config-btn" onclick="saveKioskConfig()">Update Kiosk Rules</button>
                             </div>
                         </div>
                     </div>
@@ -1526,7 +1518,6 @@
                                     <label>Video Timing Offset (ms)</label>
                                     <input type="number" id="input-music-video-offset" step="50" min="-5000" max="5000">
                                 </div>
-                                <button class="save-config-btn" onclick="saveMusicVideoOffset()">Update Offset</button>
                             </div>
                             <p class="settings-card-hint" style="margin-top: 16px; margin-bottom: 0;">
                                 Shifts the WHOLE video stream earlier or later against the song, not just its
@@ -1542,7 +1533,6 @@
                                     <label>Song Info Display Time (seconds)</label>
                                     <input type="number" id="input-music-video-info-seconds" step="1" min="5" max="120">
                                 </div>
-                                <button class="save-config-btn" onclick="saveMusicVideoInfoSeconds()">Update Display Time</button>
                             </div>
                             <p class="settings-card-hint" style="margin-top: 16px; margin-bottom: 0;">
                                 How long the song title and artist stay on screen at the start and at the end of each
@@ -2340,17 +2330,21 @@ async function verifyPassword() {
                 ? selectedDecades.filter(d => d !== decade)
                 : [...selectedDecades, decade];
             renderFilterChips();
+            // Autosave shortly after the last chip tap (so tapping several decades sends once)
+            scheduleAutosave('filters', saveFilters, 500);
         }
 
         async function saveFilters() {
-            if (!isAuthorized) return;
+            if (!isAuthorized) return false;
             const res = await fetch(eventUrl('/api/admin/config'), {
                 method: 'POST',
                 headers: adminHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ decadeFilter: selectedDecades })
             });
-            if (res.ok) showToast("Filters updated.", "success");
+            if (res.ok) showToast("Filters saved.", "success");
+            else showToast("Could not save the filters.", "error");
             updateDashboard();
+            return res.ok;
         }
 
         async function toggleQueueCap() {
@@ -2426,11 +2420,12 @@ async function verifyPassword() {
             });
             updateDashboard();
         }
-        async function saveLocationRadius() {
-            if (!isAuthorized) return;
+        async function saveLocationRadius(isFinal) {
+            if (!isAuthorized) return false;
             const meters = parseInt(document.getElementById('input-location-radius').value, 10);
             if (!Number.isInteger(meters) || meters < 10 || meters > 5000) {
-                return showToast('Distance must be between 10 and 5000 meters.', 'error');
+                if (isFinal) showToast('Distance must be between 10 and 5000 meters.', 'error');
+                return false;
             }
             const res = await fetch(eventUrl('/api/admin/location-radius'), {
                 method: 'POST',
@@ -2439,17 +2434,19 @@ async function verifyPassword() {
             });
             const data = await res.json();
             if (res.ok) {
-                showToast('Check-in distance updated.', 'success');
+                showToast('Saved.', 'success');
             } else {
                 showToast(data.error || 'Could not update distance.', 'error');
             }
+            return res.ok;
         }
 
-        async function saveCodeDisplaySeconds() {
-            if (!isAuthorized) return;
+        async function saveCodeDisplaySeconds(isFinal) {
+            if (!isAuthorized) return false;
             const seconds = parseInt(document.getElementById('input-code-display-seconds').value, 10);
             if (!Number.isInteger(seconds) || seconds < 5 || seconds > 300) {
-                return showToast('Time must be between 5 and 300 seconds.', 'error');
+                if (isFinal) showToast('Time must be between 5 and 300 seconds.', 'error');
+                return false;
             }
             const res = await fetch(eventUrl('/api/admin/code-display-seconds'), {
                 method: 'POST',
@@ -2458,10 +2455,11 @@ async function verifyPassword() {
             });
             const data = await res.json();
             if (res.ok) {
-                showToast('Venue code display time updated.', 'success');
+                showToast('Saved.', 'success');
             } else {
                 showToast(data.error || 'Could not update time.', 'error');
             }
+            return res.ok;
         }
 
         // ==========================================================
@@ -2635,30 +2633,40 @@ async function verifyPassword() {
             updateDashboard();
         }
 
-        async function saveMusicVideoInfoSeconds() {
-            if (!isAuthorized) return;
-            const val = document.getElementById('input-music-video-info-seconds').value;
+        async function saveMusicVideoInfoSeconds(isFinal) {
+            if (!isAuthorized) return false;
+            const val = parseInt(document.getElementById('input-music-video-info-seconds').value, 10);
+            if (!Number.isInteger(val) || val < 5 || val > 120) {
+                if (isFinal) showToast("Song info display time must be between 5 and 120 seconds.", "error");
+                return false;
+            }
             const res = await fetch(eventUrl('/api/admin/visuals/music-video-info-seconds'), {
                 method: 'POST',
                 headers: adminHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ seconds: val })
             });
-            if (res.ok) showToast("Song info display time updated.", "success");
+            if (res.ok) showToast("Saved.", "success");
             else showToast("Could not update the song info display time.", "error");
             updateDashboard();
+            return res.ok;
         }
 
-        async function saveMusicVideoOffset() {
-            if (!isAuthorized) return;
-            const offsetVal = document.getElementById('input-music-video-offset').value;
+        async function saveMusicVideoOffset(isFinal) {
+            if (!isAuthorized) return false;
+            const offsetVal = parseInt(document.getElementById('input-music-video-offset').value, 10);
+            if (!Number.isInteger(offsetVal) || offsetVal < -5000 || offsetVal > 5000) {
+                if (isFinal) showToast("Video timing offset must be between -5000 and 5000 ms.", "error");
+                return false;
+            }
             const res = await fetch(eventUrl('/api/admin/visuals/music-video-offset'), {
                 method: 'POST',
                 headers: adminHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ offsetMs: offsetVal })
             });
-            if (res.ok) showToast("Video timing offset updated.", "success");
+            if (res.ok) showToast("Saved.", "success");
             else showToast("Could not update the video timing offset.", "error");
             updateDashboard();
+            return res.ok;
         }
 
         // ---- Family Mode / content safety --------------------------------
@@ -2876,16 +2884,22 @@ async function verifyPassword() {
         }
 
         async function saveKioskConfig() {
-            if (!isAuthorized) return;
-            const maxVal = document.getElementById('input-kiosk-max-credits').value;
-            const downVal = document.getElementById('input-kiosk-countdown').value;
+            if (!isAuthorized) return false;
+            const payload = {};
+            const maxVal = parseInt(document.getElementById('input-kiosk-max-credits').value, 10);
+            if (Number.isInteger(maxVal) && maxVal >= 1) payload.maxCredits = maxVal;
+            const downVal = parseInt(document.getElementById('input-kiosk-countdown').value, 10);
+            if (Number.isInteger(downVal) && downVal >= 5) payload.countdownLength = downVal;
+            if (Object.keys(payload).length === 0) return false;
             const res = await fetch(eventUrl('/api/admin/kiosk/config'), {
                 method: 'POST',
                 headers: adminHeaders({ 'Content-Type': 'application/json' }),
-                body: JSON.stringify({ maxCredits: maxVal, countdownLength: downVal })
+                body: JSON.stringify(payload)
             });
-            if (res.ok) showToast("Kiosk rules updated.", "success");
+            if (res.ok) showToast("Saved.", "success");
+            else showToast("Could not save the kiosk rules.", "error");
             updateDashboard();
+            return res.ok;
         }
 
         // ==========================================================
@@ -3362,21 +3376,71 @@ async function verifyPassword() {
         // SYSTEM RULES & DANGER ZONE
         // ==========================================================
 
-        async function saveSystemRules() {
-            if (!isAuthorized) return;
-            const maxVal = document.getElementById('input-max-credits').value;
-            const downVal = document.getElementById('input-countdown').value;
-            const eventNameVal = document.getElementById('input-event-name').value;
-            const venueNameVal = document.getElementById('input-venue-name').value;
-            const maxQueueVal = document.getElementById('input-max-queue').value;
-
-            const res = await fetch(eventUrl('/api/admin/config'), {
-                method: 'POST',
-                headers: adminHeaders({ 'Content-Type': 'application/json' }),
-                body: JSON.stringify({ maxCredits: maxVal, countdownLength: downVal, eventName: eventNameVal, venueName: venueNameVal, maxQueueLength: maxQueueVal })
+        // ==========================================================
+        // AUTOSAVE - settings save themselves shortly after the last edit
+        // (and immediately when the box loses focus), so there are no
+        // Update/Save buttons. Each save function returns true when it
+        // actually saved, and takes isFinal=true when triggered by the box
+        // losing focus (the only time it's worth showing a validation error).
+        // ==========================================================
+        const autosaveTimers = {};
+        const autosaveLastSaved = {};
+        function scheduleAutosave(key, saveFn, delay = 800) {
+            clearTimeout(autosaveTimers[key]);
+            autosaveTimers[key] = setTimeout(() => saveFn(false), delay);
+        }
+        function bindAutosave(key, inputIds, saveFn) {
+            const sig = () => inputIds.map(id => document.getElementById(id).value).join('|');
+            inputIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('input', () => {
+                    clearTimeout(autosaveTimers[key]);
+                    autosaveTimers[key] = setTimeout(async () => {
+                        const ok = await saveFn(false);
+                        if (ok) autosaveLastSaved[key] = { sig: sig(), at: Date.now() };
+                    }, 800);
+                });
+                el.addEventListener('change', async () => {
+                    clearTimeout(autosaveTimers[key]);
+                    const last = autosaveLastSaved[key];
+                    // Already saved by the typing pause a moment ago - don't save twice.
+                    if (last && last.sig === sig() && Date.now() - last.at < 3000) return;
+                    const ok = await saveFn(true);
+                    if (ok) autosaveLastSaved[key] = { sig: sig(), at: Date.now() };
+                });
             });
-            if(res.ok) showToast("System parameters updated successfully.", "success");
-            updateDashboard();
+        }
+
+        async function saveSystemRules() {
+            if (!isAuthorized) return false;
+            const payload = {
+                eventName: document.getElementById('input-event-name').value,
+                venueName: document.getElementById('input-venue-name').value
+            };
+            // Only send number fields that hold a usable value, so a half-typed
+            // number never overwrites a good one.
+            const maxCredits = parseInt(document.getElementById('input-max-credits').value, 10);
+            if (Number.isInteger(maxCredits) && maxCredits >= 1) payload.maxCredits = maxCredits;
+            const countdown = parseInt(document.getElementById('input-countdown').value, 10);
+            if (Number.isInteger(countdown) && countdown >= 5) payload.countdownLength = countdown;
+            const maxQueue = parseInt(document.getElementById('input-max-queue').value, 10);
+            if (Number.isInteger(maxQueue) && maxQueue >= 1) payload.maxQueueLength = maxQueue;
+
+            try {
+                const res = await fetch(eventUrl('/api/admin/config'), {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) showToast("Saved.", "success");
+                else showToast("Could not save that setting.", "error");
+                updateDashboard();
+                return res.ok;
+            } catch (e) {
+                showToast("Could not reach the server.", "error");
+                return false;
+            }
         }
 
         async function triggerAction(id, action) {
@@ -4291,6 +4355,14 @@ async function verifyPassword() {
             renderQueueList();
         }
 
+        // Wire every settings box to autosave (see AUTOSAVE above)
+        bindAutosave('rules', ['input-event-name', 'input-venue-name', 'input-max-credits', 'input-countdown', 'input-max-queue'], saveSystemRules);
+        bindAutosave('location-radius', ['input-location-radius'], saveLocationRadius);
+        bindAutosave('code-seconds', ['input-code-display-seconds'], saveCodeDisplaySeconds);
+        bindAutosave('kiosk-rules', ['input-kiosk-max-credits', 'input-kiosk-countdown'], saveKioskConfig);
+        bindAutosave('mv-offset', ['input-music-video-offset'], saveMusicVideoOffset);
+        bindAutosave('mv-info-seconds', ['input-music-video-info-seconds'], saveMusicVideoInfoSeconds);
+
         // ============================================================
         // Playback tab - real transport controls, riding the same DJ
         // Spotify connection that already powers auto-queue/switch-playlist.
@@ -4383,13 +4455,60 @@ async function verifyPassword() {
             playbackCommand('repeat', { mode: next });
         }
 
+        // Volume changes are sent LIVE while the slider is dragged, so the
+        // sound fades in real time instead of jumping when the slider is
+        // released. Only one request is in flight at a time and only the
+        // newest value is kept while waiting, so a fast drag never piles up
+        // a backlog of old values.
+        let liveVolumePending = null;
+        let liveVolumeBusy = false;
+        let liveVolumeErrorAt = 0;
+        async function sendLiveVolume(vol) {
+            liveVolumePending = vol;
+            if (liveVolumeBusy) return;
+            liveVolumeBusy = true;
+            let lastSent = null;
+            try {
+                while (liveVolumePending !== null) {
+                    const v = liveVolumePending;
+                    liveVolumePending = null;
+                    if (v === lastSent) continue;
+                    lastSent = v;
+                    try {
+                        const res = await fetch(eventUrl('/api/admin/playback/volume'), {
+                            method: 'POST',
+                            headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                            body: JSON.stringify({ volumePercent: v, live: true })
+                        });
+                        if (!res.ok && Date.now() - liveVolumeErrorAt > 4000) {
+                            liveVolumeErrorAt = Date.now();
+                            const data = await res.json().catch(() => ({}));
+                            showToast(data.error || 'Volume change failed.');
+                        }
+                    } catch (e) {
+                        if (Date.now() - liveVolumeErrorAt > 4000) {
+                            liveVolumeErrorAt = Date.now();
+                            showToast('Could not reach the server.');
+                        }
+                    }
+                    await new Promise(r => setTimeout(r, 100));
+                }
+            } finally {
+                liveVolumeBusy = false;
+            }
+            pollNowPlaying();
+        }
         function onVolumeSliderInput(el) {
-            document.getElementById('playback-volume-label').textContent = el.value + '%';
+            const vol = parseInt(el.value);
+            document.getElementById('playback-volume-label').textContent = vol + '%';
+            isDraggingVolume = true;
+            setOptimisticLock('volumePercent', vol);
+            sendLiveVolume(vol);
         }
         function onVolumeSliderChange(el) {
             const vol = parseInt(el.value);
             setOptimisticLock('volumePercent', vol);
-            playbackCommand('volume', { volumePercent: vol });
+            sendLiveVolume(vol);
         }
 
         ['mouseup', 'touchend', 'touchcancel'].forEach(ev => window.addEventListener(ev, () => setTimeout(() => { isDraggingSeek = false; }, 50)));
