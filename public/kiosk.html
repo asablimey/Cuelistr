@@ -39,7 +39,7 @@
 
 
 
-        html { overflow-x: hidden; }
+        html { overflow-x: hidden; background-color: var(--spotify-black); }
         body {
             background-color: var(--spotify-black);
             color: var(--text);
@@ -756,8 +756,22 @@
         #screensaver .ss-bar { height: 5px; margin-top: 10px; background: rgba(255,255,255,0.18); border-radius: 3px; overflow: hidden; }
         #screensaver .ss-fill { height: 100%; width: 0; background: var(--spotify-green); border-radius: 3px; transition: none; }
     </style>
+    <style>
+        /* Rotate message: shown only in the orientation this page does not support */
+        .rotate-lock { position: fixed; inset: 0; background: #000; color: #fff; z-index: 2147483647; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 30px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .rotate-lock svg { width: 110px; height: 110px; fill: var(--spotify-green, #1DB954); }
+        .rotate-lock h2 { margin: 0; font-size: 1.6rem; }
+        .rotate-lock p { margin: 0; color: #a7a7a7; }
+        @media (orientation: landscape) { .rotate-lock { display: flex; } }
+    </style>
 </head>
 <body>
+    <div class="rotate-lock">
+        <svg viewBox="0 0 24 24"><path d="M16.48 2.52c3.27 1.55 5.61 4.72 5.97 8.48h1.5C23.44 4.84 18.29 0 12 0l-.66.03 3.81 3.81 1.33-1.32zm-6.25-.77c-.59-.59-1.54-.59-2.12 0L1.75 8.11c-.59.59-.59 1.54 0 2.12l12.02 12.02c.59.59 1.54.59 2.12 0l6.36-6.36c.59-.59.59-1.54 0-2.12L10.23 1.75zm4.6 19.44L2.81 9.17l6.36-6.36 12.02 12.02-6.36 6.36zm-7.31.29C4.25 19.94 1.91 16.76 1.55 13H.05C.56 19.16 5.71 24 12 24l.66-.03-3.81-3.81-1.33 1.32z"/></svg>
+        <h2>Rotate your screen</h2>
+        <p>Hold your device upright to use the kiosk.</p>
+    </div>
+
 
     <div class="container">
         <div class="pinned-top">
