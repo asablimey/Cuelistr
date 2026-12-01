@@ -137,7 +137,7 @@
         .qv-progress-track {
             width: 100%; height: 5px; background: var(--border-strong); border-radius: 3px; margin-top: clamp(8px, 1.6vh, 14px); overflow: hidden;
         }
-        .qv-progress-fill { height: 100%; background: var(--spotify-green); width: 0%; }
+        .qv-progress-fill { height: 100%; background: var(--spotify-green); width: 0%; transition: none; }
 
         .qv-upnext-label {
             font-family: 'Khula', sans-serif; font-size: 1.2rem; font-weight: 700;
@@ -601,12 +601,24 @@
            reading is routinely a second or two off, and re-basing on every poll is
            what made the old bars jump around.
            ========================================================= */
-        const PROGRESS_MAX_PLAUSIBLE_AGE_MS = 15000;
-        const PROGRESS_SEEK_SNAP_MS = 3000;
+        const PROGRESS_MAX_PLAUSIBLE_AGE_MS = 15000;   // older than this, a reading is "stale" and is never used to correct the clock
+        const PROGRESS_SEEK_SNAP_MS = 3000;            // disagreement smaller than this is ignored completely
+        const PROGRESS_HARD_SNAP_MS = 10000;           // disagreement this big is certainly a real seek: follow it at once
+        const PROGRESS_CONFIRM_TOLERANCE_MS = 1500;    // two odd readings must agree this closely before the bar follows them
 
+        /* How a reading is treated, so the bar never jumps for no reason:
+           - Same song, still playing, readings within PROGRESS_SEEK_SNAP_MS of the local clock: ignored.
+           - A reading that is stale (older than PROGRESS_MAX_PLAUSIBLE_AGE_MS) or older than one already
+             used (responses can arrive out of order): ignored.
+           - A bigger disagreement (a real seek made in Spotify itself): only followed once TWO readings
+             agree with each other, so one glitchy reading can't move the bar. Over
+             PROGRESS_HARD_SNAP_MS it is followed straight away.
+           - Play/pause flipping on the same song: the bar keeps the position it is already showing.
+           - New song: re-anchored to the server's reading. */
         function makeProgressTracker(getFillEls, onFrame) {
             let s = null;
             let raf = 0;
+            let pending = null;
 
             const currentMs = () => {
                 if (!s) return 0;
@@ -634,26 +646,48 @@
                 update(np) {
                     const now = Date.now();
                     const capturedAt = typeof np.progressCapturedAt === 'number' ? np.progressCapturedAt : np.updatedAt;
-                    let age = 0;
+                    const hasServerClock = typeof np.serverNow === 'number';
+                    let age = 0, fresh = true;
                     if (np.isPlaying && typeof capturedAt === 'number') {
                         // Judge the reading's age on the server's own clock when it gives one,
                         // so a phone/tablet clock that is a bit off can't skew the bar.
-                        const ref = typeof np.serverNow === 'number' ? np.serverNow : now;
+                        const ref = hasServerClock ? np.serverNow : now;
                         age = ref - capturedAt;
-                        if (!(age >= 0 && age <= PROGRESS_MAX_PLAUSIBLE_AGE_MS)) age = 0;
+                        if (!(age >= 0)) age = 0;
+                        else if (age > PROGRESS_MAX_PLAUSIBLE_AGE_MS) { fresh = false; if (!hasServerClock) age = 0; }
                     }
                     const est = (np.progressMs || 0) + age;
                     const next = {
                         key: np.trackId || ((np.title || '') + '|' + (np.durationMs || 0)),
                         durationMs: np.durationMs || 0,
-                        isPlaying: !!np.isPlaying
+                        isPlaying: !!np.isPlaying,
+                        capturedAt: typeof capturedAt === 'number' ? capturedAt : null
                     };
-                    if (s && s.key === next.key && s.isPlaying && next.isPlaying &&
-                        Math.abs(est - currentMs()) <= PROGRESS_SEEK_SNAP_MS) {
-                        s.durationMs = next.durationMs;   // same song, still playing: keep counting undisturbed
-                        run();
-                        return;
+                    if (s && s.key === next.key) {
+                        // An older reading than one already used (out-of-order response): skip it.
+                        if (next.capturedAt !== null && s.capturedAt !== null && next.capturedAt < s.capturedAt) { run(); return; }
+                        const cur = currentMs();
+                        const drift = est - cur;
+                        if (s.isPlaying && next.isPlaying) {
+                            s.durationMs = next.durationMs;
+                            if (next.capturedAt !== null) s.capturedAt = next.capturedAt;
+                            const ad = Math.abs(drift);
+                            if (ad <= PROGRESS_SEEK_SNAP_MS || !fresh) { pending = null; run(); return; }
+                            if (ad < PROGRESS_HARD_SNAP_MS) {
+                                const agrees = pending && Math.abs(est - (pending.est + (now - pending.at))) <= PROGRESS_CONFIRM_TOLERANCE_MS;
+                                if (!agrees) { pending = { est, at: now }; run(); return; }
+                            }
+                            // confirmed (or huge) seek: fall through and follow it
+                        } else if (s.isPlaying !== next.isPlaying && Math.abs(drift) <= PROGRESS_SEEK_SNAP_MS) {
+                            // play/pause flipped on the same song: keep the position the bar is already showing
+                            pending = null;
+                            s = { ...next, baseMs: cur, baseAt: now };
+                            paint();
+                            run();
+                            return;
+                        }
                     }
+                    pending = null;
                     s = { ...next, baseMs: est, baseAt: now };
                     paint();
                     run();
@@ -661,20 +695,20 @@
                 // Optimistic play/pause (the button was just pressed, the server hasn't caught up yet)
                 setPlaying(p) {
                     if (!s || s.isPlaying === !!p) return;
-                    s.baseMs = currentMs(); s.baseAt = Date.now(); s.isPlaying = !!p;
+                    s.baseMs = currentMs(); s.baseAt = Date.now(); s.isPlaying = !!p; pending = null;
                     paint();
                     if (p) run();
                 },
                 // Local seek (the user just dragged the slider)
                 seekTo(ms) {
                     if (!s) return;
-                    s.baseMs = ms; s.baseAt = Date.now();
+                    s.baseMs = ms; s.baseAt = Date.now(); pending = null;
                     paint();
                 },
                 positionMs: currentMs,
                 repaint: paint,
-                clear() { stop(); s = null; paint(); },
-                dispose() { stop(); s = null; }
+                clear() { stop(); s = null; pending = null; paint(); },
+                dispose() { stop(); s = null; pending = null; }
             };
         }
 
