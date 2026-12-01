@@ -3053,6 +3053,35 @@ body.has-player { overflow: hidden; }
             strip.className = 'mix-strip' + (cls ? ' ' + cls : '');
             text.textContent = label;
         }
+        // Volume is sent LIVE while dragging so the sound fades in real time. One
+        // request in flight at a time; only the newest value is kept while waiting.
+        let liveVolumePending = null, liveVolumeBusy = false, liveVolumeErrorAt = 0;
+        async function sendLiveVolume(vol) {
+            liveVolumePending = vol;
+            if (liveVolumeBusy) return;
+            liveVolumeBusy = true;
+            let lastSent = null;
+            try {
+                while (liveVolumePending !== null) {
+                    const v = liveVolumePending;
+                    liveVolumePending = null;
+                    if (v === lastSent) continue;
+                    lastSent = v;
+                    try {
+                        const res = await adminPost('/api/admin/playback/volume', { volumePercent: v, live: true });
+                        if (!res.ok && Date.now() - liveVolumeErrorAt > 4000) {
+                            liveVolumeErrorAt = Date.now();
+                            const data = await res.json().catch(() => ({}));
+                            showToast(data.error || 'Volume change failed.');
+                        }
+                    } catch (e) {
+                        if (Date.now() - liveVolumeErrorAt > 4000) { liveVolumeErrorAt = Date.now(); showToast('Could not reach the server.'); }
+                    }
+                    await new Promise(r => setTimeout(r, 100));
+                }
+            } finally { liveVolumeBusy = false; }
+            pollNowPlaying();
+        }
         // Volume mode: the speaker button turns green and the progress bar becomes a volume bar
         let volMode = false, volDrag = null;
         function toggleVolumeMode() {
@@ -3073,16 +3102,25 @@ body.has-player { overflow: hidden; }
                 e.preventDefault();
                 try { bar.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
                 volDrag = volFromEvent(e);
+                setOptimisticLock('volume', volDrag);
                 renderProgress();
+                sendLiveVolume(volDrag);
             });
-            bar.addEventListener('pointermove', e => { if (volDrag !== null) { volDrag = volFromEvent(e); renderProgress(); } });
+            bar.addEventListener('pointermove', e => {
+                if (volDrag !== null) {
+                    volDrag = volFromEvent(e);
+                    setOptimisticLock('volume', volDrag);
+                    renderProgress();
+                    sendLiveVolume(volDrag);   // fade in real time while dragging
+                }
+            });
             const end = e => {
                 if (volDrag === null) return;
                 const v = e.type === 'pointercancel' ? volDrag : volFromEvent(e);
                 volDrag = null;
                 setOptimisticLock('volume', v);
                 renderProgress();
-                playbackCommand('volume', { volumePercent: v });
+                sendLiveVolume(v);
             };
             bar.addEventListener('pointerup', end);
             bar.addEventListener('pointercancel', end);
