@@ -581,7 +581,7 @@ function sleep(ms) {
 // device)/403 (not Premium) handling switchDjPlaylist already uses, just
 // generalized to any method/path/query on the /me/player resource instead
 // of only the "start context playback" call.
-async function spotifyPlayerCommand(event, method, playerPath, query = '') {
+async function spotifyPlayerCommand(event, method, playerPath, query = '', opts = {}) {
     const token = await getDjAccessToken(event);
     if (!token) return { success: false, error: 'Admin Spotify account is not connected yet.' };
     try {
@@ -600,6 +600,9 @@ async function spotifyPlayerCommand(event, method, playerPath, query = '') {
             // 4s background tick to catch the real change. A short wait here
             // means the sync this request already does is actually current
             // by the time it lands, instead of a guaranteed-stale read.
+            // skipSync: used by live volume fading, which sends many commands a
+            // second and doesn't need to wait or re-read Spotify after each one.
+            if (opts.skipSync) return { success: true };
             await sleep(500);
             await syncNowPlayingForEvent(event);
             return { success: true };
@@ -5673,7 +5676,12 @@ app.post('/e/:slug/api/admin/playback/volume', async (req, res) => {
     if (!Number.isInteger(vol) || vol < 0 || vol > 100) {
         return res.status(400).json({ error: 'volumePercent must be an integer 0-100.' });
     }
-    const result = await spotifyPlayerCommand(req.event, 'PUT', '/volume', `?volume_percent=${vol}`);
+    // live: true = sent continuously while a volume slider is being dragged.
+    // Skip the wait + Spotify re-read (that would make fading laggy) and
+    // update the cached volume directly instead.
+    const live = req.body.live === true;
+    const result = await spotifyPlayerCommand(req.event, 'PUT', '/volume', `?volume_percent=${vol}`, { skipSync: live });
+    if (live && result.success && req.event.cachedNowPlaying) req.event.cachedNowPlaying.volumePercent = vol;
     res.status(result.success ? 200 : 400).json(result);
 });
 
