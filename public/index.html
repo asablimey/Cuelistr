@@ -95,7 +95,6 @@
         body.basic-mode #sidebar-playlist-item,
         body.basic-mode #sidebar-myrequests-item,
         body.basic-mode #inline-playlists-btn,
-        body.basic-mode .youtube-attribution-inline,
         body.basic-mode #list-title { display: none !important; }
 
 
@@ -220,25 +219,6 @@
         }
         .spotify-attribution-inline img {
             height: 22px;
-            width: auto;
-            flex-shrink: 0;
-        }
-        /* Same pattern as .spotify-attribution-inline above, for YouTube
-           attribution - added so the sidebar footer shows required
-           branding for both third-party services this site embeds, not
-           just Spotify. */
-        .youtube-attribution-inline {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            color: var(--text);
-            font-size: 0.8rem;
-            font-weight: 600;
-            margin-top: 8px;
-        }
-        .youtube-attribution-inline img {
-            height: 30px;
             width: auto;
             flex-shrink: 0;
         }
@@ -996,7 +976,6 @@
         }
         .venue-list-item-name { font-weight: 700; font-size: 1rem; }
         .venue-list-item-sub { color: var(--text-muted); font-size: 0.8rem; margin-top: 2px; }
-        .venue-history-clear { background: none; border: none; color: var(--text-muted); font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
         .venue-list-item-distance { color: var(--spotify-green); font-size: 0.75rem; font-weight: 700; margin-top: 4px; }
         .venue-select-btn {
             background-color: var(--spotify-green); color: white; border: none;
@@ -1115,10 +1094,6 @@
                 <span>Powered by</span>
                 <img src="/assets/spotify-full-logo-white.svg" alt="Spotify">
             </div>
-            <div class="youtube-attribution-inline">
-                <span>Videos by</span>
-                <img src="/assets/yt_logo_white_digital.png" alt="YouTube">
-            </div>
             <div class="site-credit">Made by Sam B | <a onclick="openPrivacyModal()">Privacy</a> | <a onclick="openTermsModal()">Terms</a></div>
         </div>
     </div>
@@ -1223,7 +1198,7 @@
                 <button class="modal-close-btn" onclick="closePrivacyModal()">✕</button>
             </div>
             <div class="modal-body privacy-body">
-                <p class="privacy-updated">Last updated: September 2026</p>
+                <p class="privacy-updated">Last updated: December 2026</p>
 
                 <h4>What this site is</h4>
                 <p>This is a small, independent song-request tool built for live events. It's not a company product - there's no ad tracking and no data resale.</p>
@@ -1231,18 +1206,28 @@
                 <h4>What guests see collected</h4>
                 <ul>
                     <li><strong>The name you type in</strong> when you make your first request. It's shown to the admin so they know who requested each song - that's the only reason it's collected.</li>
-                    <li><strong>A random anonymous ID</strong>, stored as a cookie on your device, used only to stop the same device from voting on a song more than once. It isn't linked to your name or any personal info.</li>
+                    <li><strong>A random anonymous ID</strong>, stored on your device (as a cookie that lasts up to 30 days, and in your browser's local storage), used only to stop the same device from voting on a song more than once and to show you your own requests. It isn't linked to your name or any personal info.</li>
                     <li><strong>Your song requests and votes themselves</strong> (title, artist, timestamp), so the queue can function and the admin can see request history for the event.</li>
                 </ul>
 
+                <h4>What stays on your device</h4>
+                <p>Your browser's local storage also remembers your chosen name, the venue you last joined, a short list (up to 10) of recently used venues, and how many request credits you have left. This is saved only on your device so the site works the way you left it. Recent venues remove themselves after 3 days, and clearing your browser data removes everything.</p>
+
                 <h4>Location (optional)</h4>
-                <p>If you allow it, your browser's location is used for two things: showing how far away each event is when you're picking a venue from the list/map, and - if the event's DJ has turned this on - confirming you're actually near the venue before letting you request or vote. Both checks happen entirely on your own device by comparing your coordinates to the venue's; your location is never sent to or stored on this site's server. You can decline the location prompt and still use the site - you just won't see distances, and a DJ-enabled venue check won't be able to confirm you're there.</p>
+                <p>If you allow it, your browser's location is used in two ways. Showing how far away each event is, drawing your position on the venue map, and the "you're not at the venue" reminder are all worked out on your own device, and that location is never sent to this site's server for those. Separately, if the event's DJ has turned on Location Lock, your coordinates are sent along with each song request so the server can check you're near the venue; the server uses them only to compare against the venue's position at that moment and does not store them. You can decline the location prompt and still use the site - you just won't see distances, and on a Location Lock venue you can enter the venue code instead.</p>
+
+                <h4>Venue code</h4>
+                <p>When a guest can't be confirmed as being at the venue (location declined, unavailable, or too far away), they can type a short code shown on the venue's screen instead. The code changes every couple of minutes. A correct code keeps that device marked as "at the venue" for a few hours, held temporarily on the server against your anonymous ID. Repeated wrong guesses are briefly locked out to stop guessing.</p>
 
                 <h4>DJ / admin accounts</h4>
                 <p>Running an event requires a separate account, created with a username, an email address, and a password. Passwords are stored using a one-way cryptographic hash (scrypt) - never in plain text, and not readable by anyone including us. Logging in sets a session cookie so you stay signed in; it identifies your session only, not you personally. If you request a password reset, a one-time link (valid for 30 minutes) is emailed to the address on the account, sent through a third-party email delivery service (Brevo) whose own handling of that email address is covered by <a href="https://www.brevo.com/legal/privacypolicy/" target="_blank" rel="noopener">Brevo's privacy policy</a>, not this one.</p>
+                <p>Playback is controlled through the DJ's own Spotify account. When a DJ connects Spotify, a Spotify access token for that account is stored with the event so the site can read what's playing and control playback. It's removed when the DJ disconnects or the event is deleted, and it is never visible to guests.</p>
 
                 <h4>Music videos</h4>
-                <p>If an event has this feature turned on, the site looks for the official YouTube video matching whatever's playing on Spotify and shows it alongside the audio. To find and verify the right video, the site temporarily downloads short audio clips from candidate YouTube videos and compares them against the actual song using audio analysis on the server - these clips are never stored, saved, or shown to anyone, and are discarded immediately after comparison. The video itself is only ever played through YouTube's own embedded player; nothing is downloaded, stored, or rehosted from the video itself. As an additional safety check, sample frames from candidate videos may be checked by an automated content-moderation service before a video is ever shown, and event organizers can also turn on a stricter "family mode" that only shows videos from a manually pre-approved list. None of this involves your name, your requests, or any guest-identifying information - it's entirely about the song and the video, not about you.</p>
+                <p>If an event has this feature turned on, the site looks for the official YouTube video matching whatever's playing on Spotify and shows it alongside the audio. To find and verify the right video, the site temporarily downloads short audio clips from candidate YouTube videos and compares them against the actual song using audio analysis on the server - these clips are never stored, saved, or shown to anyone, and are discarded immediately after comparison. The video itself is only ever played through YouTube's own embedded player; nothing is downloaded, stored, or rehosted from the video itself. As an additional safety check, sample frames from candidate videos may be checked by an automated content-moderation model that runs on this site's own server (frames are not sent to any other company), and event organizers can also turn on a stricter "family mode" that only shows videos from a manually pre-approved list. None of this involves your name, your requests, or any guest-identifying information - it's entirely about the song and the video, not about you.</p>
+
+                <h4>Where data is stored</h4>
+                <p>The site runs on Render. Event data is stored in an Upstash Redis database, and images that organizers upload for the venue's display screens are stored with Cloudinary. Like any website, the servers involved see your device's IP address when you connect; this site uses it only briefly, to limit rapid repeated requests and protect against abuse, and doesn't use it to identify you or keep a record of it.</p>
 
                 <h4>What we don't do</h4>
                 <ul>
@@ -1255,7 +1240,7 @@
                 <p>Event data - including guest names, requests, votes, and DJ/admin account details - is stored in a database so an event can be paused and resumed, and isn't automatically wiped when the server restarts. It's kept until the event's admin deletes the event, which removes it. Technical data about which YouTube video matches a given song (and any content-safety decisions made about it) is cached separately and shared across all events - it's about the song/video, not about any guest, and isn't tied to your name, requests, or votes.</p>
 
                 <h4>Third parties</h4>
-                <p>Song search and playback use the Spotify API. You don't log into Spotify yourself to use this site - only the event's DJ connects a Spotify account, separately, to enable playback. Music videos are embedded from YouTube. Password-reset emails are sent through Brevo. The venue map is rendered using tiles from CARTO, which sees your device's IP address and the map area you're viewing (not your precise location, unless you've allowed the location prompt described above). Each of these services' own handling of the data they see is covered by their own privacy policy, not this one: <a href="https://www.spotify.com/legal/privacy-policy/" target="_blank" rel="noopener">Spotify</a>, <a href="https://www.google.com/policies/privacy/" target="_blank" rel="noopener">YouTube/Google</a>, <a href="https://www.brevo.com/legal/privacypolicy/" target="_blank" rel="noopener">Brevo</a>, <a href="https://carto.com/privacy-policy" target="_blank" rel="noopener">CARTO</a>.</p>
+                <p>Song search and playback use the Spotify API. You don't log into Spotify yourself to use this site - only the event's DJ connects a Spotify account, separately, to enable playback. Music videos are embedded from YouTube. Password-reset emails are sent through Brevo. The venue map is rendered using tiles from CARTO, which sees your device's IP address and the map area you're viewing (not your precise location, unless you've allowed the location prompt described above), and the map library itself is loaded from unpkg. The site's font is loaded from Google Fonts. Hosting, database storage and image storage are provided by Render, Upstash and Cloudinary. Each of these services' own handling of the data they see is covered by their own privacy policy, not this one: <a href="https://www.spotify.com/legal/privacy-policy/" target="_blank" rel="noopener">Spotify</a>, <a href="https://www.google.com/policies/privacy/" target="_blank" rel="noopener">YouTube/Google</a>, <a href="https://www.brevo.com/legal/privacypolicy/" target="_blank" rel="noopener">Brevo</a>, <a href="https://carto.com/privacy-policy" target="_blank" rel="noopener">CARTO</a>, <a href="https://render.com/privacy" target="_blank" rel="noopener">Render</a>, <a href="https://upstash.com/trust/privacy.pdf" target="_blank" rel="noopener">Upstash</a>, <a href="https://cloudinary.com/privacy" target="_blank" rel="noopener">Cloudinary</a>.</p>
 
                 <h4>Questions</h4>
                 <p>This site is made and maintained by Sam B. If you have questions about how it works, ask whoever's running the event tonight, or reach out directly if you know how to find them.</p>
@@ -1405,11 +1390,22 @@
         // as well as venues picked from the list, and a venue that doesn't exist is never saved.
         const VENUE_HISTORY_KEY = 'crowddj_venue_history';
         const VENUE_HISTORY_MAX = 10;
+        const VENUE_HISTORY_TTL_MS = 3 * 24 * 60 * 60 * 1000;   // recent venues clear themselves after 3 days
         let lastRecordedVenueSlug = null;
         function readVenueHistory() {
             try {
                 const raw = JSON.parse(localStorage.getItem(VENUE_HISTORY_KEY) || '[]');
-                return Array.isArray(raw) ? raw.filter(v => v && typeof v.slug === 'string' && v.slug) : [];
+                const all = Array.isArray(raw) ? raw.filter(v => v && typeof v.slug === 'string' && v.slug) : [];
+                // Drop anything older than the TTL (entries without a usable timestamp count as expired)
+                const cutoff = Date.now() - VENUE_HISTORY_TTL_MS;
+                const fresh = all.filter(v => typeof v.at === 'number' && v.at >= cutoff);
+                if (fresh.length !== all.length) {
+                    try {
+                        if (fresh.length) localStorage.setItem(VENUE_HISTORY_KEY, JSON.stringify(fresh));
+                        else localStorage.removeItem(VENUE_HISTORY_KEY);
+                    } catch (e) { /* storage blocked */ }
+                }
+                return fresh;
             } catch (e) { return []; }
         }
         function recordVenueVisit(slug, eventName, venueName) {
@@ -1417,10 +1413,6 @@
             const list = readVenueHistory().filter(v => v.slug !== slug);
             list.unshift({ slug, eventName: eventName || slug, venueName: venueName || '', at: Date.now() });
             try { localStorage.setItem(VENUE_HISTORY_KEY, JSON.stringify(list.slice(0, VENUE_HISTORY_MAX))); } catch (e) { /* storage blocked */ }
-        }
-        function clearVenueHistory() {
-            try { localStorage.removeItem(VENUE_HISTORY_KEY); } catch (e) { /* ignore */ }
-            renderVenueHistory();
         }
         function formatLastVisit(ts) {
             const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -1434,7 +1426,7 @@
             const el = document.getElementById('venue-history-content');
             const list = readVenueHistory();
             if (list.length === 0) {
-                el.innerHTML = '<p class="venue-empty-msg">No recent venues yet. Venues you check in to will show up here.</p>';
+                el.innerHTML = '<p class="venue-empty-msg">No recent venues. Venues you check in to show up here for a few days.</p>';
                 return;
             }
             el.innerHTML = list.map(v => `
@@ -1447,7 +1439,7 @@
                     </div>
                     <button class="venue-select-btn" data-slug="${escapeHtml(v.slug)}" data-name="${escapeHtml(v.eventName)}" onclick="selectVenue(this.dataset.slug, this.dataset.name)">Select</button>
                 </div>
-            `).join('') + '<div style="text-align:center;padding:14px;"><button type="button" class="venue-history-clear" onclick="clearVenueHistory()">Clear history</button></div>';
+            `).join('');
         }
 
         function selectVenue(slug, displayName) {
@@ -1584,6 +1576,7 @@
         // could be a while from any venue, or unavailable/denied).
         const NZ_MAP_CENTER = [172.8, -41.2];
         const NZ_MAP_ZOOM = 4.6;
+        const USER_MAP_ZOOM = 13;   // opening view when we know where the guest is: neighbourhood/city scale, nearby venues visible
         let venueMapUserMarker = null;
 
         function userLocationIcon() {
@@ -1594,11 +1587,12 @@
             if (venueMapInitialized) return;
             venueMapInitialized = true;
             const loc = await getUserLocation();
-            // Always opens centred on New Zealand, regardless of where
-            // the guest actually is - the "locate me" button below is
-            // how they zoom to their own position instead.
-            venueMap = L.map('venue-map', { attributionControl: true })
-                .setView([NZ_MAP_CENTER[1], NZ_MAP_CENTER[0]], NZ_MAP_ZOOM); // Leaflet takes [lat, lng]
+            // Opens zoomed in around the guest when their location is known; otherwise
+            // (denied/unavailable) it falls back to the whole-of-New-Zealand view. The
+            // "locate me" button below still zooms in closer on demand.
+            venueMap = L.map('venue-map', { attributionControl: true });
+            if (loc) venueMap.setView([loc.latitude, loc.longitude], USER_MAP_ZOOM);   // Leaflet takes [lat, lng]
+            else venueMap.setView([NZ_MAP_CENTER[1], NZ_MAP_CENTER[0]], NZ_MAP_ZOOM);
 
             L.tileLayer(`https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${CARTO_API_KEY}`, {
                 attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>',
