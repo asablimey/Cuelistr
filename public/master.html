@@ -1282,6 +1282,7 @@
         function vcClosePanel() {
             if (!vcPanel) return;
             clearInterval(vcPanel.timer);
+            if (vcPanel.tick) vcPanel.tick.on = false;
             try { if (vcPanel.player && vcPanel.player.destroy) vcPanel.player.destroy(); } catch (e) { /* ignore */ }
             vcPanel.el.remove();
             vcPanel = null;
@@ -1396,13 +1397,16 @@
                 vcPvSeek(vcPvNow() + (e.key === 'ArrowLeft' ? -step : step));
             });
 
-            vcPanel.timer = setInterval(() => {
+            const tickHandle = { on: true };
+            vcPanel.tick = tickHandle;
+            const tickFn = () => {
                 try {
                     if (!vcPanel || !vcPanel.player) return;
                     const out = document.getElementById('vc-pv-time');
                     if (!out) return;
                     const ms = vcPvNow();
-                    out.textContent = vcFmtClock(ms);
+                    const clockText = vcFmtClock(ms);
+                    if (out.textContent !== clockText) out.textContent = clockText;
                     const dur = (vcPanel.player.getDuration && vcPanel.player.getDuration() || 0) * 1000;
                     if (dur > 0) {
                         const d = document.getElementById('vc-pv-dur');
@@ -1411,7 +1415,8 @@
                     }
                     if (!vcPanel.dragging) seekEl.value = Math.round(ms);
                 } catch (e) { /* player not ready yet */ }
-            }, 33);
+            };
+            (function tickLoop() { if (!tickHandle.on) return; tickFn(); requestAnimationFrame(tickLoop); })();
         }
 
         /* Preview time helpers. While paused we show the exact time the user chose (the "target"),
