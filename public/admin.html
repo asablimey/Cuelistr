@@ -963,17 +963,6 @@
             margin: 2px 0 0 0; font-size: 0.75rem; color: var(--text-muted);
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-        .now-playing-live-dot {
-            width: 8px; height: 8px; border-radius: 50%;
-            background-color: var(--spotify-green);
-            flex-shrink: 0;
-            animation: now-playing-pulse 1.5s ease-in-out infinite;
-        }
-        .now-playing-live-dot.is-paused { animation: none; opacity: 0.3; }
-        @keyframes now-playing-pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.35; }
-        }
         body.has-now-playing-bar { padding-bottom: 76px; }
 
             .video-tag { color: var(--spotify-green, #1DB954); font-size: 0.75rem; font-weight: 700; margin-left: 6px; white-space: nowrap; }
@@ -4156,7 +4145,21 @@ async function verifyPassword() {
             if (!r.ok) return acctMsg('err', r.data.error || 'Could not send the reset link.');
             acctMsg('ok', r.data.message || 'If that email is registered, a reset link has been sent.');
         }
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAccountModal(); });
+        // The pop-up only closes on a deliberate click that starts AND ends on the dark backdrop, and Escape is
+        // ignored while typing in a field. Password managers / browser autofill dropdowns send stray clicks and
+        // Escape presses that used to close the pop-up and wipe what you'd typed.
+        let acctDownOnBackdrop = false;
+        document.addEventListener('pointerdown', (e) => { acctDownOnBackdrop = !!(e.isTrusted && e.target && e.target.id === 'account-modal-overlay'); }, true);
+        document.addEventListener('click', (e) => {
+            if (acctDownOnBackdrop && e.isTrusted && e.target && e.target.id === 'account-modal-overlay') closeAccountModal();
+            acctDownOnBackdrop = false;
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape' || !e.isTrusted) return;
+            const t = e.target;
+            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+            closeAccountModal();
+        });
 
         // ---- Rotating venue code (sidebar) ----
         let venueScreenKey = '';
@@ -4209,7 +4212,7 @@ async function verifyPassword() {
         loadFamilyLists();
     </script>
     <!-- Account login popup (replaces the old redirect to the New Event page) -->
-    <div id="account-modal-overlay" onclick="if(event.target === this) closeAccountModal()">
+    <div id="account-modal-overlay">
         <div class="acct-modal" role="dialog" aria-modal="true" aria-labelledby="acct-title">
             <button type="button" class="acct-close" onclick="closeAccountModal()" aria-label="Close">&#10005;</button>
             <h2 id="acct-title">Your Account</h2>
@@ -4258,7 +4261,6 @@ async function verifyPassword() {
             <p class="now-playing-title" id="now-playing-title"></p>
             <p class="now-playing-artist" id="now-playing-artist"></p>
         </div>
-        <div class="now-playing-live-dot" id="now-playing-live-dot"></div>
     </div>
 
     <script>
@@ -4410,7 +4412,6 @@ async function verifyPassword() {
             document.getElementById('now-playing-artwork').src = data.artwork || '';
             document.getElementById('now-playing-title').innerHTML = escapeHtml(data.title) + bpmTag(data.trackId);
             document.getElementById('now-playing-artist').innerText = data.artist || '';
-            document.getElementById('now-playing-live-dot').classList.toggle('is-paused', !data.isPlaying);
 
             bar.classList.add('is-visible');
             document.body.classList.add('has-now-playing-bar');
