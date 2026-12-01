@@ -1457,7 +1457,7 @@
                             </div>
                             <p class="settings-card-hint" style="margin-top: 16px; margin-bottom: 0;">
                                 <strong>Mute Visuals</strong> blanks the visuals display to a black screen with a large centred Cuelistr logo. <strong>Mute All</strong> does
-                                the same and also pauses playback (resuming it when switched back off). <strong>Show Queue</strong>
+                                the same and also turns Spotify's volume down to 0% (the song keeps playing, and the volume goes back when switched off). <strong>Show Queue</strong>
                                 pins the Now Playing + Up Next board on screen, overriding any scheduled Ambient Visuals content,
                                 until switched off. <strong>Show Time</strong> puts a 12-hour clock in the top-left corner of the
                                 visuals display (hidden while a music video is on screen). <strong>Show Venue Code</strong> keeps the
@@ -2528,7 +2528,9 @@ async function verifyPassword() {
                 method: 'POST',
                 headers: adminHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ enabled: !visualsMuteAll })
-            });
+            }).then(r => r.json()).then(data => {
+                if (data && data.playbackOk === false) showToast("Couldn't change Spotify's volume - this device may not allow volume control.", "error");
+            }).catch(() => {});
             updateDashboard();
         }
 
