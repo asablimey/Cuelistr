@@ -3237,6 +3237,39 @@ async function pushNextTrackToSpotifyIfNeeded(event) {
     }
 }
 
+// playedHistory holds BOTH live requests (source 'request') and songs Spotify
+// played on its own, e.g. from the fallback playlist or scheduler (source
+// 'spotify'). Capped so a long-running event can't grow it forever.
+const PLAYED_HISTORY_MAX = 500;
+function trimPlayedHistory(event) {
+    if (event.playedHistory.length > PLAYED_HISTORY_MAX) event.playedHistory.length = PLAYED_HISTORY_MAX;
+}
+
+// Logs a track Spotify started playing that did NOT come from the live queue.
+// Skips it if the same track was just logged (e.g. the DJ already pressed
+// "Played" on a request, so it is no longer in the queue when Spotify starts it).
+function logSpotifyPlayedTrack(event, item) {
+    if (!item || !item.id) return;
+    const now = Date.now();
+    const recentlyLogged = event.playedHistory.slice(0, 3).some(h =>
+        h.id === item.id && (!h.playedAt || now - h.playedAt < 10 * 60 * 1000)
+    );
+    if (recentlyLogged) return;
+    event.playedHistory.unshift({
+        id: item.id,
+        title: item.name,
+        artist: (item.artists || []).map(a => a.name).join(', ') || 'Unknown Artist',
+        artwork: item.album?.images?.[0]?.url || 'https://picsum.photos/48',
+        explicit: !!item.explicit,
+        year: parseInt((item.album?.release_date || '').slice(0, 4), 10) || null,
+        duration: formatDuration(item.duration_ms || 0),
+        requesters: [],
+        source: 'spotify',
+        playedAt: now
+    });
+    trimPlayedHistory(event);
+}
+
 // Shared by the admin "Played" button and the auto-sync poller below - moves a
 // track out of the live local queue into playedHistory/stats. trackIndex must
 // already be a valid index into activeQueue.
@@ -3244,14 +3277,18 @@ function markTrackPlayedByIndex(event, trackIndex) {
     const [track] = event.activeQueue.splice(trackIndex, 1);
     markRequestLogStatus(event, track.id, 'played');
     event.playedHistory.unshift({
+        id: track.id,
         title: track.title,
         artist: track.artist,
         artwork: track.artwork,
         explicit: track.explicit,
         year: track.year || null,
         duration: track.duration,
-        requesters: track.requesters || []
+        requesters: track.requesters || [],
+        source: 'request',
+        playedAt: Date.now()
     });
+    trimPlayedHistory(event);
     logDepartedTrack(event, track, 'played');
     // Fire-and-forget: whoever called markTrackPlayedByIndex (the admin
     // action route, or syncNowPlayingForEvent below) doesn't need to wait on
@@ -4939,7 +4976,7 @@ app.get('/e/:slug/data', publicReadLimiter, voterIdentityMiddleware, (req, res) 
         decadeFilter: event.systemConfigs.decadeFilter || [],
         spotifyConnectEnabled: event.systemConfigs.guestSpotifyConnectEnabled,
         queue: buildSortedQueue(event),
-        history: event.playedHistory,
+        history: event.playedHistory.filter(h => h.source !== 'spotify'),
         // This guest's own block status (Blocked tab) - lets the guest page
         // grey out the search bar for just this one browser/device, instead
         // of only finding out when a request/vote gets rejected.
@@ -4967,7 +5004,7 @@ app.get('/e/:slug/kiosk-data', publicReadLimiter, voterIdentityMiddleware, (req,
         spotifyConnectEnabled: event.kioskConfigs.spotifyConnectEnabled,
         displayOnlyMode: event.kioskConfigs.displayOnlyMode,
         queue: buildSortedQueue(event),
-        history: event.playedHistory,
+        history: event.playedHistory.filter(h => h.source !== 'spotify'),
         blocked: isVoterBlocked(event, req.serverVoterId)
     });
 });
@@ -6738,6 +6775,12 @@ async function syncNowPlayingForEvent(event) {
             const track = markTrackPlayedByIndex(event, trackIndex);
             events.scheduleSave(event.slug);
             console.log(`[SPOTIFY SYNC] (${event.slug}) Now playing, removed from local queue:`, track.title);
+        } else if (data.is_playing) {
+            // Not a guest/DJ request - Spotify is playing it by itself (fallback
+            // playlist, scheduler playlist, etc). Log it so Song History shows
+            // everything that played, in order.
+            logSpotifyPlayedTrack(event, item);
+            events.scheduleSave(event.slug);
         }
     } catch (err) {
         console.error(`[SPOTIFY SYNC] (${event.slug}) Poll failed:`, err.message);
