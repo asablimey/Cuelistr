@@ -1492,16 +1492,16 @@ body.has-player { overflow: hidden; }
 
             <div class="settings-card full-only">
                 <div class="settings-section-label">Repeat Gap</div>
-                <p class="settings-card-hint" style="margin-top:0;">How many other songs have to play or leave the queue before the same song can be requested again. 0 turns the rule off.</p>
+                <p class="settings-card-hint" style="margin-top:0;">A song can't be requested if it played within this many songs ago, or is within this many songs of coming up next in the Spotify queue - playlist songs count as well as requests. 0 turns the rule off.</p>
                 <div class="field-row">
-                    <div class="input-group"><label>Songs Between Repeats</label><input type="number" id="input-repeat-gap" min="0" max="500" style="width:100%;"></div>
+                    <div class="input-group"><label>Songs Between Repeats</label><input type="number" id="input-repeat-gap" min="0" max="20" style="width:100%;"></div>
                     <button class="save-config-btn" onclick="saveRepeatGap()">Update</button>
                 </div>
             </div>
 
             <div class="settings-card full-only">
                 <div class="settings-section-label">Artist Spacing</div>
-                <p class="settings-card-hint" style="margin-top:0;">Limit how often one artist can show up. No more than the first number of songs by the same artist within the last-and-upcoming number of songs. Either one at 0 turns the rule off.</p>
+                <p class="settings-card-hint" style="margin-top:0;">Limit how often one artist can show up. No more than the first number of songs by the same artist within the last-and-upcoming number of songs, counting playlist songs as well as requests. Either one at 0 turns the rule off.</p>
                 <div class="field-row">
                     <div class="input-group"><label>Max Songs Per Artist</label><input type="number" id="input-artist-max" min="0" max="100" style="width:100%;"></div>
                 </div>
@@ -2062,7 +2062,7 @@ body.has-player { overflow: hidden; }
         async function saveRepeatGap() {
             if (!isAuthorized) return;
             const n = parseInt($('input-repeat-gap').value, 10);
-            if (!Number.isInteger(n) || n < 0 || n > 500) return showToast('Enter a number from 0 to 500.', 'error');
+            if (!Number.isInteger(n) || n < 0 || n > 20) return showToast('Enter a number from 0 to 20.', 'error');
             const res = await adminPost('/api/admin/config', { songRepeatGap: n });
             if (res.ok) showToast(n === 0 ? 'Repeat gap turned off.' : 'Repeat gap updated.', 'success'); else showToast('Could not update the repeat gap.', 'error');
             updateDashboard();
