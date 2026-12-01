@@ -932,17 +932,6 @@
             margin: 2px 0 0 0; font-size: 0.75rem; color: var(--text-muted);
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-        .now-playing-live-dot {
-            width: 8px; height: 8px; border-radius: 50%;
-            background-color: var(--spotify-green);
-            flex-shrink: 0;
-            animation: now-playing-pulse 1.5s ease-in-out infinite;
-        }
-        .now-playing-live-dot.is-paused { animation: none; opacity: 0.3; }
-        @keyframes now-playing-pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.35; }
-        }
         body.has-now-playing-bar { padding-bottom: 76px; }
 
     
@@ -1171,9 +1160,6 @@ body.has-player { overflow: hidden; }
             color: var(--spotify-green); font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; margin: 0 0 6px;
             display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap;
         }
-        #screensaver .ss-live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--spotify-green); flex-shrink: 0; animation: ss-pulse 1.5s ease-in-out infinite; }
-        #screensaver .ss-live-dot.is-paused { animation: none; opacity: 0.3; }
-        @keyframes ss-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
         #screensaver .ss-np-title { font-size: clamp(1.2rem, 3vh, 1.7rem); font-weight: 700; margin: 0 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #screensaver .ss-np-artist { color: var(--text-muted); font-size: clamp(0.95rem, 2.2vh, 1.15rem); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #screensaver .ss-progress-track { width: 100%; height: 5px; background: var(--border-strong); border-radius: 3px; margin-top: clamp(8px, 1.6vh, 14px); overflow: hidden; }
@@ -1257,7 +1243,7 @@ body.has-player { overflow: hidden; }
         <div class="ss-now-playing" id="ss-now-playing" style="display:none;">
             <img class="ss-artwork" id="ss-artwork" src="" alt="">
             <div class="ss-np-text">
-                <p class="ss-np-label"><span class="ss-live-dot" id="ss-live-dot"></span> Now Playing</p>
+                <p class="ss-np-label">Now Playing</p>
                 <p class="ss-np-title" id="ss-np-title"></p>
                 <p class="ss-np-artist" id="ss-np-artist"></p>
                 <div class="ss-progress-track"><div class="ss-progress-fill" id="ss-progress-fill"></div></div>
@@ -1275,7 +1261,6 @@ body.has-player { overflow: hidden; }
             <p class="now-playing-title" id="now-playing-title"></p>
             <p class="now-playing-artist" id="now-playing-artist"></p>
         </div>
-        <div class="now-playing-live-dot" id="now-playing-live-dot"></div>
     </div>
 
     <!-- SIDEBAR -->
@@ -1608,7 +1593,7 @@ body.has-player { overflow: hidden; }
     </div>
 
     <!-- Account login popup -->
-    <div id="account-modal-overlay" onclick="if(event.target === this) closeAccountModal()">
+    <div id="account-modal-overlay">
         <div class="acct-modal" role="dialog" aria-modal="true" aria-labelledby="acct-title">
             <button type="button" class="acct-close" onclick="closeAccountModal()" aria-label="Close">&#10005;</button>
             <h2 id="acct-title">Your Account</h2>
@@ -2637,7 +2622,21 @@ body.has-player { overflow: hidden; }
             if (!r.ok) return acctMsg('err', r.data.error || 'Could not send the reset link.');
             acctMsg('ok', r.data.message || 'If that email is registered, a reset link has been sent.');
         }
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAccountModal(); });
+        // The pop-up only closes on a deliberate click that starts AND ends on the dark backdrop, and Escape is
+        // ignored while typing in a field. Password managers / browser autofill dropdowns send stray clicks and
+        // Escape presses that used to close the pop-up and wipe what you'd typed.
+        let acctDownOnBackdrop = false;
+        document.addEventListener('pointerdown', (e) => { acctDownOnBackdrop = !!(e.isTrusted && e.target && e.target.id === 'account-modal-overlay'); }, true);
+        document.addEventListener('click', (e) => {
+            if (acctDownOnBackdrop && e.isTrusted && e.target && e.target.id === 'account-modal-overlay') closeAccountModal();
+            acctDownOnBackdrop = false;
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape' || !e.isTrusted) return;
+            const t = e.target;
+            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+            closeAccountModal();
+        });
 
         // ---- Dashboard poll (same endpoint + 3s interval as admin.html) ----
         function setIfIdle(id, value) {
@@ -3467,7 +3466,6 @@ body.has-player { overflow: hidden; }
                         if (artEl.getAttribute('src') !== art) artEl.setAttribute('src', art);
                         $('ss-np-title').textContent = np.title;
                         $('ss-np-artist').textContent = np.artist || '';
-                        $('ss-live-dot').classList.toggle('is-paused', !np.isPlaying);
                         tracker.update(np);
                         upcoming = np.upcoming || [];
                     }
@@ -3578,7 +3576,6 @@ body.has-player { overflow: hidden; }
             if (artEl.getAttribute('src') !== art) artEl.setAttribute('src', art);
             $('now-playing-title').innerHTML = escapeHtml(nowPlaying.title) + bpmTag(nowPlaying.trackId);
             $('now-playing-artist').textContent = nowPlaying.artist || '';
-            $('now-playing-live-dot').classList.toggle('is-paused', !nowPlaying.isPlaying);
             paintMiniProgress();
         }
 
