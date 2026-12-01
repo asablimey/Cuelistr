@@ -204,6 +204,13 @@ app.set('trust proxy', 1);
 
 app.use(express.json());
 
+// Keep private/app pages out of Google (the public guest pages stay indexable)
+const NOINDEX_PATH = /^\/(?:(?:admin|manager|kiosk|master|new|new-event|scheduler|reset-password|visuals|landing)(?:\.html)?|e\/[^/]+\/(?:admin|manager|kiosk|visuals))(?:\/|$)/;
+app.use((req, res, next) => {
+    if (NOINDEX_PATH.test(req.path)) res.set('X-Robots-Tag', 'noindex, nofollow');
+    next();
+});
+
 const VOTER_COOKIE = 'crowddj_vid';
 
 function parseCookies(req) {
