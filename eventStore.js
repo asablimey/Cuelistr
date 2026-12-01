@@ -382,6 +382,9 @@ async function writeToRedisNow(slug) {
         await redisSet(eventKey(slug), JSON.stringify(event));
     } catch (err) {
         console.error(`[EVENTS] Failed to save "${slug}" to Redis:`, err.message);
+        // Try again shortly rather than leaving the change only in memory.
+        // scheduleSave ignores the call if a save is already pending.
+        if (cache.has(slug)) setTimeout(() => scheduleSave(slug), 5000);
     }
 }
 
