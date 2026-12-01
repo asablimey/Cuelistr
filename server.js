@@ -2918,6 +2918,8 @@ const MIN_REQUEST_INTERVAL_MS = 1500;
 // minutes, only how many other songs have come and gone. Applies for the
 // rest of the event, with no override - see isSongOnCooldown below.
 const SONG_REQUEST_GAP = 20;
+// The most the repeat gap can be set to (Spotify's queue only shows about 20 songs ahead anyway).
+const SONG_REQUEST_GAP_MAX = 20;
 
 // How close a guest's device has to be to the event's pinned venue location
 // to be allowed to actually add a song - browsing/viewing the queue is never
@@ -3021,14 +3023,33 @@ function logDepartedTrack(event, track, outcome) {
 // that has never departed (or never existed) is never on cooldown.
 function getSongRepeatGap(event) {               // set per event in Manager -> Music -> Repeat gap
     const n = event && event.systemConfigs ? event.systemConfigs.songRepeatGap : undefined;
-    return (Number.isInteger(n) && n >= 0 && n <= 500) ? n : SONG_REQUEST_GAP;
+    // Capped at SONG_REQUEST_GAP_MAX - a value saved before the cap (up to 500) is treated as the max.
+    if (!Number.isInteger(n) || n < 0) return SONG_REQUEST_GAP;
+    return Math.min(n, SONG_REQUEST_GAP_MAX);
+}
+// The repeat gap covers EVERYTHING that plays, not just guest requests: a song
+// is also blocked if it is the song playing now, one of the last `gap` songs
+// that played (requests AND songs Spotify played from its playlist - both are
+// in playedHistory), or one of the next `gap` songs in Spotify's queue.
+// A song already waiting in the request queue is exempt: it shows up in
+// Spotify's queue once it's staged there, and asking for it again is just
+// an upvote, not a repeat.
+function isSongInPlayWindow(event, trackId) {
+    const gap = getSongRepeatGap(event);
+    if (gap === 0) return false;
+    if ((event.activeQueue || []).some(t => t.id === trackId)) return false;
+    const np = event.cachedNowPlaying || {};
+    if (np.trackId && np.trackId === trackId) return true;
+    if ((event.playedHistory || []).slice(0, gap).some(h => h.id === trackId)) return true;
+    if ((np.upcoming || []).slice(0, gap).some(u => u.id === trackId)) return true;
+    return false;
 }
 function isSongOnCooldown(event, trackId) {
     const gap = getSongRepeatGap(event);
     if (gap === 0) return false;
     const lastDeparture = event.songLastDeparture && event.songLastDeparture[trackId];
-    if (lastDeparture === undefined) return false;
-    return (event.songDepartureCounter - lastDeparture) < gap;
+    if (lastDeparture !== undefined && (event.songDepartureCounter - lastDeparture) < gap) return true;
+    return isSongInPlayWindow(event, trackId);
 }
 
 // Per-artist spacing: no more than artistMaxSongs songs by the same (primary)
@@ -3053,6 +3074,26 @@ function isArtistOverSpacing(event, artistStr) {
     const recent = (event.queueHistoryLog || []).slice(-win);
     for (const h of recent) if (primaryArtistKey(h.artist) === key) count++;
     for (const q of (event.activeQueue || [])) if (primaryArtistKey(q.artist) === key) count++;
+
+    // Songs Spotify played or has lined up by itself (fallback/scheduler playlist)
+    // count too, not just guest requests. Requests are already counted above
+    // (queue history + waiting queue), so only the Spotify-played ones and
+    // Spotify's upcoming queue are added here.
+    const np = event.cachedNowPlaying || {};
+    const history = event.playedHistory || [];
+    for (const h of history.slice(0, win)) {
+        if (h.source === 'spotify' && primaryArtistKey(h.artist) === key) count++;
+    }
+    // The song playing right now, if it isn't in the history yet (e.g. playback just started or is paused).
+    if (np.trackId && (!history[0] || history[0].id !== np.trackId)
+        && !(event.activeQueue || []).some(q => q.id === np.trackId)
+        && !(event.queueHistoryLog || []).slice(-win).some(h => h.id === np.trackId)
+        && primaryArtistKey(np.artist) === key) count++;
+    const queuedIds = new Set((event.activeQueue || []).map(q => q.id));
+    for (const u of (np.upcoming || []).slice(0, win)) {
+        if (queuedIds.has(u.id)) continue;   // a waiting request - already counted above
+        if (primaryArtistKey(u.artist) === key) count++;
+    }
     return count >= max;
 }
 
@@ -5199,7 +5240,7 @@ app.post('/e/:slug/api/admin/config', (req, res) => {
     }
     if (songRepeatGap !== undefined) {
         const gap = parseInt(songRepeatGap, 10);
-        if (Number.isInteger(gap) && gap >= 0 && gap <= 500) event.systemConfigs.songRepeatGap = gap;
+        if (Number.isInteger(gap) && gap >= 0 && gap <= SONG_REQUEST_GAP_MAX) event.systemConfigs.songRepeatGap = gap;
     }
     if (artistMaxSongs !== undefined) {
         const n = parseInt(artistMaxSongs, 10);
