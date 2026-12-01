@@ -1172,10 +1172,7 @@
                         General
                     </button>
                     <button type="button" id="settings-nav-access" class="settings-nav-item" onclick="switchSettingsCategory('access')">
-                        Access &amp; Guests
-                    </button>
-                    <button type="button" id="settings-nav-music" class="settings-nav-item" onclick="switchSettingsCategory('music')">
-                        Music
+                        Guests &amp; Music
                     </button>
                     <button type="button" id="settings-nav-location" class="settings-nav-item" onclick="switchSettingsCategory('location')">
                         Location
@@ -1302,14 +1299,39 @@
                             </div>
                         </div>
 
-                    </div>
+                    
 
-                    <div id="settings-category-music" class="settings-category-panel">
                         <div class="settings-card">
                             <div class="settings-section-label">Song Filters</div>
                             <div class="control-bar">
                                 <button id="toggle-explicit" class="toggle-btn open-status" onclick="toggleExplicitLock()">Explicit: ALLOWED</button>
                                 <button id="toggle-radio-edits" class="toggle-btn open-status" onclick="toggleRadioEditsOnly()">Radio Edits Only: OFF</button>
+                            </div>
+                        </div>
+
+                        <div class="settings-card full-only">
+                            <div class="settings-section-label">Repeat Gap</div>
+                            <p class="settings-card-hint" style="margin-top: 0;">A song can't be requested if it played within this many songs ago, or is within this many songs of coming up next in the Spotify queue - playlist songs count as well as requests. 0 turns the rule off (max 20).</p>
+                            <div class="config-dashboard">
+                                <div class="input-group">
+                                    <label>Songs Between Repeats</label>
+                                    <input type="number" id="input-repeat-gap" min="0" max="20">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="settings-card full-only">
+                            <div class="settings-section-label">Artist Spacing</div>
+                            <p class="settings-card-hint" style="margin-top: 0;">Limit how often one artist can show up. No more than the first number of songs by the same artist within the last-and-upcoming number of songs, counting playlist songs as well as requests. Either one at 0 turns the rule off.</p>
+                            <div class="config-dashboard">
+                                <div class="input-group">
+                                    <label>Max Songs Per Artist</label>
+                                    <input type="number" id="input-artist-max" min="0" max="100">
+                                </div>
+                                <div class="input-group">
+                                    <label>Within This Many Songs</label>
+                                    <input type="number" id="input-artist-window" min="0" max="500">
+                                </div>
                             </div>
                         </div>
 
@@ -1321,6 +1343,7 @@
                                 <div class="filter-chip-row" id="decade-filter-chips"></div>
                             </div>
                         </div>
+                    
                     </div>
 
                     <div id="settings-category-location" class="settings-category-panel">
@@ -1874,7 +1897,7 @@
             window.open(eventUrl('/admin/scheduler'), '_blank');
         }
 
-        const SETTINGS_CATEGORIES = ['general', 'access', 'music', 'location', 'spotify', 'kiosk', 'visuals', 'danger'];
+        const SETTINGS_CATEGORIES = ['general', 'access', 'location', 'spotify', 'kiosk', 'visuals', 'danger'];
         function switchSettingsCategory(category) {
             SETTINGS_CATEGORIES.forEach(name => {
                 const isActive = name === category;
@@ -2420,6 +2443,43 @@ async function verifyPassword() {
             });
             updateDashboard();
         }
+        async function saveRepeatGap(isFinal) {
+            if (!isAuthorized) return false;
+            const n = parseInt(document.getElementById('input-repeat-gap').value, 10);
+            if (!Number.isInteger(n) || n < 0 || n > 20) {
+                if (isFinal) showToast('Songs between repeats must be from 0 to 20.', 'error');
+                return false;
+            }
+            const res = await fetch(eventUrl('/api/admin/config'), {
+                method: 'POST',
+                headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ songRepeatGap: n })
+            });
+            if (res.ok) showToast(n === 0 ? 'Repeat gap turned off.' : 'Saved.', 'success');
+            else showToast('Could not update the repeat gap.', 'error');
+            updateDashboard();
+            return res.ok;
+        }
+
+        async function saveArtistSpacing(isFinal) {
+            if (!isAuthorized) return false;
+            const m = parseInt(document.getElementById('input-artist-max').value, 10);
+            const w = parseInt(document.getElementById('input-artist-window').value, 10);
+            if (!Number.isInteger(m) || m < 0 || m > 100 || !Number.isInteger(w) || w < 0 || w > 500) {
+                if (isFinal) showToast('Max songs must be 0 to 100 and the window 0 to 500.', 'error');
+                return false;
+            }
+            const res = await fetch(eventUrl('/api/admin/config'), {
+                method: 'POST',
+                headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ artistMaxSongs: m, artistWindow: w })
+            });
+            if (res.ok) showToast((m === 0 || w === 0) ? 'Artist spacing turned off.' : 'Saved.', 'success');
+            else showToast('Could not update artist spacing.', 'error');
+            updateDashboard();
+            return res.ok;
+        }
+
         async function saveLocationRadius(isFinal) {
             if (!isAuthorized) return false;
             const meters = parseInt(document.getElementById('input-location-radius').value, 10);
@@ -3228,6 +3288,15 @@ async function verifyPassword() {
 
                 if (document.activeElement !== document.getElementById('input-code-display-seconds')) {
                     document.getElementById('input-code-display-seconds').value = data.codeDisplaySeconds || 45;
+                }
+                if (document.activeElement !== document.getElementById('input-repeat-gap')) {
+                    document.getElementById('input-repeat-gap').value = data.songRepeatGap;
+                }
+                if (document.activeElement !== document.getElementById('input-artist-max')) {
+                    document.getElementById('input-artist-max').value = data.artistMaxSongs || 0;
+                }
+                if (document.activeElement !== document.getElementById('input-artist-window')) {
+                    document.getElementById('input-artist-window').value = data.artistWindow || 0;
                 }
                 if (document.activeElement !== document.getElementById('input-location-radius')) {
                     document.getElementById('input-location-radius').value = data.locationRadiusMeters || 300;
@@ -4359,6 +4428,8 @@ async function verifyPassword() {
 
         // Wire every settings box to autosave (see AUTOSAVE above)
         bindAutosave('rules', ['input-event-name', 'input-venue-name', 'input-max-credits', 'input-countdown', 'input-max-queue'], saveSystemRules);
+        bindAutosave('repeat-gap', ['input-repeat-gap'], saveRepeatGap);
+        bindAutosave('artist-spacing', ['input-artist-max', 'input-artist-window'], saveArtistSpacing);
         bindAutosave('location-radius', ['input-location-radius'], saveLocationRadius);
         bindAutosave('code-seconds', ['input-code-display-seconds'], saveCodeDisplaySeconds);
         bindAutosave('kiosk-rules', ['input-kiosk-max-credits', 'input-kiosk-countdown'], saveKioskConfig);
