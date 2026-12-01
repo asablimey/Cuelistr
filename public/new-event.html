@@ -246,11 +246,11 @@
             <div class="auth-form active" id="form-login">
                 <div class="input-group">
                     <label>Username</label>
-                    <input type="text" id="login-username" autocapitalize="off" autocorrect="off">
+                    <input type="text" id="login-username" autocapitalize="off" autocorrect="off" autocomplete="username">
                 </div>
                 <div class="input-group">
                     <label>Password</label>
-                    <input type="password" id="login-password" onkeydown="if(event.key === 'Enter') doLogin()">
+                    <input type="password" id="login-password" autocomplete="current-password" onkeydown="if(event.key === 'Enter') doLogin()">
                 </div>
                 <button class="primary-btn" onclick="doLogin()">Log In</button>
                 <button type="button" class="link-btn" onclick="switchAuthTab('forgot')">Forgot password?</button>
@@ -260,15 +260,15 @@
             <div class="auth-form" id="form-signup">
                 <div class="input-group">
                     <label>Username</label>
-                    <input type="text" id="signup-username" autocapitalize="off" autocorrect="off" placeholder="3-30 characters, no spaces">
+                    <input type="text" id="signup-username" autocapitalize="off" autocorrect="off" placeholder="3-30 characters, no spaces" autocomplete="username">
                 </div>
                 <div class="input-group">
                     <label>Email</label>
-                    <input type="email" id="signup-email" autocapitalize="off" autocorrect="off">
+                    <input type="email" id="signup-email" autocapitalize="off" autocorrect="off" autocomplete="email">
                 </div>
                 <div class="input-group">
                     <label>Password</label>
-                    <input type="password" id="signup-password" placeholder="At least 8 characters" onkeydown="if(event.key === 'Enter') doSignup()">
+                    <input type="password" id="signup-password" placeholder="At least 8 characters" autocomplete="new-password" onkeydown="if(event.key === 'Enter') doSignup()">
                 </div>
                 <button class="primary-btn" onclick="doSignup()">Create Account</button>
                 <div class="error-msg" id="signup-error"></div>
@@ -278,7 +278,7 @@
                 <p class="subtitle" style="text-align:left; margin: 0 0 16px 0;">Enter the email on your account and we'll send a reset link.</p>
                 <div class="input-group">
                     <label>Email</label>
-                    <input type="email" id="forgot-email" onkeydown="if(event.key === 'Enter') doForgotPassword()">
+                    <input type="email" id="forgot-email" autocomplete="email" onkeydown="if(event.key === 'Enter') doForgotPassword()">
                 </div>
                 <button class="primary-btn" onclick="doForgotPassword()">Send Reset Link</button>
                 <button type="button" class="link-btn" onclick="switchAuthTab('login')">Back to log in</button>
