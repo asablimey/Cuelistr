@@ -799,7 +799,13 @@
         .song-row.drag-over-top { border-top: 2px solid var(--spotify-green); }
         .song-row.drag-over-bottom { border-bottom: 2px solid var(--spotify-green); }
 
-        .history-row { opacity: 0.45; background: var(--inset-bg); border-color: var(--border); }
+        /* Only the track details are dimmed, so the Add button stays fully readable */
+        .history-row { background: var(--inset-bg); border-color: var(--border); }
+        .history-row .song-details { opacity: 0.45; }
+        .history-filter { display: inline-flex; vertical-align: middle; margin-left: 10px; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; }
+        .history-filter-btn { background: transparent; color: var(--text-soft); border: none; padding: 4px 11px; font-size: 0.72rem; font-weight: 700; cursor: pointer; -webkit-user-select: none; user-select: none; }
+        .history-filter-btn.active { background: var(--spotify-green); color: white; }
+        .history-filter-btn:not(.active):hover { background: var(--hover-bg); }
         .empty-placeholder { color: #666; font-style: italic; text-align: center; padding: 40px 0; margin: 0; }
 
         .neutral-status { background-color: var(--border-strong); color: var(--text); }
@@ -1124,7 +1130,6 @@
                 <p class="settings-card-hint" style="margin-top: 0;">Drop a track straight into the queue - skips credits, filters, and the queue cap. Good for a verbal request or seeding the queue before doors open.</p>
                 <div class="join-row" style="margin-bottom: 10px;">
                     <input type="text" id="admin-search-input" placeholder="Search for a song or artist" oninput="onAdminSearchInput()">
-                    <input type="text" id="admin-search-label" placeholder="Requested by (optional)" maxlength="30" style="flex: 0 0 180px;">
                 </div>
                 <div id="admin-search-results"></div>
             </div>
@@ -1147,7 +1152,11 @@
 
     <div id="tab-panel-history" class="tab-content">
         <div class="panel">
-            <h2>Song History (Played)</h2>
+            <h2>Song History (Played)
+                <span class="history-filter" role="group" aria-label="History filter">
+                    <button type="button" id="history-filter-all" class="history-filter-btn active" onclick="setHistoryFilter('all')">All</button><button type="button" id="history-filter-requests" class="history-filter-btn" onclick="setHistoryFilter('requests')">Requests</button>
+                </span>
+            </h2>
             <div id="history-list"></div>
         </div>
     </div>
@@ -2067,6 +2076,77 @@ async function verifyPassword() {
             }
         }
 
+        // ==========================================================
+        // SONG HISTORY (All / Requests toggle + Add button)
+        // ==========================================================
+        let lastHistory = [];
+        let historyFilter = 'all';
+
+        function setHistoryFilter(mode) {
+            historyFilter = mode === 'requests' ? 'requests' : 'all';
+            document.getElementById('history-filter-all').classList.toggle('active', historyFilter === 'all');
+            document.getElementById('history-filter-requests').classList.toggle('active', historyFilter === 'requests');
+            renderHistoryList();
+        }
+
+        function renderHistoryList() {
+            const historyList = document.getElementById('history-list');
+            if (!historyList) return;
+            // Entries logged before this feature have no source - they were all live requests.
+            const rows = historyFilter === 'requests'
+                ? lastHistory.filter(song => song.source !== 'spotify')
+                : lastHistory;
+            if (rows.length === 0) {
+                historyList.innerHTML = historyFilter === 'requests'
+                    ? '<p class="empty-placeholder">No requested tracks played yet.</p>'
+                    : '<p class="empty-placeholder">No tracks logged as played yet.</p>';
+                return;
+            }
+            historyList.innerHTML = rows.map(song => `
+                <div class="song-row history-row">
+                    <div class="song-details">
+                        <img src="${safeImageUrl(song.artwork)}">
+                        <div class="text-container">
+                            <div class="title-wrapper">
+                                <p class="song-title">${escapeHtml(song.title)}</p>
+                                ${song.explicit ? '<span class="explicit-badge">E</span>' : ''}
+                            </div>
+                            <p class="song-artist">${escapeHtml(artistWithYear(song.artist, song.year))}</p>
+                            <div class="length-requester-row">
+                                <span class="length-text">Length: ${song.duration}</span>
+                                ${buildRequesterBadge(song.requesters)}
+                            </div>
+                        </div>
+                    </div>
+                    ${song.id ? `<div class="actions"><button class="btn-add-track" data-track-id="${escapeHtml(song.id)}" onclick="addHistoryTrack(this.dataset.trackId, this)">Add</button></div>` : ''}
+                </div>
+            `).join('');
+        }
+
+        // Same as a normal request, but skips credits, the song repeat limit,
+        // filters and the queue cap (the server's admin add-track route does that).
+        async function addHistoryTrack(trackId, btnEl) {
+            btnEl.disabled = true;
+            btnEl.textContent = 'Adding...';
+            try {
+                const res = await fetch(eventUrl('/api/admin/add-track'), {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ trackId })
+                });
+                if (res.ok) {
+                    showToast('Added to the queue.', 'success');
+                    updateDashboard();
+                } else {
+                    showToast('Could not add that track.', 'error');
+                }
+            } catch (err) {
+                showToast('Could not reach the server.', 'error');
+            }
+            btnEl.disabled = false;
+            btnEl.textContent = 'Add';
+        }
+
         // Debounced search for the "Add a Song" panel - fires ~350ms after
         // typing stops so we're not hitting Spotify on every keystroke.
         let adminSearchDebounce = null;
@@ -2105,12 +2185,11 @@ async function verifyPassword() {
         async function addTrackToQueue(trackId, btnEl) {
             btnEl.disabled = true;
             btnEl.textContent = 'Adding...';
-            const label = document.getElementById('admin-search-label').value.trim();
             try {
                 const res = await fetch(eventUrl('/api/admin/add-track'), {
                     method: 'POST',
                     headers: adminHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify({ trackId, label })
+                    body: JSON.stringify({ trackId })
                 });
                 if (res.ok) {
                     showToast('Added to the queue.', 'success');
@@ -3274,25 +3353,8 @@ async function verifyPassword() {
                 renderBlockedTabGuests();
                 renderBlockedEverything();
 
-                const historyList = document.getElementById('history-list');
-                historyList.innerHTML = data.history.length === 0 ? '<p class="empty-placeholder">No tracks logged as played yet.</p>' : data.history.map(song => `
-                    <div class="song-row history-row">
-                        <div class="song-details">
-                            <img src="${safeImageUrl(song.artwork)}">
-                            <div class="text-container">
-                                <div class="title-wrapper">
-                                    <p class="song-title">${escapeHtml(song.title)}</p>
-                                    ${song.explicit ? '<span class="explicit-badge">E</span>' : ''}
-                                </div>
-                                <p class="song-artist">${escapeHtml(artistWithYear(song.artist, song.year))}</p>
-                                <div class="length-requester-row">
-                                    <span class="length-text">Length: ${song.duration}</span>
-                                    ${buildRequesterBadge(song.requesters)}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `).join('');
+                lastHistory = data.history || [];
+                renderHistoryList();
             } catch(e) { console.log("Sync error."); }
         }
 
