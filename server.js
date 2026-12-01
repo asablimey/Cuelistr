@@ -3520,6 +3520,11 @@ app.get('/admin/spotify-callback', async (req, res) => {
 
 app.param('slug', async (req, res, next, slug) => {
     try {
+        // A slug that can't be a real event never needs a Redis lookup - this keeps
+        // bots/scanners hitting random /e/... URLs from using up Upstash commands.
+        if (!events.isValidSlug(slug)) {
+            return res.status(404).send('Event not found. Double check the link, or create a new one at /new.');
+        }
         const event = await events.getEvent(slug);
         if (!event) return res.status(404).send('Event not found. Double check the link, or create a new one at /new.');
         req.event = event;
