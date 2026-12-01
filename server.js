@@ -2507,6 +2507,9 @@ function ensureVisualsConfigs(event) {
     // it becomes "G only", which is what Family mode allowed (rows marked Suggestive = NO).
     if (v.maxVideoRating !== '' && !VIDEO_RATINGS.includes(v.maxVideoRating)) v.maxVideoRating = v.familyModeEnabled === true ? 'g' : '';
     delete v.familyModeEnabled;
+    // Volume to put back when Mute All is switched off (null = nothing to restore).
+    // undefined is kept as-is so a Mute All saved by the old pause-based version can be told apart.
+    if (v.muteAllPrevVolume !== undefined && !(Number.isInteger(v.muteAllPrevVolume) && v.muteAllPrevVolume >= 0 && v.muteAllPrevVolume <= 100)) v.muteAllPrevVolume = null;
     for (const key of ['muteVisuals', 'muteAll', 'showQueue', 'musicVideosEnabled', 'musicVideoSubtitlesEnabled', 'pausedByMuteAll', 'preferVisualizersEnabled', 'showClockEnabled', 'showVenueCodeEnabled', 'showLogoEnabled', 'showCustom']) {
         if (typeof v[key] !== 'boolean') v[key] = false;
     }
@@ -2532,13 +2535,13 @@ function ensureVisualsConfigs(event) {
 }
 
 // Short fingerprint of every visuals setting that can change what the screens show (everything except the custom
-// slide layout and the pausedByMuteAll runtime flag). Sent with each /api/music-video reply so a display can tell
+// slide layout and the pausedByMuteAll / muteAllPrevVolume runtime values). Sent with each /api/music-video reply so a display can tell
 // that "something about the visuals changed" and re-sync its video from scratch (see mvNotePollForResync in
 // visuals.html).
 function visualsConfigSig(vcfg) {
     const o = {};
     for (const k of Object.keys(vcfg).sort()) {
-        if (k === 'customSlide' || k === 'pausedByMuteAll') continue;
+        if (k === 'customSlide' || k === 'pausedByMuteAll' || k === 'muteAllPrevVolume') continue;
         o[k] = vcfg[k];
     }
     return crypto.createHash('md5').update(JSON.stringify(o)).digest('hex').slice(0, 12);
@@ -6163,32 +6166,69 @@ app.post('/e/:slug/api/admin/visuals/music-video-cache/clear', (req, res) => {
     res.json({ success: true, removed, remaining: verifiedMusicVideoCache.size });
 });
 
-// Mute All = Mute Visuals + pause Spotify. Switching it back off resumes
-// playback, but only if this toggle was the thing that paused it.
+// Mute All = Mute Visuals + set Spotify's volume to 0%. The song keeps playing
+// (it is NOT paused), so the music is just silent and the track stays in time.
+// Switching it back off puts the volume back to what it was before. The old
+// volume is remembered in muteAllPrevVolume while pausedByMuteAll is true (that
+// flag now means "Mute All is the thing that turned the volume down").
 app.post('/e/:slug/api/admin/visuals/toggle-mute-all', async (req, res) => {
     const { enabled } = req.body || {};
     if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be true or false.' });
-    const v = ensureVisualsConfigs(req.event);
+    const event = req.event;
+    const v = ensureVisualsConfigs(event);
     const wasOn = v.muteAll;
     v.muteAll = enabled;
     let playbackOk = null;
     try {
         if (enabled && !wasOn) {
-            const result = await spotifyPlayerCommand(req.event, 'PUT', '/pause');
+            // Read the current volume so it can be restored later. Use the cache,
+            // and fall back to a fresh read if the cache doesn't know it yet.
+            let prev = event.cachedNowPlaying && event.cachedNowPlaying.volumePercent;
+            if (typeof prev !== 'number') {
+                await syncNowPlayingForEvent(event);
+                prev = event.cachedNowPlaying && event.cachedNowPlaying.volumePercent;
+            }
+            const result = await spotifyPlayerCommand(event, 'PUT', '/volume', '?volume_percent=0', { skipSync: true });
             playbackOk = !!(result && result.success);
-            v.pausedByMuteAll = playbackOk;
+            if (playbackOk) {
+                v.pausedByMuteAll = true;
+                v.muteAllPrevVolume = (typeof prev === 'number' && prev > 0) ? prev : null;
+                if (event.cachedNowPlaying) event.cachedNowPlaying.volumePercent = 0;
+            } else {
+                v.pausedByMuteAll = false;
+                v.muteAllPrevVolume = null;
+            }
         } else if (!enabled && wasOn) {
             if (v.pausedByMuteAll) {
-                const result = await spotifyPlayerCommand(req.event, 'PUT', '/play');
-                playbackOk = !!(result && result.success);
+                if (typeof v.muteAllPrevVolume === 'number') {
+                    // Only put the volume back if it is still at 0 - if the DJ already
+                    // turned it up themselves while muted, leave their choice alone.
+                    const cur = event.cachedNowPlaying && event.cachedNowPlaying.volumePercent;
+                    if (cur === 0 || typeof cur !== 'number') {
+                        const result = await spotifyPlayerCommand(event, 'PUT', '/volume', `?volume_percent=${v.muteAllPrevVolume}`, { skipSync: true });
+                        playbackOk = !!(result && result.success);
+                        if (playbackOk && event.cachedNowPlaying) event.cachedNowPlaying.volumePercent = v.muteAllPrevVolume;
+                    } else {
+                        playbackOk = true;
+                    }
+                } else if (typeof v.muteAllPrevVolume !== 'number' && v.muteAllPrevVolume === undefined) {
+                    // Saved by the old version of Mute All, which paused playback
+                    // instead of lowering the volume - resume it, as that version did.
+                    const result = await spotifyPlayerCommand(event, 'PUT', '/play');
+                    playbackOk = !!(result && result.success);
+                } else {
+                    // Volume was already 0 (or unknown) before muting - nothing to restore.
+                    playbackOk = true;
+                }
             }
             v.pausedByMuteAll = false;
+            v.muteAllPrevVolume = null;
         }
     } catch (err) {
         console.error('[VISUALS] Mute All playback command failed:', err.message);
         playbackOk = false;
     }
-    events.scheduleSave(req.event.slug);
+    events.scheduleSave(event.slug);
     res.json({ success: true, playbackOk });
 });
 
