@@ -1242,7 +1242,7 @@
                             </button>
                             <button type="button" class="avm-lib-widget" onclick="addWidgetToModalBlock('queue')">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-                                Up Next
+                                Live Queue
                             </button>
                             <button type="button" class="avm-lib-widget" onclick="openCustomVisualEditor(null)">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>
@@ -2815,7 +2815,7 @@
                 const m = ambientMedia.find(x => x.id === item.mediaId);
                 return m ? m.filename : 'Missing file';
             }
-            if (item.type === 'queue') return 'Up Next';
+            if (item.type === 'queue') return 'Live Queue';
             if (item.type === 'clock') return 'Clock & Date';
             if (item.type === 'ad') return item.adText ? `Ad: ${item.adText}` : 'Ad';
             return 'Untitled';
@@ -3278,7 +3278,7 @@
                 const m = ambientMedia.find(x => x.id === item.mediaId);
                 return { icon: item.type === 'video' ? 'VID' : 'IMG', label: m ? m.filename : 'Missing file' };
             }
-            if (item.type === 'queue') return { icon: 'Q', label: 'Up Next' };
+            if (item.type === 'queue') return { icon: 'Q', label: 'Live Queue' };
             if (item.type === 'clock') return { icon: 'CLK', label: 'Clock & Date' };
             if (item.type === 'ad') return { icon: 'AD', label: 'Advertisement' };
             if (item.type === 'customVisual') return { icon: 'CV', label: 'Custom Visual' };
