@@ -6703,6 +6703,7 @@ const spotifyQueueErrLoggedAt = new Map();
 // Keeps the queue in step with what Spotify is playing
 // =========================================================
 
+const spotifyAccountCache = new Map(); // slug -> { name, at } (which Spotify account the event is linked to)
 async function syncNowPlayingForEvent(event) {
     const token = await getDjAccessToken(event);
     if (!token) {
