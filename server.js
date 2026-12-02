@@ -350,11 +350,11 @@ function requireAccountAuth(req, res, next) {
 // shared/unverified state only delivers to the Brevo account's own inbox).
 const BREVO_API_KEY = (process.env.BREVO_API_KEY || '').trim();
 const BREVO_FROM_EMAIL = (process.env.BREVO_FROM_EMAIL || '').trim();
-const BREVO_FROM_NAME = process.env.BREVO_FROM_NAME || 'Song Request Station';
+const BREVO_FROM_NAME = process.env.BREVO_FROM_NAME || 'Cuelistr';
 
 async function sendPasswordResetEmail(toEmail, resetUrl) {
     if (!BREVO_API_KEY || !BREVO_FROM_EMAIL) {
-        console.error('[EMAIL] Missing BREVO_API_KEY / BREVO_FROM_EMAIL env vars - reset email not sent.');
+        console.error(`[EMAIL] Missing env vars - reset email not sent. BREVO_API_KEY set: ${!!BREVO_API_KEY}, BREVO_FROM_EMAIL set: ${!!BREVO_FROM_EMAIL}`);
         return false;
     }
     try {
@@ -368,19 +368,22 @@ async function sendPasswordResetEmail(toEmail, resetUrl) {
             body: JSON.stringify({
                 sender: { email: BREVO_FROM_EMAIL, name: BREVO_FROM_NAME },
                 to: [{ email: toEmail }],
-                subject: 'Reset your Song Request Station password',
+                subject: 'Reset your Cuelistr password',
                 htmlContent: `
-                    <p>Someone requested a password reset for your Song Request Station account.</p>
+                    <p>Someone requested a password reset for your Cuelistr account.</p>
                     <p><a href="${resetUrl}">Click here to set a new password</a> (expires in 30 minutes).</p>
+                    <p>If the button doesn't work, copy this link into your browser:<br>${resetUrl}</p>
                     <p>If this wasn't you, you can safely ignore this email - your password hasn't changed.</p>
-                `
+                `,
+                textContent: `Someone requested a password reset for your Cuelistr account.\n\nSet a new password (expires in 30 minutes): ${resetUrl}\n\nIf this wasn't you, you can safely ignore this email - your password hasn't changed.`
             })
         });
         if (!res.ok) {
             const text = await res.text().catch(() => '');
-            console.error(`[EMAIL] Brevo send failed (${res.status}):`, text);
+            console.error(`[EMAIL] Brevo send failed (${res.status}) from ${BREVO_FROM_EMAIL}:`, text);
             return false;
         }
+        console.log(`[EMAIL] Reset email accepted by Brevo for ${toEmail.replace(/^(.).*(@.*)$/, '$1***$2')}.`);
         return true;
     } catch (err) {
         console.error('[EMAIL] Brevo send error:', err.message);
@@ -3456,14 +3459,17 @@ app.get('/api/account/my-events', requireAccountAuth, async (req, res) => {
 app.post('/api/account/forgot-password', forgotPasswordLimiter, async (req, res) => {
     const { email } = req.body || {};
     const generic = { success: true, message: 'If that email is registered, a reset link has been sent.' };
-    if (!events.isValidEmail(email)) return res.json(generic);
+    if (!events.isValidEmail(email)) { console.log('[EMAIL] Forgot-password: invalid email format, nothing sent.'); return res.json(generic); }
     const user = await events.getUserByEmail(email);
+    if (!user) console.log('[EMAIL] Forgot-password: no account found for that email, nothing sent.');
     if (user) {
         const token = await events.createPasswordResetToken(user.username);
         if (token) {
             const origin = `${req.protocol}://${req.get('host')}`;
             const resetUrl = `${origin}/reset-password.html?username=${encodeURIComponent(user.username)}&token=${encodeURIComponent(token)}`;
             sendPasswordResetEmail(user.email, resetUrl).catch(err => console.error('[EMAIL] Unexpected send error:', err.message));
+        } else {
+            console.error(`[EMAIL] Forgot-password: could not create a reset token for "${user.username}" (database write failed), nothing sent.`);
         }
         // If token creation failed (DB hiccup), we still return the generic
         // response below rather than surfacing that - same reasoning as the
