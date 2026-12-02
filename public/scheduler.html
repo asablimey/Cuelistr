@@ -503,9 +503,9 @@
         /* --- Ambient Visuals: Media Library column (left side of the modal) ---
            New .avm-lib-* classes on purpose: the shared .avm-side-* classes are also used by
            the Custom Visual editor's sidebar, so this column doesn't touch them. */
-        #ambient-modal-backdrop .avm { max-width: 1520px; }
+        #ambient-modal-backdrop .avm { max-width: 1680px; }
         .avm-sidebar.avm-lib-sidebar {
-            flex: 0 0 clamp(300px, 25vw, 360px); display: flex; flex-direction: column;
+            flex: 0 0 clamp(360px, 31vw, 460px); display: flex; flex-direction: column;
             gap: 14px; padding: 20px 18px 18px; overflow: hidden;
         }
         .avm-lib-title { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: -0.2px; flex-shrink: 0; }
@@ -539,50 +539,59 @@
         .avm-lib-scroll { flex: 1 1 0; min-height: 120px; overflow-y: auto; margin-right: -6px; padding-right: 6px; }
         .avm-lib-sidebar #avm-library-list { max-height: none; overflow: visible; }
         .avm-lib-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        /* A tile is draggable (onto the lineup) but only the + button adds it with a click.
+           object-fit: contain shows the WHOLE image, scaled to fit the tile. */
         .avm-lib-tile {
-            position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0;
-            border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--inset-bg);
-            cursor: pointer;
+            position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden;
+            border: 1px solid var(--border); background: var(--inset-bg); cursor: grab; user-select: none;
         }
-        .avm-lib-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s; }
+        .avm-lib-tile:active { cursor: grabbing; }
         .avm-lib-tile:hover { border-color: var(--spotify-green); }
-        .avm-lib-tile:hover img { transform: scale(1.04); }
-        .avm-lib-tile:focus-visible { outline: 2px solid var(--spotify-green); outline-offset: 2px; }
+        .avm-lib-tile img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
         .avm-lib-name {
             position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 8px 6px; text-align: left;
             font-size: 0.68rem; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden;
             text-overflow: ellipsis; background: linear-gradient(transparent, rgba(0, 0, 0, 0.78));
-            opacity: 0; transition: opacity 0.15s;
+            opacity: 0; transition: opacity 0.15s; pointer-events: none;
         }
-        .avm-lib-tile:hover .avm-lib-name, .avm-lib-tile:focus-visible .avm-lib-name { opacity: 1; }
-        @media (hover: none) { .avm-lib-name { opacity: 1; } .avm-lib-add { opacity: 1; } }
+        .avm-lib-tile:hover .avm-lib-name { opacity: 1; }
+        @media (hover: none) { .avm-lib-name { opacity: 1; } }
         .avm-lib-badge {
             position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; border-radius: 50%;
             background: rgba(0, 0, 0, 0.65); color: #fff; display: flex; align-items: center; justify-content: center;
+            pointer-events: none;
         }
         .avm-lib-badge svg { width: 10px; height: 10px; fill: currentColor; margin-left: 1px; }
         .avm-lib-add {
-            position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%;
-            background: var(--spotify-green); color: #fff; font-size: 1rem; font-weight: 700; line-height: 1;
-            display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.15s;
+            position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+            border: none; background: var(--spotify-green); color: #fff; font-family: inherit; font-size: 1.15rem;
+            font-weight: 700; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
         }
-        .avm-lib-tile:hover .avm-lib-add, .avm-lib-tile:focus-visible .avm-lib-add { opacity: 1; }
+        .avm-lib-add:hover { filter: brightness(1.12); }
         .avm-lib-msg { grid-column: 1 / -1; color: var(--text-dim); font-size: 0.8rem; line-height: 1.45; padding: 16px 4px; text-align: center; }
-        .avm-lib-widgets { flex-shrink: 0; border-top: 1px solid var(--border); padding-top: 14px; }
+        .avm-lib-widgets { flex-shrink: 0; border-top: 1px solid var(--border); padding-top: 14px; container-type: inline-size; }
         .avm-lib-widgets-label {
             font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
             color: var(--text-dim); margin-bottom: 10px;
         }
-        .avm-lib-widget-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+        /* Four across when the column is wide enough for every label on one line, otherwise 2 x 2 */
+        .avm-lib-widget-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        @container (min-width: 408px) { .avm-lib-widget-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
         .avm-lib-widget {
-            display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px;
-            padding: 10px 2px 9px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px;
-            color: var(--text); font-family: inherit; font-size: 0.66rem; font-weight: 600; line-height: 1.15;
-            text-align: center; cursor: pointer; overflow-wrap: anywhere;
+            display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px;
+            padding: 12px 4px 11px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px;
+            color: var(--text); font-family: inherit; font-size: 0.68rem; font-weight: 600; line-height: 1.2;
+            text-align: center; cursor: pointer; overflow-wrap: normal; word-break: normal; hyphens: none; text-wrap: balance;
         }
         .avm-lib-widget:hover { border-color: var(--spotify-green); background: var(--hover-bg); }
         .avm-lib-widget svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--text-soft); }
         .avm-lib-widget:hover svg { color: var(--spotify-green); }
+        /* Drop target: the whole lineup area (rows, gaps and the blank space under them) */
+        .avm-seq-zone { flex: 1 0 auto; min-height: 160px; border-radius: 10px; }
+        .avm-seq-zone.drop-active { outline: 2px dashed var(--spotify-green); outline-offset: 6px; background: rgba(29, 185, 84, 0.05); }
+        .avm-seq-row.drop-before { box-shadow: 0 -5px 0 0 var(--spotify-green); }
+        .avm-seq-row.drop-after { box-shadow: 0 5px 0 0 var(--spotify-green); }
         @media (max-width: 860px) {
             .avm-sidebar.avm-lib-sidebar { flex: 0 0 auto; border-right: none; border-bottom: 1px solid var(--border); max-height: none; overflow: visible; }
             .avm-lib-scroll { flex: 0 0 auto; max-height: 260px; }
@@ -1270,7 +1279,7 @@
                         </div>
                     </div>
 
-                    <div>
+                    <div class="avm-seq-zone" id="avm-seq-zone" ondragenter="avmLineupDragOver(event)" ondragover="avmLineupDragOver(event)" ondragleave="avmLineupDragLeave(event)" ondrop="avmLineupDrop(event)">
                         <div class="avm-seq-head">
                             <h4>Visual Sequence</h4>
                             <span class="avm-seq-meta" id="avm-seq-meta">0 items</span>
@@ -3856,15 +3865,15 @@
         // currently open in the editor, without re-uploading it. Safe to call
         // even when the modal isn't open (e.g. right after an upload) since
         // it's a no-op if #avm-library-list isn't in the DOM.
-        // Bigger, cropped thumbnail for the library grid (cloudThumb is sized for the small
-        // lists elsewhere on the page, so it's left alone).
+        // Bigger thumbnail for the library grid that keeps the WHOLE image (c_fit, no crop).
+        // cloudThumb is sized for the small lists elsewhere on the page, so it's left alone.
         function avmLibThumb(m) {
             const u = String(m.url || '');
             if (!/^https:\/\/res\.cloudinary\.com\//.test(u)) return u;
             if (m.type === 'video') {
-                return u.replace('/video/upload/', '/video/upload/so_0,w_360,h_270,c_fill,q_auto/').replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg');
+                return u.replace('/video/upload/', '/video/upload/so_0,w_360,h_270,c_fit,q_auto/').replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg');
             }
-            return u.replace('/image/upload/', '/image/upload/w_360,h_270,c_fill,q_auto,f_auto/');
+            return u.replace('/image/upload/', '/image/upload/w_360,h_270,c_fit,q_auto,f_auto/');
         }
 
         function setAvmLibFilter(f) {
@@ -3903,20 +3912,74 @@
                 return;
             }
             list.innerHTML = shown.map(m => `
-                <button type="button" class="avm-lib-tile" onclick="addExistingMediaToModalBlock('${escapeHtml(m.id)}')" title="${escapeHtml(m.filename)} (click to add to the sequence)" aria-label="Add ${escapeHtml(m.filename)} to the sequence">
-                    <img src="${escapeHtml(avmLibThumb(m))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+                <div class="avm-lib-tile" draggable="true" ondragstart="avmLibDragStart(event, '${escapeHtml(m.id)}')" ondragend="avmLibDragEnd()" title="${escapeHtml(m.filename)} (drag onto the lineup, or press +)">
+                    <img src="${escapeHtml(avmLibThumb(m))}" alt="" draggable="false" loading="lazy" onerror="this.style.visibility='hidden'">
                     ${m.type === 'video' ? '<span class="avm-lib-badge" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1 0.5v9l8-4.5z"/></svg></span>' : ''}
-                    <span class="avm-lib-add" aria-hidden="true">+</span>
+                    <button type="button" class="avm-lib-add" onclick="addExistingMediaToModalBlock('${escapeHtml(m.id)}')" title="Add to the end of the lineup" aria-label="Add ${escapeHtml(m.filename)} to the lineup">+</button>
                     <span class="avm-lib-name">${escapeHtml(m.filename)}</span>
-                </button>
+                </div>
             `).join('');
         }
 
-        function addExistingMediaToModalBlock(mediaId) {
+        // ---- Dragging a library tile onto the lineup ----
+        let avmLibDragId = null; // the media id being dragged (the browser hides drag data until the drop)
+
+        function avmLibDragStart(e, mediaId) {
+            avmLibDragId = mediaId;
+            e.dataTransfer.effectAllowed = 'copy';
+            e.dataTransfer.setData('text/plain', 'avm-media:' + mediaId);
+        }
+        function avmLibDragEnd() {
+            avmLibDragId = null;
+            avmClearDropMarks();
+        }
+        function avmClearDropMarks() {
+            document.querySelectorAll('#avm-seq-list .drop-before, #avm-seq-list .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+            const zone = document.getElementById('avm-seq-zone');
+            if (zone) zone.classList.remove('drop-active');
+        }
+        // Where in the lineup the pointer is: the number of rows whose middle is above it
+        function avmDropIndexFor(e) {
+            let idx = 0;
+            document.querySelectorAll('#avm-seq-list .avm-seq-row').forEach((row, i) => {
+                const r = row.getBoundingClientRect();
+                if (e.clientY > r.top + r.height / 2) idx = i + 1;
+            });
+            return idx;
+        }
+        function avmLineupDragOver(e) {
+            if (avmLibDragId === null) return; // not one of our tiles
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            avmClearDropMarks();
+            document.getElementById('avm-seq-zone').classList.add('drop-active');
+            const rows = document.querySelectorAll('#avm-seq-list .avm-seq-row');
+            const idx = avmDropIndexFor(e);
+            if (rows.length === 0) return;
+            if (idx < rows.length) rows[idx].classList.add('drop-before');
+            else rows[rows.length - 1].classList.add('drop-after');
+        }
+        function avmLineupDragLeave(e) {
+            if (!e.currentTarget.contains(e.relatedTarget)) avmClearDropMarks();
+        }
+        function avmLineupDrop(e) {
+            if (avmLibDragId === null) return;
+            e.preventDefault();
+            const idx = avmDropIndexFor(e);
+            const mediaId = avmLibDragId;
+            avmLibDragId = null;
+            avmClearDropMarks();
+            addExistingMediaToModalBlock(mediaId, idx);
+        }
+
+        // atIndex is optional: left out (the + button) it goes on the end of the lineup;
+        // a drop passes the spot it landed on.
+        function addExistingMediaToModalBlock(mediaId, atIndex) {
             const media = ambientMedia.find(m => m.id === mediaId);
             if (!media) return;
-            modalAmbientItems.push({ id: genId(), type: media.type === 'video' ? 'video' : 'photo', mediaId: media.id, durationSec: 8 });
-            avmSelectedIndex = modalAmbientItems.length - 1;
+            const at = Number.isInteger(atIndex) && atIndex >= 0 && atIndex <= modalAmbientItems.length ? atIndex : modalAmbientItems.length;
+            modalAmbientItems.splice(at, 0, { id: genId(), type: media.type === 'video' ? 'video' : 'photo', mediaId: media.id, durationSec: 8 });
+            avmSelectedIndex = at;
             renderModalAmbientFileList();
         }
         function updateModalItemDuration(idx, val) {
