@@ -2655,6 +2655,10 @@ const SCHEDULER_MAX_PROGRESS_AGE_MS = 15000;
 // (schedulerCrossfadeHold) and hold the switch until then - so the handoff lands at the
 // true end of the song, the same way it does with crossfade off.
 const SCHEDULER_CROSSFADE_MAX_MS = 13000; // Spotify's longest crossfade is 12s
+// Extra lead used only while waiting out a crossfade. The old song's end, as worked out from
+// Spotify's progress readings, landed about 4s late in practice, so the switch fires this much
+// earlier than the normal lead. Raise it if the handoff is still late, lower it if it's early.
+const SCHEDULER_CROSSFADE_EXTRA_LEAD_MS = 4000;
 const schedulerCrossfadeHold = new Map(); // slug -> { newTrackId, endAt (epoch ms the old song really ends) }
 
 // Called on every now-playing poll, BEFORE the cache is overwritten, with the previous
@@ -2774,7 +2778,7 @@ function schedulerEdgeWatch() {
             const crossfadeRemaining = getCrossfadeHoldRemainingMs(event, now);
             if (crossfadeRemaining !== null) {
                 // Crossfading into the next song: count down to the OLD song's real end.
-                remainingMs = crossfadeRemaining;
+                remainingMs = crossfadeRemaining - SCHEDULER_CROSSFADE_EXTRA_LEAD_MS;
             } else {
                 const age = now - np.progressCapturedAt;
                 if (age > SCHEDULER_MAX_PROGRESS_AGE_MS) continue; // stale reading - the next poll refreshes it
@@ -2880,7 +2884,7 @@ async function tickMusicScheduler(event) {
     // instead of treating the early track change as the boundary.
     const crossfadeRemaining = getCrossfadeHoldRemainingMs(event, Date.now());
     if (crossfadeRemaining !== null) {
-        if (crossfadeRemaining <= SCHEDULER_SWITCH_LEAD_MS) {
+        if (crossfadeRemaining - SCHEDULER_CROSSFADE_EXTRA_LEAD_MS <= SCHEDULER_SWITCH_LEAD_MS) {
             clearSchedulerBoundaryWatch(event.slug);
             await fireScheduledSwitch(event);
         }
