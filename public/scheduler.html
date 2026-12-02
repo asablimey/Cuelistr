@@ -625,6 +625,26 @@
         .avm-seq-menu-btn:hover { color: var(--text); background: var(--hover-bg); }
         .avm-seq-menu-btn:disabled { opacity: 0.25; cursor: default; }
         .avm-seq-menu-btn:disabled:hover { background: none; }
+        /* "Transition" pill sitting in the gap between two entries (and one after the last, for the loop back to the start) */
+        .avm-trans-slot { height: 0; margin: -5px 0; display: flex; justify-content: center; position: relative; z-index: 2; }
+        .avm-trans-slot.loop { height: auto; margin: -2px 0 0; }
+        .avm-trans-btn {
+            transform: translateY(-50%); background: #2a2a2a; border: 1px solid #444; color: var(--text-soft);
+            padding: 4px 16px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; cursor: pointer; line-height: 1.3;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+        }
+        .avm-trans-slot.loop .avm-trans-btn { transform: none; }
+        .avm-trans-btn:hover { border-color: #777; color: var(--text); }
+        .avm-trans-btn.selected { border-color: var(--spotify-green); color: var(--text); background: rgba(29,185,84,0.18); }
+        .avm-trans-types { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+        .avm-trans-type {
+            text-align: left; background: var(--card-bg); border: 1px solid var(--border-strong); color: var(--text);
+            padding: 9px 12px; border-radius: 8px; cursor: pointer;
+        }
+        .avm-trans-type:hover { border-color: #555; }
+        .avm-trans-type.active { border-color: var(--spotify-green); background: rgba(29,185,84,0.1); }
+        .avm-trans-type .t { display: block; font-size: 0.84rem; font-weight: 700; }
+        .avm-trans-type .d { display: block; font-size: 0.72rem; color: var(--text-dim); margin-top: 2px; }
         .avm-seq-empty { text-align: center; color: var(--text-dim); font-size: 0.84rem; padding: 30px 10px; border: 1px dashed var(--border-strong); border-radius: 8px; }
 
         .avm-settings-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
@@ -2998,6 +3018,9 @@
         // the Ambient Visuals editor - drives the preview stage, the
         // "Currently Previewing" card, and the right-hand settings panel.
         let avmSelectedIndex = -1;
+        // Which item's ENTERING transition is open in the right-hand panel (-1 = none, the item
+        // settings show instead). The Transition pill between items A and B edits B's.
+        let avmSelectedTransition = -1;
 
         function openModal(ruleId) {
             const rule = rules.find(r => r.id === ruleId);
@@ -3054,6 +3077,7 @@
             modalRuleId = rule.id;
             modalAmbientItems = (rule.items || []).map(it => ({ ...it }));
             avmSelectedIndex = modalAmbientItems.length ? 0 : -1;
+            avmSelectedTransition = -1;
 
             document.getElementById('avm-title').textContent = rule.name || 'Ambient Visuals';
             document.getElementById('ambient-modal-block-name').value = rule.name || '';
@@ -3117,7 +3141,17 @@
         // Shared lookup for how a display item should be labeled/iconed -
         // used by the sidebar, the sequence list, the preview stage and the
         // settings panel alike.
+        // A name the user typed in the right-hand panel. A Custom Visual keeps its name in customLabel
+        // (so the layer editor, export and import all agree); every other item uses name.
+        function avmItemUserName(item) {
+            return ((item.type === 'customVisual' ? item.customLabel : item.name) || '').trim();
+        }
         function itemDisplayMeta(item) {
+            const base = itemBaseMeta(item);
+            const custom = avmItemUserName(item);
+            return custom ? { icon: base.icon, label: custom } : base;
+        }
+        function itemBaseMeta(item) {
             if (item.type === 'photo' || item.type === 'video') {
                 const m = ambientMedia.find(x => x.id === item.mediaId);
                 return { icon: item.type === 'video' ? 'VID' : 'IMG', label: m ? m.filename : 'Missing file' };
@@ -3125,7 +3159,7 @@
             if (item.type === 'queue') return { icon: 'Q', label: 'Up Next' };
             if (item.type === 'clock') return { icon: 'CLK', label: 'Clock & Date' };
             if (item.type === 'ad') return { icon: 'AD', label: 'Advertisement' };
-            if (item.type === 'customVisual') return { icon: 'CV', label: item.customLabel || 'Custom Visual' };
+            if (item.type === 'customVisual') return { icon: 'CV', label: 'Custom Visual' };
             return { icon: '?', label: 'Unknown' };
         }
         function itemCategoryLabel(item) {
@@ -3186,6 +3220,7 @@
         // remove, reorder, or selection change.
         function renderModalAmbientFileList() {
             if (avmPlaying) avmStopPlayback(true);
+            avmSelectedTransition = -1;   // adding/removing/selecting an item goes back to that item's settings
             renderAvmSequenceList();
             renderAvmPreview();
             renderAvmSettingsPanel();
@@ -3200,10 +3235,12 @@
                 return;
             }
             meta.textContent = `${modalAmbientItems.length} item${modalAmbientItems.length === 1 ? '' : 's'}`;
+            const count = modalAmbientItems.length;
+            const slot = (target, loop) => `<div class="avm-trans-slot${loop ? ' loop' : ''}"><button type="button" class="avm-trans-btn${avmSelectedTransition === target ? ' selected' : ''}" onclick="event.stopPropagation(); avmSelectTransition(${target})" title="${escapeHtml(avmTransitionSummary(modalAmbientItems[target]))}${loop ? ' - used when the lineup loops from the last item back to the first' : ''}">${loop ? '&#8635; ' : ''}Transition</button></div>`;
             list.innerHTML = modalAmbientItems.map((item, idx) => {
                 const m = itemDisplayMeta(item);
-                return `
-                    <div class="avm-seq-row${idx === avmSelectedIndex ? ' selected' : ''}" onclick="avmSelectItem(${idx})" ${item.type === 'customVisual' ? `ondblclick="openCustomVisualEditor(modalAmbientItems[${idx}])"` : ''}>
+                const row = `
+                    <div class="avm-seq-row${idx === avmSelectedIndex && avmSelectedTransition < 0 ? ' selected' : ''}" onclick="avmSelectItem(${idx})" ${item.type === 'customVisual' ? `ondblclick="openCustomVisualEditor(modalAmbientItems[${idx}])"` : ''}>
                         <span class="avm-seq-index">${idx + 1}</span>
                         <span class="avm-seq-drag">&#8942;&#8942;</span>
                         ${itemThumbHtml(item, 'avm-seq-thumb')}
@@ -3214,10 +3251,13 @@
                         <span class="avm-seq-duration">${itemDurationText(item)}</span>
                         ${item.type === 'customVisual' ? `<button type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); openCustomVisualEditor(modalAmbientItems[${idx}])" title="Edit layers">&#9998;</button>` : ''}
                         <button type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); moveFileInModalBlock(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move earlier">&uarr;</button>
-                        <button type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); moveFileInModalBlock(${idx}, 1)" ${idx === modalAmbientItems.length - 1 ? 'disabled' : ''} title="Move later">&darr;</button>
+                        <button type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); moveFileInModalBlock(${idx}, 1)" ${idx === count - 1 ? 'disabled' : ''} title="Move later">&darr;</button>
                         <button type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); removeFileFromModalBlock(${idx})" title="Remove">&times;</button>
                     </div>
                 `;
+                if (count < 2) return row;
+                // Transition into the NEXT item; after the last row it is the one back to the first
+                return row + (idx < count - 1 ? slot(idx + 1, false) : slot(0, true));
             }).join('');
             avmMarkPlayingRow();
         }
@@ -3300,16 +3340,16 @@
             if (item.type === 'photo' || item.type === 'video') {
                 const url = item.mediaId ? urlOf(item.mediaId) : '';
                 if (!url) return { missing: 'This file is missing, so it will be skipped on the venue screen.' };
-                return { item: { type: item.type, url, durationSec: item.durationSec } };
+                return { item: { type: item.type, url, durationSec: item.durationSec, transition: item.transition } };
             }
             if (item.type === 'ad') {
                 const adText = (item.adText || '').trim();
                 const adQrUrl = /^https?:\/\//i.test((item.adQrUrl || '').trim()) ? item.adQrUrl.trim() : '';
                 if (!adText && !adQrUrl) return { missing: 'Add some ad text or a QR link - an empty advertisement is skipped on the venue screen.' };
-                return { item: { type: 'ad', durationSec: item.durationSec, adText, adQrUrl } };
+                return { item: { type: 'ad', durationSec: item.durationSec, adText, adQrUrl, transition: item.transition } };
             }
             if (item.type === 'queue' || item.type === 'clock') {
-                return { item: { type: item.type, durationSec: item.durationSec } };
+                return { item: { type: item.type, durationSec: item.durationSec, transition: item.transition } };
             }
             if (item.type === 'customVisual') {
                 const isMedia = o => o && (o.type === 'photo' || o.type === 'video');
@@ -3325,7 +3365,7 @@
                         return url ? { ...l, url } : null;
                     })
                     .filter(Boolean);
-                return { item: { type: 'customVisual', durationSec: item.durationSec, background, layers } };
+                return { item: { type: 'customVisual', durationSec: item.durationSec, background, layers, transition: item.transition } };
             }
             return { missing: 'Nothing to preview.' };
         }
@@ -3447,6 +3487,7 @@
             const durEl = document.getElementById('avm-currently-duration');
             const countEl = document.getElementById('avm-nav-count');
             avmClearPreviewCleanup();
+            avmDemoToken++;
 
             avmUpdatePlayButton();
             if (modalAmbientItems.length === 0 || (!avmPlaying && avmSelectedIndex < 0)) {
@@ -3475,6 +3516,11 @@
 
         function renderAvmSettingsPanel() {
             const panel = document.getElementById('avm-settings-panel');
+            if (avmSelectedTransition >= 0 && avmSelectedTransition < modalAmbientItems.length && modalAmbientItems.length > 1) {
+                panel.innerHTML = avmTransitionPanelHtml(avmSelectedTransition);
+                return;
+            }
+            avmSelectedTransition = -1;
             if (modalAmbientItems.length === 0 || avmSelectedIndex < 0) {
                 panel.innerHTML = `<div class="avm-settings-empty">Select an item in the sequence to edit its settings.</div>`;
                 return;
@@ -3497,11 +3543,6 @@
             }
             if (item.type === 'customVisual') {
                 fieldsHtml += `
-                    <div class="avm-settings-field">
-                        <label>Name (optional)</label>
-                        <input type="text" placeholder="e.g. Sponsor Slide" value="${escapeHtml(item.customLabel || '')}"
-                               onchange="updateModalCustomLabel(${idx}, this.value)">
-                    </div>
                     <div style="display:flex; gap:8px; margin-bottom:12px;">
                         <button type="button" class="btn btn-ghost btn-small" style="flex:1;" onclick="openCustomVisualEditor(modalAmbientItems[${idx}])">Edit Layers</button>
                         <button type="button" class="btn btn-ghost btn-small" style="flex:1;" onclick="avmExportItem(${idx})">Export</button>
@@ -3527,17 +3568,145 @@
                 <div class="avm-settings-head">
                     ${itemThumbHtml(item, 'avm-settings-thumb')}
                     <div>
-                        <div class="name">${escapeHtml(m.label)}</div>
+                        <div class="name" id="avm-settings-name">${escapeHtml(m.label)}</div>
                         <div class="sub">${itemCategoryLabel(item)}</div>
                     </div>
                 </div>
                 <div class="avm-settings-section-label">Settings</div>
+                <div class="avm-settings-field">
+                    <label>Name</label>
+                    <input type="text" maxlength="60" placeholder="${escapeHtml(itemBaseMeta(item).label)}" value="${escapeHtml(avmItemUserName(item))}"
+                           oninput="avmRenameItem(${idx}, this.value)">
+                </div>
                 ${fieldsHtml}
                 <button type="button" class="avm-settings-remove" onclick="removeFileFromModalBlock(${idx})">Remove from sequence</button>
             `;
         }
 
+        // ---------- Rename ----------
+        function avmRenameItem(idx, val) {
+            const item = modalAmbientItems[idx];
+            if (!item) return;
+            const name = (val || '').trim().slice(0, 60);
+            if (item.type === 'customVisual') item.customLabel = name;
+            else if (name) item.name = name;
+            else delete item.name;
+            const label = itemDisplayMeta(item).label;
+            renderAvmSequenceList();   // the panel itself is left alone so typing isn't interrupted
+            const headEl = document.getElementById('avm-settings-name');
+            if (headEl) headEl.textContent = label;
+            if (idx === avmSelectedIndex || (avmPlaying && idx === avmPlayIndex)) {
+                const cur = document.getElementById('avm-currently-name');
+                if (cur) cur.textContent = label;
+            }
+        }
+
+        // ---------- Transitions between items ----------
+        const AVM_TRANSITIONS = [
+            { type: 'cut', label: 'Cut', desc: 'Switches instantly, no animation' },
+            { type: 'fade', label: 'Fade', desc: 'The next item fades in over the last one' },
+            { type: 'fadeblack', label: 'Fade through black', desc: 'The last item fades out to black, then the next fades in' },
+            { type: 'slide', label: 'Slide', desc: 'The next item pushes the last one off to the left' }
+        ];
+        // The transition used when this item comes on screen. No setting = the original 1.2s fade.
+        function avmGetTransition(item) {
+            const t = item && item.transition;
+            const type = t && AVM_TRANSITIONS.some(x => x.type === t.type) ? t.type : 'fade';
+            const ms = t && Number.isFinite(t.durationMs) ? Math.max(100, Math.min(5000, Math.round(t.durationMs))) : 1200;
+            return { type, durationMs: ms };
+        }
+        function avmTransitionSummary(item) {
+            const t = avmGetTransition(item);
+            if (t.type === 'cut') return 'Cut';
+            return `${AVM_TRANSITIONS.find(x => x.type === t.type).label}, ${(t.durationMs / 1000).toFixed(1)}s`;
+        }
+        function avmSelectTransition(target) {
+            if (avmPlaying) avmStopPlayback(true);
+            avmSelectedTransition = target;
+            renderAvmSequenceList();
+            renderAvmPreview();
+            renderAvmSettingsPanel();
+        }
+        function avmTransitionPanelHtml(target) {
+            const count = modalAmbientItems.length;
+            const item = modalAmbientItems[target];
+            const from = itemDisplayMeta(modalAmbientItems[(target - 1 + count) % count]).label;
+            const to = itemDisplayMeta(item).label;
+            const cur = avmGetTransition(item);
+            const types = AVM_TRANSITIONS.map(x => `
+                <button type="button" class="avm-trans-type${x.type === cur.type ? ' active' : ''}" onclick="avmSetTransitionType('${x.type}')">
+                    <span class="t">${x.label}</span><span class="d">${x.desc}</span>
+                </button>`).join('');
+            return `
+                <div class="avm-settings-head">
+                    <div>
+                        <div class="name">Transition</div>
+                        <div class="sub">${target === 0 ? 'Loop: ' : ''}${escapeHtml(from)} &rarr; ${escapeHtml(to)}</div>
+                    </div>
+                </div>
+                ${target === 0 ? '<div class="avm-settings-note" style="margin-bottom:12px;">Used when the lineup loops from the last item back to the first.</div>' : ''}
+                <div class="avm-settings-section-label">Style</div>
+                <div class="avm-trans-types">${types}</div>
+                <div class="avm-settings-field">
+                    <label>Duration (seconds)</label>
+                    <input type="number" min="0.1" max="5" step="0.1" value="${(cur.durationMs / 1000).toFixed(1)}" ${cur.type === 'cut' ? 'disabled' : ''}
+                           onchange="avmSetTransitionDuration(this.value)">
+                </div>
+                <div style="display:flex; gap:8px; margin-bottom:12px;">
+                    <button type="button" class="btn btn-ghost btn-small" style="flex:1;" onclick="avmDemoTransition()">Preview</button>
+                    <button type="button" class="btn btn-ghost btn-small" style="flex:1;" onclick="avmApplyTransitionToAll()">Use for all</button>
+                </div>
+            `;
+        }
+        function avmSetTransitionType(type) {
+            const item = modalAmbientItems[avmSelectedTransition];
+            if (!item || !AVM_TRANSITIONS.some(x => x.type === type)) return;
+            item.transition = { type, durationMs: avmGetTransition(item).durationMs };
+            renderAvmSequenceList();
+            renderAvmSettingsPanel();
+        }
+        function avmSetTransitionDuration(val) {
+            const item = modalAmbientItems[avmSelectedTransition];
+            if (!item) return;
+            const secs = parseFloat(val);
+            const ms = Number.isFinite(secs) ? Math.max(100, Math.min(5000, Math.round(secs * 1000))) : avmGetTransition(item).durationMs;
+            item.transition = { type: avmGetTransition(item).type, durationMs: ms };
+            renderAvmSequenceList();
+            renderAvmSettingsPanel();
+        }
+        function avmApplyTransitionToAll() {
+            const src = modalAmbientItems[avmSelectedTransition];
+            if (!src) return;
+            const t = avmGetTransition(src);
+            modalAmbientItems.forEach(it => { it.transition = { type: t.type, durationMs: t.durationMs }; });
+            renderAvmSequenceList();
+            showToast('Every transition in this block now matches.');
+        }
+        // Shows the item before, then the item after, in the preview box so the transition can be seen
+        let avmDemoToken = 0;
+        function avmDemoTransition() {
+            const count = modalAmbientItems.length;
+            const target = avmSelectedTransition;
+            if (target < 0 || count < 2) return;
+            if (avmPlaying) avmStopPlayback(true);
+            const a = avmResolveItemForDisplay(modalAmbientItems[(target - 1 + count) % count]);
+            const b = avmResolveItemForDisplay(modalAmbientItems[target]);
+            if (!a.item || !b.item) return showToast("One of these two items would be skipped on the venue screen, so there's nothing to show.", 'error');
+            const stage = document.getElementById('avm-preview-stage');
+            avmClearPreviewCleanup();
+            const token = ++avmDemoToken;
+            avmEnsurePreviewFrame(stage);
+            avmPreviewPending = { item: a.item, mode: 'still' };
+            avmPostPreviewItem();
+            setTimeout(() => {
+                if (token !== avmDemoToken) return;
+                avmPreviewPending = { item: b.item, mode: 'play', token: ++avmPlayToken, single: true };
+                avmPostPreviewItem();
+            }, 1000);
+        }
+
         function avmSelectItem(idx) {
+            avmSelectedTransition = -1;
             avmSelectedIndex = idx;
             renderModalAmbientFileList();
         }
@@ -3613,6 +3782,7 @@
             renderAvmPreview();
         }
         function removeFileFromModalBlock(idx) {
+            avmSelectedTransition = -1;
             modalAmbientItems.splice(idx, 1);
             if (modalAmbientItems.length === 0) {
                 avmSelectedIndex = -1;
@@ -3624,6 +3794,7 @@
         function moveFileInModalBlock(idx, dir) {
             const target = idx + dir;
             if (target < 0 || target >= modalAmbientItems.length) return;
+            avmSelectedTransition = -1;
             [modalAmbientItems[idx], modalAmbientItems[target]] = [modalAmbientItems[target], modalAmbientItems[idx]];
             if (avmSelectedIndex === idx) avmSelectedIndex = target;
             else if (avmSelectedIndex === target) avmSelectedIndex = idx;
@@ -3768,7 +3939,11 @@
             let skipped = 0;
             for (const it of items) {
                 const out = exportCleanItem(it, refFor);
-                if (out) outItems.push(out); else skipped++;
+                if (out) {
+                    if (it.type !== 'customVisual' && it.name) out.name = it.name;
+                    if (it.transition) out.transition = { type: it.transition.type, durationMs: it.transition.durationMs };
+                    outItems.push(out);
+                } else skipped++;
             }
             if (outItems.length === 0) return showToast('Nothing to export - every item is missing its file.', 'error');
 
@@ -3904,6 +4079,11 @@
             const fallbackDur = (raw.type === 'photo' || raw.type === 'video' || raw.type === 'ad') ? 8 : 10;
             const durationSec = Number.isInteger(raw.durationSec) && raw.durationSec >= 1 && raw.durationSec <= 120 ? raw.durationSec : fallbackDur;
             const item = { id: genId(), type: raw.type, durationSec };
+            if (raw.type !== 'customVisual' && typeof raw.name === 'string' && raw.name.trim()) item.name = raw.name.trim().slice(0, 60);
+            if (raw.transition && typeof raw.transition === 'object' && ['cut', 'fade', 'fadeblack', 'slide'].includes(raw.transition.type)) {
+                const ms = Number(raw.transition.durationMs);
+                item.transition = { type: raw.transition.type, durationMs: Number.isFinite(ms) ? Math.max(100, Math.min(5000, Math.round(ms))) : 1200 };
+            }
 
             if (raw.type === 'photo' || raw.type === 'video') {
                 const media = resolve(raw.mediaRef);
