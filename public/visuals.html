@@ -1288,6 +1288,70 @@
             return null;
         }
 
+        // ---- Transitions between ambient items ----
+        // Each item can say how it comes on screen: item.transition = { type, durationMs }
+        // with type cut | fade | fadeblack | slide (set from the scheduler's Visual
+        // Sequence). No setting = the original 1.2s fade. A plain 'cut' string still works.
+        function ambientTransitionOf(item) {
+            const t = item && item.transition;
+            if (t === 'cut') return { type: 'cut', ms: 0 };
+            if (t && typeof t === 'object') {
+                const type = ['cut', 'fade', 'fadeblack', 'slide'].includes(t.type) ? t.type : 'fade';
+                const ms = Number.isFinite(t.durationMs) ? Math.max(0, Math.min(5000, t.durationMs)) : 1200;
+                return { type, ms };
+            }
+            return { type: 'fade', ms: 1200 };
+        }
+        let ambTransFinish = null;
+        function applyAmbientTransition(inEl, outEl, spec, forceCut) {
+            // If an earlier transition is still running, settle it first so no layer is left half-way
+            if (ambTransFinish) ambTransFinish();
+            const clean = el => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; };
+            clean(inEl); clean(outEl);
+            const flip = () => requestAnimationFrame(() => { inEl.classList.add('is-active'); outEl.classList.remove('is-active'); });
+            if (forceCut || spec.type === 'cut' || spec.ms <= 0) {
+                inEl.classList.add('no-fade');
+                outEl.classList.add('no-fade');
+                flip();
+                return;
+            }
+            inEl.classList.remove('no-fade');
+            outEl.classList.remove('no-fade');
+            const sec = spec.ms / 1000;
+            let timer = null;
+            const finish = () => {
+                clearTimeout(timer);
+                if (ambTransFinish === finish) ambTransFinish = null;
+                if (spec.type === 'slide') {
+                    // the old layer is off-screen by now: hide it for good before its transform is reset
+                    outEl.classList.add('no-fade');
+                    outEl.classList.remove('is-active');
+                    inEl.classList.add('is-active');
+                }
+                clean(inEl); clean(outEl);
+            };
+            ambTransFinish = finish;
+            if (spec.type === 'fade') {
+                inEl.style.transition = outEl.style.transition = `opacity ${sec}s ease`;
+                flip();
+            } else if (spec.type === 'fadeblack') {
+                // old one fades out to black first, then the new one fades in
+                outEl.style.transition = `opacity ${sec / 2}s ease`;
+                inEl.style.transition = `opacity ${sec / 2}s ease ${sec / 2}s`;
+                flip();
+            } else {
+                // slide: the new item pushes the old one off to the left
+                inEl.style.transition = 'none';
+                inEl.style.opacity = '1';
+                inEl.style.transform = 'translateX(100%)';
+                void inEl.offsetWidth;
+                inEl.style.transition = outEl.style.transition = `transform ${sec}s ease`;
+                inEl.style.transform = 'translateX(0)';
+                outEl.style.transform = 'translateX(-100%)';
+            }
+            timer = setTimeout(finish, spec.ms + 80);
+        }
+
         function renderAmbientSlide(forceCut) {
             if (ambientItems.length === 0) return;
             const item = ambientItems[ambientIndex % ambientItems.length];
@@ -1321,13 +1385,7 @@
 
             // Crossfade: bring the new layer in, then drop the old one out.
             // A 'cut' transition skips the fade entirely for an instant swap.
-            const skipFade = !!forceCut || item.transition === 'cut';
-            incomingEl.classList.toggle('no-fade', skipFade);
-            layerEl(outgoing).classList.toggle('no-fade', skipFade);
-            requestAnimationFrame(() => {
-                incomingEl.classList.add('is-active');
-                layerEl(outgoing).classList.remove('is-active');
-            });
+            applyAmbientTransition(incomingEl, layerEl(outgoing), ambientTransitionOf(item), !!forceCut);
             activeLayer = incoming;
 
             // With only one item there's nothing to advance to - scheduling
@@ -1503,7 +1561,7 @@
             renderAmbientSlide(!play);
             if (play && activeLayer !== outgoing) {
                 // once the crossfade has finished, empty the layer that faded out so its video/timers stop
-                setTimeout(() => { if (activeLayer !== outgoing) layerEl(outgoing).innerHTML = ''; }, 1500);
+                setTimeout(() => { if (activeLayer !== outgoing) layerEl(outgoing).innerHTML = ''; }, ambientTransitionOf(item).ms + 500);
             }
             if (item.type === 'video') {
                 const v = layerEl(activeLayer).querySelector('video');
