@@ -2639,6 +2639,13 @@
         // update path.
         function renderDayBoxes() {
             const container = document.getElementById('day-boxes');
+            // Every re-render below replaces the whole day box, which used to
+            // throw the timeline's horizontal scroll back to 0 (midnight) on
+            // every click/select/drag. Remember where it was, in HOURS rather
+            // than pixels so a resize or zoom change keeps the same time of
+            // day in view, and put it back once the new box is built.
+            const prevScrollEl = container.querySelector('.timetable-scroll');
+            const prevScrollHours = (prevScrollEl && hourPx > 0) ? prevScrollEl.scrollLeft / hourPx : null;
             hourPx = fitHourPx() * zoomLevel;
             const conflictingIds = findConflictingRuleIds();
             const trackWidth = hourPx * 24;
@@ -2704,6 +2711,10 @@
                     if (track) track.appendChild(buildBlockEl(rule, conflictingIds.has(rule.id)));
                 });
             });
+            if (prevScrollHours !== null) {
+                const newScrollEl = container.querySelector('.timetable-scroll');
+                if (newScrollEl) newScrollEl.scrollLeft = prevScrollHours * hourPx;
+            }
             renderDayTabs();
             renderBlockBar();
         }
