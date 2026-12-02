@@ -500,6 +500,94 @@
         #avm-library-list { max-height: 240px; overflow-y: auto; }
         .avm-empty-hint-small { color: var(--text-dim); font-size: 0.78rem; padding: 6px 8px; }
 
+        /* --- Ambient Visuals: Media Library column (left side of the modal) ---
+           New .avm-lib-* classes on purpose: the shared .avm-side-* classes are also used by
+           the Custom Visual editor's sidebar, so this column doesn't touch them. */
+        #ambient-modal-backdrop .avm { max-width: 1520px; }
+        .avm-sidebar.avm-lib-sidebar {
+            flex: 0 0 clamp(300px, 25vw, 360px); display: flex; flex-direction: column;
+            gap: 14px; padding: 20px 18px 18px; overflow: hidden;
+        }
+        .avm-lib-title { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: -0.2px; flex-shrink: 0; }
+        .avm-lib-search { position: relative; flex-shrink: 0; }
+        .avm-lib-search input {
+            width: 100%; background: var(--card-bg); border: 1px solid var(--border); color: var(--text);
+            border-radius: 10px; padding: 10px 38px 10px 14px; font-size: 0.86rem; font-family: inherit;
+        }
+        .avm-lib-search input::placeholder { color: var(--text-dim); }
+        .avm-lib-search input:focus { outline: none; border-color: var(--spotify-green); }
+        .avm-lib-search svg {
+            position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+            width: 16px; height: 16px; color: var(--text-dim); pointer-events: none;
+        }
+        .avm-lib-filters { display: flex; gap: 8px; flex-shrink: 0; }
+        .avm-lib-pill {
+            background: var(--card-bg); border: 1px solid var(--border); color: var(--text-soft);
+            border-radius: 999px; padding: 6px 14px; font-size: 0.78rem; font-weight: 700;
+            font-family: inherit; cursor: pointer;
+        }
+        .avm-lib-pill:hover { border-color: #555; }
+        .avm-lib-pill.active { background: var(--spotify-green); border-color: var(--spotify-green); color: #fff; }
+        .avm-lib-upload {
+            display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; flex-shrink: 0;
+            padding: 11px; border-radius: 10px; border: 1px solid var(--spotify-green);
+            background: rgba(29, 185, 84, 0.12); color: var(--text); font-weight: 700; font-size: 0.84rem;
+            font-family: inherit; cursor: pointer;
+        }
+        .avm-lib-upload:hover { background: rgba(29, 185, 84, 0.22); }
+        .avm-lib-upload svg { width: 17px; height: 17px; color: var(--spotify-green); flex-shrink: 0; }
+        .avm-lib-scroll { flex: 1 1 0; min-height: 120px; overflow-y: auto; margin-right: -6px; padding-right: 6px; }
+        .avm-lib-sidebar #avm-library-list { max-height: none; overflow: visible; }
+        .avm-lib-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .avm-lib-tile {
+            position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0;
+            border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--inset-bg);
+            cursor: pointer;
+        }
+        .avm-lib-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s; }
+        .avm-lib-tile:hover { border-color: var(--spotify-green); }
+        .avm-lib-tile:hover img { transform: scale(1.04); }
+        .avm-lib-tile:focus-visible { outline: 2px solid var(--spotify-green); outline-offset: 2px; }
+        .avm-lib-name {
+            position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 8px 6px; text-align: left;
+            font-size: 0.68rem; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden;
+            text-overflow: ellipsis; background: linear-gradient(transparent, rgba(0, 0, 0, 0.78));
+            opacity: 0; transition: opacity 0.15s;
+        }
+        .avm-lib-tile:hover .avm-lib-name, .avm-lib-tile:focus-visible .avm-lib-name { opacity: 1; }
+        @media (hover: none) { .avm-lib-name { opacity: 1; } .avm-lib-add { opacity: 1; } }
+        .avm-lib-badge {
+            position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; border-radius: 50%;
+            background: rgba(0, 0, 0, 0.65); color: #fff; display: flex; align-items: center; justify-content: center;
+        }
+        .avm-lib-badge svg { width: 10px; height: 10px; fill: currentColor; margin-left: 1px; }
+        .avm-lib-add {
+            position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%;
+            background: var(--spotify-green); color: #fff; font-size: 1rem; font-weight: 700; line-height: 1;
+            display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.15s;
+        }
+        .avm-lib-tile:hover .avm-lib-add, .avm-lib-tile:focus-visible .avm-lib-add { opacity: 1; }
+        .avm-lib-msg { grid-column: 1 / -1; color: var(--text-dim); font-size: 0.8rem; line-height: 1.45; padding: 16px 4px; text-align: center; }
+        .avm-lib-widgets { flex-shrink: 0; border-top: 1px solid var(--border); padding-top: 14px; }
+        .avm-lib-widgets-label {
+            font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+            color: var(--text-dim); margin-bottom: 10px;
+        }
+        .avm-lib-widget-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+        .avm-lib-widget {
+            display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px;
+            padding: 10px 2px 9px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px;
+            color: var(--text); font-family: inherit; font-size: 0.66rem; font-weight: 600; line-height: 1.15;
+            text-align: center; cursor: pointer; overflow-wrap: anywhere;
+        }
+        .avm-lib-widget:hover { border-color: var(--spotify-green); background: var(--hover-bg); }
+        .avm-lib-widget svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--text-soft); }
+        .avm-lib-widget:hover svg { color: var(--spotify-green); }
+        @media (max-width: 860px) {
+            .avm-sidebar.avm-lib-sidebar { flex: 0 0 auto; border-right: none; border-bottom: 1px solid var(--border); max-height: none; overflow: visible; }
+            .avm-lib-scroll { flex: 0 0 auto; max-height: 260px; }
+        }
+
         .avm-main { flex: 1; min-width: 0; padding: 24px 28px; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; }
         .avm-right { flex: 0 0 310px; border-left: 1px solid var(--border); padding: 22px; overflow-y: auto; }
 
@@ -1109,34 +1197,51 @@
             </div>
 
             <div class="avm-body">
-                <div class="avm-sidebar">
-                    <input type="file" id="modal-ambient-file-input" accept="image/*" multiple style="display:none;" onchange="onModalAmbientFilesChosen(event)">
+                <div class="avm-sidebar avm-lib-sidebar">
+                    <input type="file" id="modal-ambient-file-input" accept="image/*,video/*" multiple style="display:none;" onchange="onModalAmbientFilesChosen(event)">
 
-                    <div class="avm-side-section">
-                        <div class="avm-side-label">Media</div>
-                        <button type="button" class="avm-side-item" onclick="avmPickFiles('photo')">Photo</button>
-                        <button type="button" class="avm-side-item" onclick="avmPickFiles('video')">Video</button>
+                    <h4 class="avm-lib-title">Media Library</h4>
+
+                    <div class="avm-lib-search">
+                        <input type="text" id="avm-lib-search-input" placeholder="Search media..." autocomplete="off" aria-label="Search media" oninput="onAvmLibSearch(this.value)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
                     </div>
 
-                    <div class="avm-side-section">
-                        <div class="avm-side-label">Library</div>
-                        <div id="avm-library-list"></div>
+                    <div class="avm-lib-filters">
+                        <button type="button" class="avm-lib-pill active" data-filter="all" onclick="setAvmLibFilter('all')">All</button>
+                        <button type="button" class="avm-lib-pill" data-filter="photo" onclick="setAvmLibFilter('photo')">Photos</button>
+                        <button type="button" class="avm-lib-pill" data-filter="video" onclick="setAvmLibFilter('video')">Videos</button>
                     </div>
 
-                    <div class="avm-side-section">
-                        <div class="avm-side-label">Live</div>
-                        <button type="button" class="avm-side-item" onclick="addWidgetToModalBlock('queue')">Up Next</button>
-                        <button type="button" class="avm-side-item" onclick="addWidgetToModalBlock('clock')">Clock &amp; Date</button>
+                    <button type="button" class="avm-lib-upload" onclick="avmUploadMedia()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 17.7 8.6 4.7 4.7 0 0 1 17 18"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>
+                        Upload Media
+                    </button>
+
+                    <div class="avm-lib-scroll">
+                        <div id="avm-library-list" class="avm-lib-grid"></div>
                     </div>
 
-                    <div class="avm-side-section">
-                        <div class="avm-side-label">Custom</div>
-                        <button type="button" class="avm-side-item" onclick="openCustomVisualEditor(null)">Custom Visual</button>
-                    </div>
-
-                    <div class="avm-side-section">
-                        <div class="avm-side-label">Other</div>
-                        <button type="button" class="avm-side-item" onclick="addWidgetToModalBlock('ad')">Advertisement</button>
+                    <div class="avm-lib-widgets">
+                        <div class="avm-lib-widgets-label">Widgets</div>
+                        <div class="avm-lib-widget-grid">
+                            <button type="button" class="avm-lib-widget" onclick="addWidgetToModalBlock('clock')">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                                Clock &amp; Date
+                            </button>
+                            <button type="button" class="avm-lib-widget" onclick="addWidgetToModalBlock('queue')">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                                Up Next
+                            </button>
+                            <button type="button" class="avm-lib-widget" onclick="openCustomVisualEditor(null)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>
+                                Custom Visual
+                            </button>
+                            <button type="button" class="avm-lib-widget" onclick="addWidgetToModalBlock('ad')">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 7a7 7 0 0 1 0 10"/></svg>
+                                Advertisement
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1385,6 +1490,8 @@
         let playlists = [];
         let rules = [];
         let ambientMedia = []; // { id, url, filename, type: 'photo'|'video', createdAt } - this event's Ambient Visuals library
+        let avmLibFilter = 'all'; // Ambient Visuals modal library column: 'all' | 'photo' | 'video'
+        let avmLibQuery = '';     // ...and its search text (lower-cased)
         let schedulerEnabled = false;
         // ---- Redesign state: which day the timeline shows, which lane tab the library shows ----
         let selectedDay = null;      // 0=Sun..6=Sat; null until first render (then today in the event's timezone)
@@ -3749,17 +3856,58 @@
         // currently open in the editor, without re-uploading it. Safe to call
         // even when the modal isn't open (e.g. right after an upload) since
         // it's a no-op if #avm-library-list isn't in the DOM.
+        // Bigger, cropped thumbnail for the library grid (cloudThumb is sized for the small
+        // lists elsewhere on the page, so it's left alone).
+        function avmLibThumb(m) {
+            const u = String(m.url || '');
+            if (!/^https:\/\/res\.cloudinary\.com\//.test(u)) return u;
+            if (m.type === 'video') {
+                return u.replace('/video/upload/', '/video/upload/so_0,w_360,h_270,c_fill,q_auto/').replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg');
+            }
+            return u.replace('/image/upload/', '/image/upload/w_360,h_270,c_fill,q_auto,f_auto/');
+        }
+
+        function setAvmLibFilter(f) {
+            avmLibFilter = f === 'photo' || f === 'video' ? f : 'all';
+            document.querySelectorAll('.avm-lib-pill').forEach(btn => btn.classList.toggle('active', btn.dataset.filter === avmLibFilter));
+            renderAvmLibraryList();
+        }
+
+        function onAvmLibSearch(value) {
+            avmLibQuery = String(value || '').trim().toLowerCase();
+            renderAvmLibraryList();
+        }
+
+        // Picks photos and videos in one go (the upload code already tells them apart).
+        function avmUploadMedia() {
+            const input = document.getElementById('modal-ambient-file-input');
+            input.accept = 'image/*,video/*';
+            input.click();
+        }
+
         function renderAvmLibraryList() {
             const list = document.getElementById('avm-library-list');
             if (!list) return;
             if (ambientMedia.length === 0) {
-                list.innerHTML = '<div class="avm-empty-hint-small">Nothing uploaded yet</div>';
+                list.innerHTML = '<div class="avm-lib-msg">Nothing uploaded yet.<br>Use <strong>Upload Media</strong> to add photos or videos.</div>';
                 return;
             }
-            list.innerHTML = ambientMedia.map(m => `
-                <button type="button" class="avm-side-item" onclick="addExistingMediaToModalBlock('${escapeHtml(m.id)}')" title="${escapeHtml(m.filename)}">
-                    <img class="avm-side-thumb" src="${escapeHtml(cloudThumb(m.url, m.type === 'video' ? 'video' : 'image'))}" alt="" onerror="this.style.visibility='hidden'">
-                    <span class="avm-library-label">${escapeHtml(m.filename)}</span>
+            const shown = ambientMedia.filter(m => {
+                const isVid = m.type === 'video';
+                if (avmLibFilter === 'photo' && isVid) return false;
+                if (avmLibFilter === 'video' && !isVid) return false;
+                return !avmLibQuery || String(m.filename || '').toLowerCase().includes(avmLibQuery);
+            });
+            if (shown.length === 0) {
+                list.innerHTML = '<div class="avm-lib-msg">No media matches.</div>';
+                return;
+            }
+            list.innerHTML = shown.map(m => `
+                <button type="button" class="avm-lib-tile" onclick="addExistingMediaToModalBlock('${escapeHtml(m.id)}')" title="${escapeHtml(m.filename)} (click to add to the sequence)" aria-label="Add ${escapeHtml(m.filename)} to the sequence">
+                    <img src="${escapeHtml(avmLibThumb(m))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+                    ${m.type === 'video' ? '<span class="avm-lib-badge" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1 0.5v9l8-4.5z"/></svg></span>' : ''}
+                    <span class="avm-lib-add" aria-hidden="true">+</span>
+                    <span class="avm-lib-name">${escapeHtml(m.filename)}</span>
                 </button>
             `).join('');
         }
