@@ -2631,8 +2631,20 @@ function playlistIsAlreadyPlaying(event, uri) {
 // next tick just re-observes whatever's currently playing and starts
 // waiting on that instead).
 const schedulerBoundaryWatch = new Map();
+// Per-slug { inFlight, retryAt } for the playlist switch call. Kept in memory only (not on the event,
+// which is saved to Redis) so a restart can never leave a switch stuck as "in flight".
+const schedulerSwitchState = new Map();
 // How close to the end of the playing song the scheduled playlist switch happens.
-const SCHEDULER_SWITCH_LEAD_MS = 3000;
+// Spotify takes roughly half a second to act on the switch command, so firing
+// ~1.2s before the end means the new playlist starts right as the song finishes,
+// with at most a second of the last song's tail lost and no next song from the
+// old playlist ever starting. Raise it if the old playlist's next song still
+// sneaks in; lower it if the last song is being cut too early.
+const SCHEDULER_SWITCH_LEAD_MS = 1200;
+// How often the dedicated end-of-song watcher (schedulerEdgeWatch below) checks.
+const SCHEDULER_EDGE_CHECK_MS = 200;
+// A progress reading older than this isn't trusted for the end-of-song estimate.
+const SCHEDULER_MAX_PROGRESS_AGE_MS = 15000;
 
 function clearSchedulerBoundaryWatch(slug) {
     schedulerBoundaryWatch.delete(slug);
@@ -2657,10 +2669,23 @@ function cancelPendingSchedulerSwitch(event) {
 // the timer was set, in case something changed - e.g. a new guest request
 // landed - in the meantime).
 async function fireScheduledSwitch(event) {
-    const uri = event.schedulerRuntime.pendingSwitchUri;
+    const rt0 = event.schedulerRuntime;
+    const uri = rt0.pendingSwitchUri;
     if (!uri) return;
     if (event.activeQueue.length > 0 || event.pushedNextTrackId) return; // a guest request beat us to it - wait again
-    const result = await switchDjPlaylist(event, uri);
+    // Only one switch attempt at a time (the fast watcher and the normal tick can both reach here),
+    // and after a failed attempt wait a couple of seconds so Spotify isn't hammered.
+    const sw = schedulerSwitchState.get(event.slug) || { inFlight: false, retryAt: 0 };
+    schedulerSwitchState.set(event.slug, sw);
+    if (sw.inFlight || Date.now() < sw.retryAt) return;
+    sw.inFlight = true;
+    let result;
+    try {
+        result = await switchDjPlaylist(event, uri);
+    } finally {
+        sw.inFlight = false;
+    }
+    if (!result.success) sw.retryAt = Date.now() + 2000;
     if (result.success) {
         event.systemConfigs.lastSwitchedPlaylist = uri;
         event.schedulerRuntime.pendingSwitchUri = null;
@@ -2679,6 +2704,37 @@ async function fireScheduledSwitch(event) {
         }
     }
 }
+
+// Dedicated end-of-song watcher. The normal scheduler tick runs behind the
+// now-playing sync (several Spotify calls), so it can fire a second or two late
+// or skip right over the switch window - and then the old playlist's next song
+// starts. This runs on its own short timer and uses only cached progress (no
+// network), so a pending switch fires within a fraction of a second of the
+// song reaching SCHEDULER_SWITCH_LEAD_MS from its end.
+function schedulerEdgeWatch() {
+    try {
+        const now = Date.now();
+        for (const event of events.getLoadedEvents()) {
+            const rt = event.schedulerRuntime;
+            if (!rt || !rt.pendingSwitchUri) continue;
+            const sw = schedulerSwitchState.get(event.slug);
+            if (sw && (sw.inFlight || now < sw.retryAt)) continue;
+            if (!event.musicScheduler?.enabled || isBasicMode(event)) continue;
+            if (event.activeQueue.length > 0 || event.pushedNextTrackId) continue; // guest requests play first
+            const np = event.cachedNowPlaying;
+            if (!np || !np.isPlaying || !np.trackId || !np.durationMs) continue;
+            if (typeof np.progressMs !== 'number' || !np.progressCapturedAt) continue;
+            const age = now - np.progressCapturedAt;
+            if (age > SCHEDULER_MAX_PROGRESS_AGE_MS) continue; // stale reading - the next poll refreshes it
+            const remainingMs = np.durationMs - (np.progressMs + age);
+            if (remainingMs <= SCHEDULER_SWITCH_LEAD_MS) {
+                clearSchedulerBoundaryWatch(event.slug);
+                fireScheduledSwitch(event).catch(err => console.error(`[SCHEDULER] (${event.slug}) Edge switch failed:`, err.message));
+            }
+        }
+    } catch (e) { /* keep watching */ }
+}
+setInterval(schedulerEdgeWatch, SCHEDULER_EDGE_CHECK_MS);
 
 // Called once per event on every sync tick (see syncAllLoadedEvents).
 // Cheap when the scheduler is off or nothing's changed: one array scan plus
@@ -2776,7 +2832,7 @@ async function tickMusicScheduler(event) {
     // a skip, crossfade etc.).
     {
         const np = event.cachedNowPlaying;
-        if (np.durationMs && typeof np.progressMs === 'number' && np.progressCapturedAt) {
+        if (np.durationMs && typeof np.progressMs === 'number' && np.progressCapturedAt && Date.now() - np.progressCapturedAt <= SCHEDULER_MAX_PROGRESS_AGE_MS) {
             const remainingMs = np.durationMs - (np.progressMs + (Date.now() - np.progressCapturedAt));
             if (remainingMs <= SCHEDULER_SWITCH_LEAD_MS) {
                 clearSchedulerBoundaryWatch(event.slug);
