@@ -1082,7 +1082,7 @@ async function createPasswordResetToken(username) {
     const key = username.toLowerCase();
     const user = await getUser(key);
     if (!user) return null;
-    const token = crypto.randomBytes(24).toString('hex');
+    const token = crypto.randomBytes(16).toString('hex');
     user.resetToken = token;
     user.resetTokenExpiresAt = Date.now() + 30 * 60 * 1000;
     userCache.set(key, user);
