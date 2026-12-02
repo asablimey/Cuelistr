@@ -7012,10 +7012,11 @@ app.get('/e/:slug/api/ambient-visuals', publicReadLimiter, (req, res) => {
     }
     const byId = new Map((event.ambientMedia || []).map(m => [m.id, m]));
     // Resolves each stored item to what the display actually consumes (a
-    // real url instead of a mediaId it can't look up itself). Note:
-    // 'customVisual' items (layered compositions from the Custom Visual
-    // editor) aren't rendered by the current Visuals Display build yet, so
-    // they're skipped here rather than sent as something it can't draw.
+    // real url instead of a mediaId it can't look up itself). 'customVisual'
+    // items (layered compositions from the Custom Visual editor) are sent
+    // with every media reference in their background/layers resolved to a url
+    // too; a layer whose file has gone missing is left out, and a background
+    // whose file is missing falls back to black.
     const items = (rule.items || []).map(it => {
         if (it.type === 'photo' || it.type === 'video') {
             const media = byId.get(it.mediaId);
@@ -7024,6 +7025,22 @@ app.get('/e/:slug/api/ambient-visuals', publicReadLimiter, (req, res) => {
         }
         if (it.type === 'queue' || it.type === 'clock' || it.type === 'ad') {
             return { ...it };
+        }
+        if (it.type === 'customVisual') {
+            const isMedia = o => o && (o.type === 'photo' || o.type === 'video');
+            let background = it.background || { type: 'color', color: '#000000' };
+            if (isMedia(background)) {
+                const m = byId.get(background.mediaId);
+                background = m ? { ...background, url: m.url } : { type: 'color', color: '#000000' };
+            }
+            const layers = (it.layers || [])
+                .map(l => {
+                    if (!isMedia(l)) return l;
+                    const m = byId.get(l.mediaId);
+                    return m ? { ...l, url: m.url } : null;
+                })
+                .filter(Boolean);
+            return { type: 'customVisual', durationSec: it.durationSec, background, layers };
         }
         return null;
     }).filter(Boolean);
