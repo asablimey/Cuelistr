@@ -2646,6 +2646,51 @@ const SCHEDULER_EDGE_CHECK_MS = 200;
 // A progress reading older than this isn't trusted for the end-of-song estimate.
 const SCHEDULER_MAX_PROGRESS_AGE_MS = 15000;
 
+// --- Crossfade handling -------------------------------------------------
+// With Spotify's crossfade on, Spotify starts the NEXT song a few seconds (up to 12)
+// before the current one really ends, and the API immediately reports that next song as
+// "now playing". Treating that report as "the song is over" cut the playlist over at the
+// START of the crossfade. Instead, when the reported track changes while the previous
+// track still had time left on it, we remember when the previous track really ends
+// (schedulerCrossfadeHold) and hold the switch until then - so the handoff lands at the
+// true end of the song, the same way it does with crossfade off.
+const SCHEDULER_CROSSFADE_MAX_MS = 13000; // Spotify's longest crossfade is 12s
+const schedulerCrossfadeHold = new Map(); // slug -> { newTrackId, endAt (epoch ms the old song really ends) }
+
+// Called on every now-playing poll, BEFORE the cache is overwritten, with the previous
+// reading and the new one. Records a hold only when the track changed while the old one
+// still had (up to SCHEDULER_CROSSFADE_MAX_MS of) time left, i.e. a crossfade - not a
+// skip (far more time left) and not a plain end-of-song change (no time left).
+function noteTrackChangeForCrossfade(slug, prev, newTrackId, newCapturedAt) {
+    if (!prev || !prev.trackId || !newTrackId || prev.trackId === newTrackId) return;
+    if (!prev.isPlaying || !prev.durationMs || typeof prev.progressMs !== 'number' || !prev.progressCapturedAt
+        || newCapturedAt - prev.progressCapturedAt > SCHEDULER_MAX_PROGRESS_AGE_MS) {
+        schedulerCrossfadeHold.delete(slug);
+        return;
+    }
+    const prevEndAt = prev.progressCapturedAt - prev.progressMs + prev.durationMs;
+    const earlyByMs = prevEndAt - newCapturedAt;
+    if (earlyByMs > 0 && earlyByMs <= SCHEDULER_CROSSFADE_MAX_MS) {
+        schedulerCrossfadeHold.set(slug, { newTrackId, endAt: prevEndAt });
+    } else {
+        schedulerCrossfadeHold.delete(slug);
+    }
+}
+
+// Milliseconds until the song that is fading OUT really ends, or null when no crossfade
+// is in progress (the normal case, or the crossfade is over).
+function getCrossfadeHoldRemainingMs(event, now) {
+    const h = schedulerCrossfadeHold.get(event.slug);
+    if (!h) return null;
+    const np = event.cachedNowPlaying;
+    const remaining = h.endAt - now;
+    if (!np || np.trackId !== h.newTrackId || remaining < -1000) {
+        schedulerCrossfadeHold.delete(event.slug);
+        return null;
+    }
+    return remaining;
+}
+
 function clearSchedulerBoundaryWatch(slug) {
     schedulerBoundaryWatch.delete(slug);
 }
@@ -2691,6 +2736,7 @@ async function fireScheduledSwitch(event) {
         event.schedulerRuntime.pendingSwitchUri = null;
         event.schedulerRuntime.pendingSwitchLabel = null;
         clearSchedulerBoundaryWatch(event.slug);
+        schedulerCrossfadeHold.delete(event.slug);
         events.scheduleSave(event.slug);
         console.log(`[SCHEDULER] (${event.slug}) Seamless playlist switch complete.`);
     }
@@ -2724,9 +2770,16 @@ function schedulerEdgeWatch() {
             const np = event.cachedNowPlaying;
             if (!np || !np.isPlaying || !np.trackId || !np.durationMs) continue;
             if (typeof np.progressMs !== 'number' || !np.progressCapturedAt) continue;
-            const age = now - np.progressCapturedAt;
-            if (age > SCHEDULER_MAX_PROGRESS_AGE_MS) continue; // stale reading - the next poll refreshes it
-            const remainingMs = np.durationMs - (np.progressMs + age);
+            let remainingMs;
+            const crossfadeRemaining = getCrossfadeHoldRemainingMs(event, now);
+            if (crossfadeRemaining !== null) {
+                // Crossfading into the next song: count down to the OLD song's real end.
+                remainingMs = crossfadeRemaining;
+            } else {
+                const age = now - np.progressCapturedAt;
+                if (age > SCHEDULER_MAX_PROGRESS_AGE_MS) continue; // stale reading - the next poll refreshes it
+                remainingMs = np.durationMs - (np.progressMs + age);
+            }
             if (remainingMs <= SCHEDULER_SWITCH_LEAD_MS) {
                 clearSchedulerBoundaryWatch(event.slug);
                 fireScheduledSwitch(event).catch(err => console.error(`[SCHEDULER] (${event.slug}) Edge switch failed:`, err.message));
@@ -2822,6 +2875,17 @@ async function tickMusicScheduler(event) {
     // after a guest request finishes ahead of it), there's nothing to
     // compare against yet, so just record what's currently playing and wait
     // for the next poll.
+    // Crossfade in progress: Spotify has already started the next song and reports it as
+    // current, but the song fading out hasn't really ended yet. Wait for its real end
+    // instead of treating the early track change as the boundary.
+    const crossfadeRemaining = getCrossfadeHoldRemainingMs(event, Date.now());
+    if (crossfadeRemaining !== null) {
+        if (crossfadeRemaining <= SCHEDULER_SWITCH_LEAD_MS) {
+            clearSchedulerBoundaryWatch(event.slug);
+            await fireScheduledSwitch(event);
+        }
+        return;
+    }
     const watchedTrackId = schedulerBoundaryWatch.get(event.slug);
     const currentTrackId = event.cachedNowPlaying.trackId;
     // Switch when the current song is "almost over": estimate the time left from
@@ -6935,6 +6999,9 @@ async function syncNowPlayingForEvent(event) {
                 }
             });
         }
+
+        // Before the old reading is overwritten: did the track change early (a crossfade)?
+        noteTrackChangeForCrossfade(event.slug, event.cachedNowPlaying, item?.id || null, Math.round((requestedAt + playerReceivedAt) / 2));
 
         event.cachedNowPlaying = {
             connected: true,
