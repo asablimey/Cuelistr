@@ -509,8 +509,9 @@
            placeholder icon) is positioned absolutely to fill it exactly,
            rather than being flex-centered at its own intrinsic size, so
            nothing can stretch, shrink, or squish the box itself. */
+        .avm-preview-wrap { flex: 1; min-width: 0; position: relative; }
         .avm-preview-stage {
-            flex: 1; min-width: 0; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; position: relative;
+            width: 100%; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; position: relative;
             background: var(--card-bg);
         }
         .avm-preview-stage img, .avm-preview-stage video, .avm-preview-fill {
@@ -521,6 +522,26 @@
             color: var(--text-dim); font-size: 2rem;
         }
         .avm-cv-stage-inner { position: absolute; inset: 0; }
+        /* Play / stop the whole lineup in the preview box */
+        .avm-play-btn {
+            position: absolute; top: 8px; right: 8px; z-index: 3; width: 34px; height: 34px; padding: 0;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            background: rgba(0,0,0,0.6); color: #fff; border: 1px solid rgba(255,255,255,0.35); border-radius: 50%;
+            -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+        }
+        .avm-play-btn:hover { background: var(--spotify-green); border-color: var(--spotify-green); }
+        .avm-play-btn:disabled { opacity: 0.35; cursor: default; background: rgba(0,0,0,0.6); border-color: rgba(255,255,255,0.35); }
+        .avm-play-btn svg { width: 16px; height: 16px; fill: currentColor; display: block; }
+        .avm-play-btn.is-playing { background: var(--spotify-green); border-color: var(--spotify-green); }
+        /* The real visuals page, drawn at a 1080p screen size and scaled down to fit the box */
+        .avm-preview-frame {
+            position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0;
+            transform-origin: 0 0; background: #000; pointer-events: none;
+        }
+        .avm-preview-note {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            padding: 18px; text-align: center; color: var(--text-soft); font-size: 0.85rem; line-height: 1.4;
+        }
         .avm-preview-caption {
             position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 14px;
             background: linear-gradient(to top, rgba(0,0,0,0.75), transparent);
@@ -583,6 +604,9 @@
         }
         .avm-seq-row:hover { border-color: var(--border-strong); }
         .avm-seq-row.selected { border-color: var(--spotify-green); background: rgba(29,185,84,0.08); }
+        /* The item the lineup playback is showing right now */
+        .avm-seq-row.playing { border-color: var(--spotify-green); background: rgba(29,185,84,0.22); box-shadow: inset 3px 0 0 var(--spotify-green); }
+        .avm-seq-row.playing .avm-seq-index { color: var(--spotify-green); font-size: 0.7rem; }
         .avm-seq-index { width: 16px; text-align: center; color: var(--text-dim); font-size: 0.76rem; flex-shrink: 0; }
         .avm-seq-drag { color: #555; flex-shrink: 0; font-size: 0.9rem; }
         .avm-seq-thumb {
@@ -1094,7 +1118,10 @@
 
                 <div class="avm-main">
                     <div class="avm-preview-row">
-                        <div class="avm-preview-stage" id="avm-preview-stage"></div>
+                        <div class="avm-preview-wrap">
+                            <div class="avm-preview-stage" id="avm-preview-stage"></div>
+                            <button type="button" class="avm-play-btn" id="avm-play-btn" onclick="avmTogglePlayback()" title="Play the whole lineup in order" aria-label="Play the whole lineup in order"></button>
+                        </div>
                         <div class="avm-currently">
                             <div class="avm-currently-label">Currently Previewing</div>
                             <div class="avm-currently-item">
@@ -3158,6 +3185,7 @@
         // on modalAmbientItems/avmSelectedIndex - called after any add,
         // remove, reorder, or selection change.
         function renderModalAmbientFileList() {
+            if (avmPlaying) avmStopPlayback(true);
             renderAvmSequenceList();
             renderAvmPreview();
             renderAvmSettingsPanel();
@@ -3191,6 +3219,7 @@
                     </div>
                 `;
             }).join('');
+            avmMarkPlayingRow();
         }
 
         // Cleans up whatever interval/timer the previous preview (clock
@@ -3206,65 +3235,208 @@
         // VISUALS BLOCK PREVIEWS
         // ==========================================================
 
-        function avmRenderClockPreview(stage) {
-            stage.innerHTML = `<div class="avm-preview-fill avm-pw-clock"><div class="time" id="avm-pw-clock-time"></div><div class="date" id="avm-pw-clock-date"></div></div>`;
-            const timeEl = document.getElementById('avm-pw-clock-time');
-            const dateEl = document.getElementById('avm-pw-clock-date');
-            const tick = () => {
-                const now = new Date();
-                timeEl.textContent = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-                dateEl.textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-            };
-            tick();
-            const intervalId = setInterval(tick, 1000);
-            return () => clearInterval(intervalId);
+        // The preview box shows the real venue screen page (visuals.html) in preview mode, one item
+        // at a time, so what you see here is drawn by the same code that draws it on the screen.
+        let avmPreviewFrame = null;
+        let avmPreviewFrameReady = false;
+        let avmPreviewPending = null;
+        let avmPreviewLastKey = '';
+        let avmPreviewResizeObs = null;
+
+        function avmTeardownPreviewFrame() {
+            if (avmPreviewResizeObs) { avmPreviewResizeObs.disconnect(); avmPreviewResizeObs = null; }
+            if (avmPreviewFrame) { avmPreviewFrame.remove(); avmPreviewFrame = null; }
+            avmPreviewFrameReady = false;
+            avmPreviewPending = null;
+            avmPreviewLastKey = '';
         }
 
-        function avmRenderQueuePreview(stage) {
-            stage.innerHTML = `<div class="avm-preview-fill avm-pw-queue"><div class="hdr">Up Next</div><div id="avm-pw-queue-list"></div></div>`;
-            const list = document.getElementById('avm-pw-queue-list');
-            list.innerHTML = AVM_MOCK_QUEUE.map(song => `
-                <div class="row">
-                    <span class="art"></span>
-                    <div class="t">${escapeHtml(song.title)} &ndash; ${escapeHtml(song.artist)}</div>
-                </div>
-            `).join('');
-            const refresh = async () => {
-                try {
-                    const res = await fetch(eventUrl('/kiosk-data'));
-                    if (!res.ok) return;
-                    const data = await res.json();
-                    const top = (data.queue || []).slice(0, 5);
-                    list.innerHTML = top.length === 0
-                        ? AVM_MOCK_QUEUE.map(song => `
-                            <div class="row">
-                                <span class="art"></span>
-                                <div class="t">${escapeHtml(song.title)} &ndash; ${escapeHtml(song.artist)}</div>
-                            </div>
-                        `).join('')
-                        : top.map(song => `
-                            <div class="row">
-                                <img src="${escapeHtml(song.artwork || '')}" alt="">
-                                <div class="t">${escapeHtml(song.title)} &ndash; ${escapeHtml(song.artist)}</div>
-                            </div>
-                        `).join('');
-                } catch (e) { /* keep showing whatever's already there */ }
-            };
-            refresh();
-            const intervalId = setInterval(refresh, 5000);
-            return () => clearInterval(intervalId);
+        function avmEnsurePreviewFrame(stage) {
+            if (avmPreviewFrame && avmPreviewFrame.parentNode === stage) return avmPreviewFrame;
+            avmTeardownPreviewFrame();
+            stage.innerHTML = '';
+            const f = document.createElement('iframe');
+            f.className = 'avm-preview-frame';
+            f.src = eventUrl('/visuals') + '?preview=1';
+            f.title = 'Visuals preview';
+            f.setAttribute('tabindex', '-1');
+            f.setAttribute('scrolling', 'no');
+            f.allow = 'autoplay';
+            stage.appendChild(f);
+            const fit = () => { const w = stage.clientWidth; if (w) f.style.transform = `scale(${w / 1920})`; };
+            fit();
+            avmPreviewResizeObs = new ResizeObserver(fit);
+            avmPreviewResizeObs.observe(stage);
+            avmPreviewFrame = f;
+            return f;
         }
 
-        function avmRenderAdPreview(stage, item) {
-            const qrSrc = item.adQrUrl
-                ? `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(item.adQrUrl)}`
-                : '';
-            stage.innerHTML = `
-                <div class="avm-preview-fill avm-pw-ad">
-                    ${qrSrc ? `<img src="${escapeHtml(qrSrc)}" alt="QR code">` : ''}
-                    ${item.adText ? `<div class="txt">${escapeHtml(item.adText)}</div>` : '<div class="txt" style="color:#a7a7a7; font-weight:400;">No ad text or QR link set yet</div>'}
-                </div>`;
-            return null;
+        function avmPostPreviewItem() {
+            if (!avmPreviewFrame || !avmPreviewFrameReady || !avmPreviewPending) return;
+            const key = JSON.stringify(avmPreviewPending);
+            if (key === avmPreviewLastKey) return;   // unchanged: don't restart a video that is already playing
+            avmPreviewLastKey = key;
+            avmPreviewFrame.contentWindow.postMessage({ type: 'cuelistr-preview-item', ...avmPreviewPending }, location.origin);
+        }
+
+        window.addEventListener('message', (e) => {
+            if (e.origin !== location.origin || !avmPreviewFrame || e.source !== avmPreviewFrame.contentWindow) return;
+            if (e.data && e.data.type === 'cuelistr-preview-ready') {
+                avmPreviewFrameReady = true;
+                avmPreviewLastKey = '';
+                avmPostPreviewItem();
+            }
+            // A video in the lineup has played to its end: move on to the next item
+            if (e.data && e.data.type === 'cuelistr-preview-video-ended' && avmPlaying && e.data.token === avmPlayToken && avmPlayAdvance) {
+                avmPlayAdvance();
+            }
+        });
+
+        // Turns an item from the editor into what the screen is actually sent. This mirrors
+        // GET /api/ambient-visuals on the server (media ids become urls; an item that would be
+        // skipped there is reported here instead of being drawn).
+        function avmResolveItemForDisplay(item) {
+            const urlOf = id => { const m = ambientMedia.find(x => x.id === id); return m ? m.url : ''; };
+            if (item.type === 'photo' || item.type === 'video') {
+                const url = item.mediaId ? urlOf(item.mediaId) : '';
+                if (!url) return { missing: 'This file is missing, so it will be skipped on the venue screen.' };
+                return { item: { type: item.type, url, durationSec: item.durationSec } };
+            }
+            if (item.type === 'ad') {
+                const adText = (item.adText || '').trim();
+                const adQrUrl = /^https?:\/\//i.test((item.adQrUrl || '').trim()) ? item.adQrUrl.trim() : '';
+                if (!adText && !adQrUrl) return { missing: 'Add some ad text or a QR link - an empty advertisement is skipped on the venue screen.' };
+                return { item: { type: 'ad', durationSec: item.durationSec, adText, adQrUrl } };
+            }
+            if (item.type === 'queue' || item.type === 'clock') {
+                return { item: { type: item.type, durationSec: item.durationSec } };
+            }
+            if (item.type === 'customVisual') {
+                const isMedia = o => o && (o.type === 'photo' || o.type === 'video');
+                let background = item.background || { type: 'color', color: '#000000' };
+                if (isMedia(background)) {
+                    const url = urlOf(background.mediaId);
+                    background = url ? { ...background, url } : { type: 'color', color: '#000000' };
+                }
+                const layers = (item.layers || [])
+                    .map(l => {
+                        if (!isMedia(l)) return l;
+                        const url = urlOf(l.mediaId);
+                        return url ? { ...l, url } : null;
+                    })
+                    .filter(Boolean);
+                return { item: { type: 'customVisual', durationSec: item.durationSec, background, layers } };
+            }
+            return { missing: 'Nothing to preview.' };
+        }
+
+        function avmShowInPreviewFrame(stage, item) {
+            const r = avmResolveItemForDisplay(item);
+            if (r.missing) {
+                avmTeardownPreviewFrame();
+                stage.innerHTML = `<div class="avm-preview-note">${escapeHtml(r.missing)}</div>`;
+                return;
+            }
+            avmEnsurePreviewFrame(stage);
+            avmPreviewPending = avmPlaying
+                ? { item: r.item, mode: 'play', token: avmPlayToken, single: avmPlayableIndices().length <= 1 }
+                : { item: r.item, mode: 'still' };
+            avmPostPreviewItem();
+        }
+
+        // ---------- Play the whole lineup ----------
+        // Runs the block's items in order in the preview box, the way the venue screen runs them:
+        // each item for its own duration, a video until it ends, then on to the next and round
+        // again. An item the screen would skip (missing file, empty ad) is skipped here too, and
+        // with only one item it simply stays up. Any edit or click in the editor stops it.
+        let avmPlaying = false;
+        let avmPlayPos = 0;
+        let avmPlayIndex = 0;
+        let avmPlayToken = 0;
+        let avmPlayTimer = null;
+        let avmPlayAdvance = null;
+
+        function avmPlayableIndices() {
+            return modalAmbientItems.map((it, i) => (avmResolveItemForDisplay(it).item ? i : -1)).filter(i => i >= 0);
+        }
+
+        function avmUpdatePlayButton() {
+            const btn = document.getElementById('avm-play-btn');
+            if (!btn) return;
+            btn.classList.toggle('is-playing', avmPlaying);
+            btn.disabled = modalAmbientItems.length === 0;
+            btn.title = avmPlaying ? 'Stop playing the lineup' : 'Play the whole lineup in order';
+            btn.setAttribute('aria-label', btn.title);
+            btn.innerHTML = avmPlaying
+                ? '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>'
+                : '<svg viewBox="0 0 24 24"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
+        }
+
+        // Highlights the item being shown without re-rendering the list (so nothing being typed loses focus)
+        function avmMarkPlayingRow() {
+            const rows = document.querySelectorAll('#avm-seq-list .avm-seq-row');
+            rows.forEach((row, i) => {
+                const on = avmPlaying && i === avmPlayIndex;
+                row.classList.toggle('playing', on);
+                const num = row.querySelector('.avm-seq-index');
+                if (num) num.innerHTML = on ? '&#9654;' : String(i + 1);
+                if (on) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            });
+        }
+
+        function avmStartPlayback() {
+            if (modalAmbientItems.length === 0) return showToast('Add something to the sequence first.', 'error');
+            if (avmPlayableIndices().length === 0) return showToast("Nothing in this block would show on the venue screen yet.", 'error');
+            avmPlaying = true;
+            avmPlayPos = 0;
+            avmUpdatePlayButton();
+            avmPlayStep();
+        }
+
+        function avmStopPlayback(quiet) {
+            clearTimeout(avmPlayTimer);
+            avmPlayTimer = null;
+            avmPlayAdvance = null;
+            avmPlayToken++;
+            if (!avmPlaying) return;
+            avmPlaying = false;
+            avmUpdatePlayButton();
+            avmMarkPlayingRow();
+            if (!quiet) renderAvmPreview();
+        }
+
+        function avmTogglePlayback() {
+            if (avmPlaying) avmStopPlayback(); else avmStartPlayback();
+        }
+
+        function avmPlayStep() {
+            clearTimeout(avmPlayTimer);
+            const list = avmPlayableIndices();
+            if (!list.length) { avmStopPlayback(); return; }
+            avmPlayPos = avmPlayPos % list.length;
+            avmPlayIndex = list[avmPlayPos];
+            const item = modalAmbientItems[avmPlayIndex];
+            const token = ++avmPlayToken;
+            renderAvmPreview();
+            avmMarkPlayingRow();
+            // One item only: it just stays up (a video loops), same as on the screen
+            if (list.length <= 1) { avmPlayAdvance = null; return; }
+            const advance = () => {
+                if (!avmPlaying || token !== avmPlayToken) return;
+                clearTimeout(avmPlayTimer);
+                avmPlayPos++;
+                avmPlayStep();
+            };
+            avmPlayAdvance = advance;
+            // Start the clock once the preview page is actually up, so the first item gets its full time
+            const startedWaiting = Date.now();
+            const arm = () => {
+                if (!avmPlaying || token !== avmPlayToken) return;
+                if (!avmPreviewFrameReady && Date.now() - startedWaiting < 8000) { avmPlayTimer = setTimeout(arm, 100); return; }
+                // a video runs to its end (the page reports it); 90s is only a safety net, as on the screen
+                avmPlayTimer = setTimeout(advance, item.type === 'video' ? 90000 : (item.durationSec || 8) * 1000);
+            };
+            arm();
         }
 
         function renderAvmPreview() {
@@ -3276,7 +3448,10 @@
             const countEl = document.getElementById('avm-nav-count');
             avmClearPreviewCleanup();
 
-            if (modalAmbientItems.length === 0 || avmSelectedIndex < 0) {
+            avmUpdatePlayButton();
+            if (modalAmbientItems.length === 0 || (!avmPlaying && avmSelectedIndex < 0)) {
+                if (avmPlaying) avmStopPlayback(true);
+                avmTeardownPreviewFrame();
                 stage.innerHTML = '';
                 thumbEl.innerHTML = '';
                 nameEl.textContent = '\u2014';
@@ -3286,32 +3461,10 @@
                 return;
             }
 
-            const idx = Math.max(0, Math.min(avmSelectedIndex, modalAmbientItems.length - 1));
+            const idx = Math.max(0, Math.min(avmPlaying ? avmPlayIndex : avmSelectedIndex, modalAmbientItems.length - 1));
             const item = modalAmbientItems[idx];
             const m = itemDisplayMeta(item);
-            const media = item.mediaId ? ambientMedia.find(x => x.id === item.mediaId) : null;
-
-            if (item.type === 'photo' && media) {
-                stage.innerHTML = `<img src="${escapeHtml(media.url)}" alt=""><div class="avm-preview-caption"><div class="name">${escapeHtml(m.label)}</div><div class="type">Photo</div></div>`;
-            } else if (item.type === 'video' && media) {
-                stage.innerHTML = `<video src="${escapeHtml(media.url)}" muted autoplay playsinline></video><div class="avm-preview-caption"><div class="name">${escapeHtml(m.label)}</div><div class="type">Video</div></div>`;
-                // The preview plays the first 5 seconds of the video, then starts over
-                const pv = stage.querySelector('video');
-                const restart = () => { pv.currentTime = 0; const pr = pv.play(); if (pr && pr.catch) pr.catch(() => {}); };
-                pv.addEventListener('timeupdate', () => { if (pv.currentTime >= 5) restart(); });
-                pv.addEventListener('ended', restart);
-                avmPreviewCleanup = () => { pv.pause(); };
-            } else if (item.type === 'customVisual') {
-                stage.innerHTML = `<div class="avm-cv-stage-inner">${cvRenderComposite(item)}</div><div class="avm-preview-caption"><div class="name">${escapeHtml(m.label)}</div><div class="type">Custom Visual</div></div>`;
-            } else if (item.type === 'clock') {
-                avmPreviewCleanup = avmRenderClockPreview(stage);
-            } else if (item.type === 'queue') {
-                avmPreviewCleanup = avmRenderQueuePreview(stage);
-            } else if (item.type === 'ad') {
-                avmRenderAdPreview(stage, item);
-            } else {
-                stage.innerHTML = `<div class="avm-preview-caption"><div class="name">${escapeHtml(m.label)}</div><div class="type">${itemCategoryLabel(item)}</div></div>`;
-            }
+            avmShowInPreviewFrame(stage, item);
 
             thumbEl.innerHTML = avmMiniInner(item, AVM_THUMB_WIDTH['avm-currently-thumb']);
             nameEl.textContent = m.label;
@@ -3452,6 +3605,7 @@
         function updateModalAdField(idx, field, val) {
             const maxLen = field === 'adText' ? 200 : 500;
             modalAmbientItems[idx][field] = val.trim().slice(0, maxLen);
+            renderAvmPreview();
         }
         function updateModalCustomLabel(idx, val) {
             modalAmbientItems[idx].customLabel = val.trim().slice(0, 60);
@@ -4801,6 +4955,8 @@
             document.getElementById('modal-backdrop').classList.remove('show');
             const ambientBackdrop = document.getElementById('ambient-modal-backdrop');
             if (ambientBackdrop) ambientBackdrop.classList.remove('show');
+            avmStopPlayback(true);
+            avmTeardownPreviewFrame();
             const mvBackdrop = document.getElementById('music-video-modal-backdrop');
             if (mvBackdrop) mvBackdrop.classList.remove('show');
             // A block created via startNewAmbientBlock()/startNewMusicVideoBlock()
