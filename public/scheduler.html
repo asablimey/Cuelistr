@@ -509,7 +509,7 @@
            placeholder icon) is positioned absolutely to fill it exactly,
            rather than being flex-centered at its own intrinsic size, so
            nothing can stretch, shrink, or squish the box itself. */
-        .avm-preview-wrap { flex: 1; min-width: 0; position: relative; }
+        .avm-preview-wrap { flex: 1 1 0; min-width: 0; position: relative; align-self: flex-start; }
         .avm-preview-stage {
             width: 100%; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; position: relative;
             background: var(--card-bg);
@@ -571,11 +571,11 @@
         .avm-pw-ad .txt { font-size: 0.9rem; font-weight: 700; }
 
         .avm-currently {
-            flex: 0 0 240px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px;
+            flex: 0 0 240px; min-width: 0; overflow: hidden; background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px;
             padding: 18px; display: flex; flex-direction: column; gap: 12px;
         }
         .avm-currently-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-dim); }
-        .avm-currently-item { display: flex; align-items: center; gap: 10px; }
+        .avm-currently-item { display: flex; align-items: center; gap: 10px; min-width: 0; }
         .avm-currently-thumb {
             width: 76px; height: 43px; border-radius: 6px; background: var(--inset-bg); flex-shrink: 0;
             display: flex; align-items: center; justify-content: center; font-size: 1rem; overflow: hidden; position: relative;
@@ -626,14 +626,18 @@
         .avm-seq-menu-btn:disabled { opacity: 0.25; cursor: default; }
         .avm-seq-menu-btn:disabled:hover { background: none; }
         /* "Transition" pill sitting in the gap between two entries (and one after the last, for the loop back to the start) */
-        .avm-trans-slot { height: 0; margin: -5px 0; display: flex; justify-content: center; position: relative; z-index: 2; }
-        .avm-trans-slot.loop { height: auto; margin: -2px 0 0; }
+        .avm-trans-slot { height: 0; margin: -5px 0; position: relative; z-index: 2; }
+        /* Centred on the gap between the two rows. It is only ~22px tall against a 10px gap, so it
+           reaches about 6px into each row - less than the rows' 10px padding, so it never covers text. */
         .avm-trans-btn {
-            transform: translateY(-50%); background: #2a2a2a; border: 1px solid #444; color: var(--text-soft);
-            padding: 4px 16px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; cursor: pointer; line-height: 1.3;
+            position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); white-space: nowrap;
+            background: #2a2a2a; border: 1px solid #444; color: var(--text-soft);
+            padding: 2px 14px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; cursor: pointer; line-height: 1.3;
             box-shadow: 0 2px 8px rgba(0,0,0,0.45);
         }
-        .avm-trans-slot.loop .avm-trans-btn { transform: none; }
+        /* The loop pill (after the last row) just sits below it */
+        .avm-trans-slot.loop { height: auto; margin: 4px 0 0; display: flex; justify-content: center; }
+        .avm-trans-slot.loop .avm-trans-btn { position: static; transform: none; }
         .avm-trans-btn:hover { border-color: #777; color: var(--text); }
         .avm-trans-btn.selected { border-color: var(--spotify-green); color: var(--text); background: rgba(29,185,84,0.18); }
         .avm-trans-types { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
