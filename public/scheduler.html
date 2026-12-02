@@ -1014,6 +1014,7 @@
         .chip-pill.good { color:var(--spotify-green); }
         .chip-action { flex-shrink:0; background:none; border:1px solid var(--border-strong); color:var(--text-dim); border-radius:6px; font-size:0.68rem; padding:2px 7px; cursor:pointer; }
         .chip-action:hover { color:var(--text); border-color:var(--text-dim); }
+        .chip-action.on { color:var(--spotify-green); border-color:var(--spotify-green); }
         .save-state { font-size:0.8rem; color:var(--text-dim); white-space:nowrap; min-width:110px; text-align:right; }
         .save-state.error { color:var(--red-action); }
         .btn.cur-on { background:var(--text); color:var(--spotify-black); }
@@ -1125,6 +1126,7 @@
                     <input type="hidden" id="new-item-type" value="crowddj">
                     <input type="text" id="new-playlist-label" placeholder="Name (e.g. Lunch Vibes)" maxlength="60">
                     <input type="text" id="new-playlist-url" placeholder="Spotify playlist link or URI">
+                    <button type="button" class="btn btn-ghost btn-small" id="new-playlist-shuffle" onclick="toggleNewPlaylistShuffle()" aria-pressed="false" title="When the schedule switches to this playlist, shuffle is turned on first so it starts on a random song.">Shuffle on switch: Off</button>
                     <button class="btn btn-primary btn-small" onclick="addPlaylist()">Add Playlist</button>
                 </div>
                 <div id="playlist-list"></div>
@@ -1144,7 +1146,13 @@
             <div id="modal-music-fields">
                 <div class="field-group">
                     <label>Playlist</label>
-                    <select id="modal-playlist"></select>
+                    <select id="modal-playlist" onchange="syncModalShuffle()"></select>
+                </div>
+                <div class="field-group">
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="modal-shuffle">
+                        <label style="margin:0; text-transform:none;" for="modal-shuffle">Shuffle this playlist when switching to it (applies to every block using it)</label>
+                    </div>
                 </div>
                 <div class="field-group">
                     <div class="checkbox-row">
@@ -2148,6 +2156,7 @@
                          ondragstart="onChipDragStart(event, '${escapeHtml(p.id)}')" onclick="addFromLibrary('playlist', '${escapeHtml(p.id)}')" title="Tap to add to the day shown, or drag onto the timeline">
                         <span class="chip-swatch" style="background:${playlistColor(p.id)}"></span>
                         <span class="chip-label">${escapeHtml(p.label)}</span>
+                        <button type="button" class="chip-action${p.shuffle ? ' on' : ''}" onclick="event.stopPropagation(); togglePlaylistShuffle('${escapeHtml(p.id)}')" title="${p.shuffle ? 'Shuffle is turned on before the schedule switches to this playlist. Click to turn off.' : 'Click to shuffle this playlist when the schedule switches to it.'}">Shuffle</button>
                         <button class="chip-remove" onclick="event.stopPropagation(); removePlaylist('${escapeHtml(p.id)}')" title="Remove">&times;</button>
                     </div>
                 `));
@@ -2184,6 +2193,24 @@
             list.innerHTML = rows.join('');
         }
 
+        // "Shuffle on switch" for the playlist being added: when the schedule hands over to it,
+        // the server turns Spotify's shuffle on first, so it opens on a random song.
+        let newPlaylistShuffle = false;
+        function setNewPlaylistShuffle(on) {
+            newPlaylistShuffle = !!on;
+            const btn = document.getElementById('new-playlist-shuffle');
+            btn.textContent = 'Shuffle on switch: ' + (newPlaylistShuffle ? 'On' : 'Off');
+            btn.classList.toggle('cur-on', newPlaylistShuffle);
+            btn.setAttribute('aria-pressed', String(newPlaylistShuffle));
+        }
+        function toggleNewPlaylistShuffle() { setNewPlaylistShuffle(!newPlaylistShuffle); }
+        function togglePlaylistShuffle(id) {
+            const p = playlists.find(x => x.id === id);
+            if (!p) return;
+            p.shuffle = !p.shuffle;
+            renderPlaylists();
+        }
+
         function addPlaylist() {
             const labelInput = document.getElementById('new-playlist-label');
             const urlInput = document.getElementById('new-playlist-url');
@@ -2194,8 +2221,9 @@
             if (!label) return showToast('Give the playlist a name first.', 'error');
             const id = extractPlaylistIdClientSide(url);
             if (!id) return showToast('Could not read a playlist link/URI from that.', 'error');
-            playlists.push({ id: genId(), label, uri: url, type });
+            playlists.push({ id: genId(), label, uri: url, type, shuffle: newPlaylistShuffle });
             labelInput.value = ''; urlInput.value = '';
+            setNewPlaylistShuffle(false);
             document.getElementById('add-playlist-form').classList.remove('open');
             renderPlaylists();
         }
@@ -3155,6 +3183,13 @@
         // settings show instead). The Transition pill between items A and B edits B's.
         let avmSelectedTransition = -1;
 
+        // Shows the chosen playlist's current "shuffle on switch" setting in the edit modal.
+        function syncModalShuffle() {
+            const box = document.getElementById('modal-shuffle');
+            const p = playlists.find(x => x.id === document.getElementById('modal-playlist').value);
+            if (box) box.checked = !!(p && p.shuffle);
+        }
+
         function openModal(ruleId) {
             const rule = rules.find(r => r.id === ruleId);
             if (!rule) return;
@@ -3181,6 +3216,7 @@
             playlistSelect.innerHTML = playlists.filter(p => playlistType(p.id) === laneType)
                 .map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`).join('');
             playlistSelect.value = rule.playlistId;
+            syncModalShuffle();
 
             const volEnabled = document.getElementById('modal-volume-enabled');
             volEnabled.checked = typeof rule.volume === 'number';
@@ -5438,6 +5474,9 @@
                 isNewMusicVideoRule = false; // saved successfully - no longer an orphan candidate
             } else {
                 rule.playlistId = document.getElementById('modal-playlist').value;
+                const shufflePlaylist = playlists.find(x => x.id === rule.playlistId);
+                if (shufflePlaylist) shufflePlaylist.shuffle = document.getElementById('modal-shuffle').checked;
+                renderPlaylists();
                 rule.volume = document.getElementById('modal-volume-enabled').checked ? parseInt(document.getElementById('modal-volume').value, 10) : null;
                 const reqVal = document.getElementById('modal-requests').value;
                 rule.requestsAllowed = reqVal === 'open' ? true : reqVal === 'closed' ? false : null;
