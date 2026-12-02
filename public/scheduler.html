@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="/layout.css">
+    <!-- Fonts: Familjen Grotesk (headings) + Khula (body), self-hosted - see /assets/fonts/fonts.css -->
+    <link rel="preload" href="/assets/fonts/familjen-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/khula-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/fonts/fonts.css">
     <script src="/hints.js"></script>
     <link rel="icon" type="image/svg+xml" href="/assets/cuelistr-icon.svg">
     <link rel="icon" type="image/png" href="/assets/favicon.png">
@@ -57,7 +61,7 @@
         body {
             background-color: var(--spotify-black);
             color: var(--text);
-            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: var(--font-body, 'Khula', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
             margin: 0;
             padding: var(--page-pad, 20px);
             overflow-x: hidden;
@@ -110,7 +114,7 @@
             display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap;
             border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 18px; flex-shrink: 0;
         }
-        .header h1 { margin: 0; font-size: var(--h1-size, 1.6rem); font-weight: 800; letter-spacing: -0.5px; }
+        .header h1 { margin: 0; font-size: var(--h1-size, 1.6rem); font-weight: 800; letter-spacing: 0; }
         .header .subtitle { color: var(--text-dim); font-size: 0.85rem; margin-top: 4px; }
         .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .tz-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--text-dim); }
@@ -444,7 +448,7 @@
             background: rgba(177,92,222,0.18); color: #cd8bf0;
             display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
         }
-        .avm-header h3 { margin: 0; font-size: 1.2rem; font-weight: 800; letter-spacing: -0.3px; }
+        .avm-header h3 { margin: 0; font-size: 1.2rem; font-weight: 800; letter-spacing: 0; }
         .avm-subtitle { color: var(--text-dim); font-size: 0.82rem; margin-top: 3px; }
         .avm-header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
         .avm-btn-preview {
@@ -508,7 +512,7 @@
             flex: 0 0 clamp(360px, 31vw, 460px); display: flex; flex-direction: column;
             gap: 14px; padding: 20px 18px 18px; overflow: hidden;
         }
-        .avm-lib-title { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: -0.2px; flex-shrink: 0; }
+        .avm-lib-title { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: 0; flex-shrink: 0; }
         .avm-lib-search { position: relative; flex-shrink: 0; }
         .avm-lib-search input {
             width: 100%; background: var(--card-bg); border: 1px solid var(--border); color: var(--text);
@@ -1048,6 +1052,13 @@
         }
         .toast.show { opacity: 1; }
         .toast.error { border-color: var(--red-action); }
+    
+        /* --- Typography: Familjen Grotesk = headings / titles, Khula = everything else
+           (fonts: /assets/fonts/fonts.css). Form controls don't inherit the page font on
+           their own, and Khula's built-in line height is tall, so both are pinned here. --- */
+        body { line-height: 1.3; }
+        button, input, select, textarea { font-family: inherit; line-height: 1.3; }
+        h1, h2, h3, h4, .avm-lib-title { font-family: var(--font-display, 'Familjen Grotesk', sans-serif); letter-spacing: 0; }
     </style>
 </head>
 <body>
