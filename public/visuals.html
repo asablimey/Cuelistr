@@ -8,11 +8,7 @@
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&family=Bebas+Neue&family=Playfair+Display:wght@700&family=Space+Mono:wght@400;700&display=swap">
-    <!-- Fonts: Familjen Grotesk (headings) + Khula (body), self-hosted - see /assets/fonts/fonts.css -->
-    <link rel="preload" href="/assets/fonts/familjen-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/assets/fonts/khula-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/assets/fonts/fonts.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Khula:wght@600;700&family=Poppins:wght@400;700&family=Bebas+Neue&family=Playfair+Display:wght@700&family=Space+Mono:wght@400;700&display=swap">
     <title>Cuelistr Visuals</title>
     <style>
         :root {
@@ -36,7 +32,7 @@
         html, body {
             margin: 0; padding: 0; width: 100vw; height: 100vh;
             overflow: hidden; background-color: var(--spotify-black);
-            font-family: var(--font-body, 'Khula', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         * { box-sizing: border-box; }
 
@@ -104,7 +100,7 @@
             align-items: center; justify-content: center; background: var(--spotify-black); color: var(--text);
         }
         .amb-clock-time {
-            font-family: var(--font-display, 'Familjen Grotesk', sans-serif); font-weight: 700; font-size: 9rem; letter-spacing: -2px; line-height: 1;
+            font-family: 'Khula', sans-serif; font-weight: 700; font-size: 9rem; letter-spacing: -2px; line-height: 1;
         }
         .amb-clock-date { color: var(--text-muted); font-size: 1.6rem; margin-top: 18px; }
 
@@ -132,8 +128,8 @@
         #queue-view.is-visible { display: flex; }
         .qv-header { text-align: center; margin-bottom: clamp(12px, 2.5vh, 28px); flex-shrink: 0; }
         .qv-event-name {
-            font-family: var(--font-display, 'Familjen Grotesk', sans-serif); font-weight: 700;
-            font-size: clamp(1.6rem, 4.5vh, 2.6rem); margin: 0; letter-spacing: 0;
+            font-family: 'Khula', sans-serif; font-weight: 700;
+            font-size: clamp(1.6rem, 4.5vh, 2.6rem); margin: 0; letter-spacing: -0.5px;
         }
         .qv-venue-name { color: var(--text-muted); font-size: 1.1rem; margin-top: 6px; }
 
@@ -171,7 +167,7 @@
         .qv-progress-fill { height: 100%; background: var(--spotify-green); width: 0%; transition: none; }
 
         .qv-upnext-label {
-            font-family: var(--font-display, 'Familjen Grotesk', sans-serif); font-size: 1.2rem; font-weight: 700;
+            font-family: 'Khula', sans-serif; font-size: 1.2rem; font-weight: 700;
             color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin: 0 0 clamp(8px, 1.6vh, 16px); flex-shrink: 0;
         }
         /* position:relative + min-height:0 let fitQueueRows() measure each
@@ -226,7 +222,7 @@
         #custom-overlay {
             position: fixed; inset: 0; background: #000; z-index: 9000; display: none;
             container-type: size; overflow: hidden;
-            font-family: var(--font-body, 'Khula', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         #custom-overlay.is-visible { display: block; }
         #custom-overlay .cs-layer { position: absolute; display: flex; align-items: center; justify-content: center; overflow: hidden; }
@@ -525,7 +521,7 @@
     </style>
     <style>
         /* Rotate message: shown only in the orientation this page does not support */
-        .rotate-lock { position: fixed; inset: 0; background: #000; color: #fff; z-index: 2147483647; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 30px; font-family: var(--font-body, 'Khula', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif); }
+        .rotate-lock { position: fixed; inset: 0; background: #000; color: #fff; z-index: 2147483647; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 30px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         .rotate-lock svg { width: 110px; height: 110px; fill: var(--spotify-green, #1DB954); }
         .rotate-lock h2 { margin: 0; font-size: 1.6rem; }
         .rotate-lock p { margin: 0; color: #a7a7a7; }
@@ -3982,7 +3978,7 @@
             border: 1px solid var(--border-strong);
             border-radius: clamp(12px, 1.2vw, 22px);
             box-shadow: 0 12px 40px rgba(0,0,0,0.45);
-            font-family: var(--font-body, 'Khula', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             font-size: calc(var(--hud-h) * 0.52); font-weight: 800; line-height: 1;
             font-variant-numeric: tabular-nums; white-space: nowrap;
             opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s;
@@ -4028,7 +4024,7 @@
             border: 1px solid var(--border-strong);
             border-radius: clamp(14px, 1.4vw, 26px);
             box-shadow: 0 12px 40px rgba(0,0,0,0.45);
-            font-family: var(--font-body, 'Khula', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             text-align: center;
             opacity: 0; visibility: hidden; transform: translateY(-12px) scale(0.98);
             transition: opacity .35s ease, transform .35s ease, visibility 0s linear .35s;
