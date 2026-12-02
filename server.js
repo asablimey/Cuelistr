@@ -352,6 +352,40 @@ const BREVO_API_KEY = (process.env.BREVO_API_KEY || '').trim();
 const BREVO_FROM_EMAIL = (process.env.BREVO_FROM_EMAIL || '').trim();
 const BREVO_FROM_NAME = process.env.BREVO_FROM_NAME || 'Cuelistr';
 
+// Branded HTML for the reset email. Table layout + inline styles only, because email clients ignore most CSS.
+function buildResetEmailHtml(resetUrl) {
+    const origin = (() => { try { return new URL(resetUrl).origin; } catch (e) { return ''; } })();
+    const logo = origin ? `${origin}/assets/apple-touch-icon.png` : '';
+    const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+    return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Reset your Cuelistr password</title></head>
+<body style="margin:0;padding:0;background-color:#121212;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#121212" style="background-color:#121212;">
+  <tr><td align="center" style="padding:40px 16px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:480px;">
+      <tr><td align="center" style="padding-bottom:24px;font-family:${font};">
+        ${logo ? `<img src="${logo}" width="56" height="56" alt="" style="display:block;margin:0 auto 12px;border-radius:14px;border:0;">` : ''}
+        <div style="font-size:26px;font-weight:800;letter-spacing:-0.5px;color:#ffffff;">Cuelistr</div>
+      </td></tr>
+      <tr><td bgcolor="#181818" style="background-color:#181818;border:1px solid #282828;border-radius:16px;padding:36px 32px;font-family:${font};">
+        <div style="font-size:22px;font-weight:700;color:#ffffff;margin:0 0 12px;">Reset your password</div>
+        <div style="font-size:15px;line-height:1.6;color:#b3b3b3;margin:0 0 28px;">Someone asked to reset the password on your Cuelistr account. Tap the button to choose a new one. This link works for 30 minutes.</div>
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto 28px;">
+          <tr><td align="center" bgcolor="#1DB954" style="background-color:#1DB954;border-radius:50px;">
+            <a href="${resetUrl}" style="display:inline-block;padding:14px 36px;font-family:${font};font-size:16px;font-weight:700;color:#000000;text-decoration:none;border-radius:50px;">Set a new password</a>
+          </td></tr>
+        </table>
+        <div style="border-top:1px solid #282828;padding-top:20px;font-size:13px;line-height:1.6;color:#8a8a8a;">If the button doesn't work, paste this link into your browser:<br><a href="${resetUrl}" style="color:#1DB954;word-break:break-all;text-decoration:none;">${resetUrl}</a></div>
+      </td></tr>
+      <tr><td align="center" style="padding:24px 8px 0;font-family:${font};font-size:12px;line-height:1.6;color:#6a6a6a;">
+        If this wasn't you, you can ignore this email. Your password hasn't changed.
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>`;
+}
+
 async function sendPasswordResetEmail(toEmail, resetUrl) {
     if (!BREVO_API_KEY || !BREVO_FROM_EMAIL) {
         console.error(`[EMAIL] Missing env vars - reset email not sent. BREVO_API_KEY set: ${!!BREVO_API_KEY}, BREVO_FROM_EMAIL set: ${!!BREVO_FROM_EMAIL}`);
@@ -369,12 +403,7 @@ async function sendPasswordResetEmail(toEmail, resetUrl) {
                 sender: { email: BREVO_FROM_EMAIL, name: BREVO_FROM_NAME },
                 to: [{ email: toEmail }],
                 subject: 'Reset your Cuelistr password',
-                htmlContent: `
-                    <p>Someone requested a password reset for your Cuelistr account.</p>
-                    <p><a href="${resetUrl}">Click here to set a new password</a> (expires in 30 minutes).</p>
-                    <p>If the button doesn't work, copy this link into your browser:<br>${resetUrl}</p>
-                    <p>If this wasn't you, you can safely ignore this email - your password hasn't changed.</p>
-                `,
+                htmlContent: buildResetEmailHtml(resetUrl),
                 textContent: `Someone requested a password reset for your Cuelistr account.\n\nSet a new password (expires in 30 minutes): ${resetUrl}\n\nIf this wasn't you, you can safely ignore this email - your password hasn't changed.`
             })
         });
