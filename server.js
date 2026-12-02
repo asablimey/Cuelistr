@@ -764,7 +764,8 @@ function getActiveAmbientRule(event, now = new Date()) {
 // matching/confidence rules on top - this only answers the scheduling
 // half of that question. Shares the screen with Ambient Visuals (see
 // findOverlappingRuleAcrossLanes), so it can be "on" at the same time as
-// a music rule but never at the same time as an ambient rule.
+// a music rule AND at the same time as an ambient rule (the music video
+// block decides when a video shows, the ambient block fills the gaps).
 function getActiveMusicVideoRule(event, now = new Date()) {
     const rules = (event.musicScheduler?.rules || []).filter(r => r.laneType === 'musicvideo');
     return findActiveRuleAmong(rules, event, now);
@@ -2813,15 +2814,16 @@ function findOverlappingRulePair(rules) {
 // they're checked as a single "music" group - two music blocks can never
 // overlap regardless of which of those two lanes either one is in (mirrors
 // the existing "share the lane's blocks as solid" behavior). Ambient Visuals
-// and Music Videos share a different output entirely (a screen, not the
-// speakers), so together they get their own independent overlap check - a
-// screen block is free to run concurrently with a music block, just not
-// with another screen block (a Music Videos block takes over the screen
-// from Ambient Visuals, so the two can never be scheduled at once either).
+// blocks and Music Videos blocks are each checked only against their own
+// kind: two Ambient blocks can't overlap, and neither can two Music Videos
+// blocks, but an Ambient block and a Music Videos block are MEANT to overlap
+// - the Music Videos block sets how often a video shows (e.g. 2 videos then
+// 1 visual) and the Ambient block provides the visuals for the gaps.
 function findOverlappingRuleAcrossLanes(rules) {
     const musicRules = rules.filter(r => r.laneType !== 'ambient' && r.laneType !== 'musicvideo');
-    const screenRules = rules.filter(r => r.laneType === 'ambient' || r.laneType === 'musicvideo');
-    return findOverlappingRulePair(musicRules) || findOverlappingRulePair(screenRules);
+    const ambientRules = rules.filter(r => r.laneType === 'ambient');
+    const musicVideoRules = rules.filter(r => r.laneType === 'musicvideo');
+    return findOverlappingRulePair(musicRules) || findOverlappingRulePair(ambientRules) || findOverlappingRulePair(musicVideoRules);
 }
 
 // Manual queue position, independent of vote count - see the admin reorder
@@ -7069,7 +7071,10 @@ async function mvBuildClockAndNext(event, vcfg, runtime, np) {
     if (!up || !up.id) return { clock, next: null };
     const next = { trackId: up.id, title: up.title || '', artist: up.artist || '', durationMs: up.durationMs || 0, year: up.year || null, videoId: null, startMs: 0, known: false };
     try {
-        const forceVideos = !!vcfg.musicVideosEnabled;
+        // An active Music Videos block always decides (its videos-then-visuals pattern); the
+        // Settings toggle is only the fallback for when no block is active - then videos play whenever available.
+        const mvBlockNow = event.musicScheduler?.enabled ? getActiveMusicVideoRule(event) : null;
+        const forceVideos = !!vcfg.musicVideosEnabled && !mvBlockNow;
         let allowed = true;
         if (!forceVideos) {
             if (!event.musicScheduler?.enabled) allowed = false;
@@ -7117,10 +7122,13 @@ app.get('/e/:slug/api/music-video', publicReadLimiter, async (req, res) => {
     // ambient poll applies the black-out or the queue board.
     if (vcfg.muteVisuals || vcfg.muteAll || vcfg.showQueue || vcfg.showCustom || vcfg.karaokeModeEnabled) return res.json({ ...emptyResponse, override: true, reason: 'admin_override_mute_or_show_queue_or_custom_is_on' });
 
-    // Admin -> Settings -> Content -> Music Videos forces a video attempt for
-    // every song, ignoring the scheduler. With it off, only an active Music
-    // Videos block in the scheduler enables videos (and sets the pattern).
-    const forceVideos = !!vcfg.musicVideosEnabled;
+    // An active Music Videos block in the scheduler decides when videos show (and sets the
+    // videos-then-visuals pattern). Admin -> Settings -> Content -> Music Videos is the
+    // fallback for when no block is active: on = a video attempt for every song.
+    // An active Music Videos block always decides (its videos-then-visuals pattern); the
+        // Settings toggle is only the fallback for when no block is active - then videos play whenever available.
+        const mvBlockNow = event.musicScheduler?.enabled ? getActiveMusicVideoRule(event) : null;
+        const forceVideos = !!vcfg.musicVideosEnabled && !mvBlockNow;
     const np = event.cachedNowPlaying;
     const runtime = ensureMusicVideoRuntime(event);
 
