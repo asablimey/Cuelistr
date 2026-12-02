@@ -8,7 +8,7 @@
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Khula:wght@600;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Khula:wght@600;700&family=Poppins:wght@400;700&family=Bebas+Neue&family=Playfair+Display:wght@700&family=Space+Mono:wght@400;700&display=swap">
     <title>Cuelistr Visuals</title>
     <style>
         :root {
@@ -66,6 +66,33 @@
             background: linear-gradient(135deg, var(--spotify-green), #0d7a38); color: white; padding: 60px; text-align: center;
         }
         .amb-custom-text { font-family: 'Khula', sans-serif; font-weight: 700; font-size: 4rem; line-height: 1.15; }
+
+        /* ---------- Custom Visual slides (see renderCustomVisualInto) ---------- */
+        .amb-cv { position: absolute; inset: 0; overflow: hidden; background: #000; }
+        .amb-cv-bg { position: absolute; inset: 0; }
+        .amb-cv-stage { position: absolute; left: 0; top: 0; width: 760px; height: 427.5px; transform-origin: 0 0; }
+        .amb-cv-layer { position: absolute; }
+        .amb-cv img, .amb-cv video { display: block; }
+        .cv-layer-inner { box-sizing: border-box; }
+        .cv-layer-text {
+            width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+            text-align: center; padding: 4px; word-break: break-word; font-weight: 700;
+        }
+        .cv-layer-widget {
+            width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.55); color: white; font-size: 0.75rem; gap: 4px; text-align: center;
+            box-sizing: border-box;
+        }
+        .cv-clock-date { font-size: 0.42em; color: #d8d8d8; margin-top: 3px; font-weight: 400; }
+        .cv-queue-widget { padding: 8px 10px; overflow: hidden; }
+        .cv-queue-title { font-weight: 700; font-size: 1em; margin-bottom: 2px; }
+        .cv-queue-row { display: flex; align-items: center; gap: 0.5em; margin-top: 0.45em; width: 100%; min-width: 0; }
+        .cv-queue-row img, .cv-queue-art { width: 2.4em; height: 2.4em; border-radius: 4px; object-fit: cover; flex-shrink: 0; background: #333; }
+        .cv-queue-text { min-width: 0; }
+        .cv-queue-song { font-weight: 700; font-size: 0.8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cv-queue-artist { font-size: 0.65em; color: #d0d0d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cv-queue-empty { font-size: 0.7em; color: #d0d0d0; margin-top: 0.4em; }
+        .cv-shape-el { width: 100%; height: 100%; }
 
         /* ---------- Ambient widget slides: clock, live queue, ad ---------- */
         .amb-clock {
@@ -592,6 +619,8 @@
 
         const EVENT_SLUG = location.pathname.split('/')[2] || '';
         function eventUrl(p) { return `/e/${EVENT_SLUG}${p}`; }
+        // Opened by the scheduler's visuals editor to show one item exactly as this screen would (see previewInit)
+        const PREVIEW_MODE = new URLSearchParams(location.search).has('preview');
 
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
@@ -602,6 +631,7 @@
 
 
         function safeImageUrl(url) {
+            if (PREVIEW_MODE && typeof url === 'string' && /^data:image\/svg\+xml/i.test(url)) return url;   // model-track artwork
             return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : '';
         }
 
@@ -985,6 +1015,21 @@
 
             const renderList = () => applyQueueList(el.querySelector('#amb-qv-list'), requests, upcoming);
 
+            // Preview only: with nothing queued and nothing playing, show model tracks
+            const applySample = () => {
+                const s = previewSample();
+                requests = s.requests;
+                upcoming = s.np.upcoming;
+                const card = el.querySelector('#amb-qv-now-playing');
+                if (card) {
+                    card.style.display = 'flex';
+                    el.querySelector('#amb-qv-artwork').setAttribute('src', safeImageUrl(s.np.artwork));
+                    el.querySelector('#amb-qv-np-title').innerText = s.np.title;
+                    el.querySelector('#amb-qv-np-artist').innerText = s.np.artist;
+                }
+                tracker.update(s.np);
+            };
+
             // Paint instantly from what the main board last fetched, so the queue
             // slide is never an empty shell while its own fetch is in flight.
             const paintCached = () => {
@@ -1009,6 +1054,7 @@
                     }
                     tracker.update(np);
                 }
+                if (PREVIEW_MODE && requests.length === 0 && !(np && np.connected && np.title)) applySample();
                 renderList();
             };
             paintCached();
@@ -1052,6 +1098,7 @@
                             tracker.clear();
                         }
                     }
+                    if (PREVIEW_MODE && requests.length === 0 && el.querySelector('#amb-qv-now-playing').style.display === 'none') applySample();
                     renderList();
                 } catch (e) { /* keep showing whatever's already there */ }
             };
@@ -1062,6 +1109,171 @@
                 clearInterval(intervalId);
                 tracker.dispose();
             };
+        }
+
+        /* =========================================================
+           Custom Visual slides (layered compositions from the scheduler's Custom Visual editor)
+           Laid out on the editor's 760-wide canvas and scaled to fit the screen, so a layer's
+           position, size and text size match what was designed. Clock, countdown and queue
+           layers stay live.
+           ========================================================= */
+        const CV_REF_W = 760, CV_REF_H = 427.5;
+        function cvHexToRgba(hex, pct) {
+            const h = (hex || '#000000').replace('#', '');
+            const r = parseInt(h.substring(0, 2), 16) || 0;
+            const g = parseInt(h.substring(2, 4), 16) || 0;
+            const b = parseInt(h.substring(4, 6), 16) || 0;
+            return `rgba(${r},${g},${b},${(pct != null ? pct : 100) / 100})`;
+        }
+        function cvFormatCountdown(ms) {
+            const totalSec = Math.floor(ms / 1000);
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const s = totalSec % 60;
+            const pad = n => String(n).padStart(2, '0');
+            return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+        }
+        function cvLayerOuterStyle(l) {
+            const transforms = [];
+            if (l.rotation) transforms.push(`rotate(${l.rotation}deg)`);
+            if (l.flipH) transforms.push('scaleX(-1)');
+            if (l.flipV) transforms.push('scaleY(-1)');
+            const transform = transforms.length ? transforms.join(' ') : 'none';
+            return `left:${l.x}%; top:${l.y}%; width:${l.width}%; height:${l.height}%; opacity:${(l.opacity != null ? l.opacity : 100) / 100}; transform:${transform};`;
+        }
+        function cvLayerInnerStyle(l) {
+            let radius = '0';
+            if (l.type === 'photo' || l.type === 'video') {
+                radius = l.borderRadius ? `${l.borderRadius}%` : '0';
+            } else if (l.type === 'shape') {
+                radius = l.shapeType === 'circle' ? '50%' : (l.borderRadius ? `${l.borderRadius}%` : '0');
+            }
+            const border = (l.type === 'photo' || l.type === 'video') && l.borderWidth
+                ? `${l.borderWidth}px solid ${l.borderColor || '#ffffff'}`
+                : 'none';
+            return `width:100%; height:100%; overflow:hidden; border-radius:${radius}; border:${border};`;
+        }
+        // Next songs for a queue layer: the guest requests first, then Spotify's own upcoming tracks.
+        function cvQueueRows(max) {
+            const reqs = (lastKioskData && lastKioskData.queue) || [];
+            const ups = (lastNpData && lastNpData.connected && lastNpData.title && lastNpData.upcoming) || [];
+            return buildQueueRows(reqs, ups).slice(0, max);
+        }
+        function cvLayerContentHtml(layer) {
+            if (layer.type === 'photo' || layer.type === 'video') {
+                if (!layer.url) return `<div class="cv-layer-widget">Missing file</div>`;
+                const fit = layer.fit || 'cover';
+                const mediaTag = layer.type === 'video'
+                    ? `<video src="${escapeHtml(layer.url)}" muted loop autoplay playsinline style="width:100%; height:100%; object-fit:${fit}; display:block;"></video>`
+                    : `<img src="${escapeHtml(layer.url)}" alt="" style="width:100%; height:100%; object-fit:${fit}; display:block;">`;
+                const tint = layer.tintEnabled
+                    ? `<div style="position:absolute; inset:0; background:${escapeHtml(layer.tintColor || '#000000')}; opacity:${(layer.tintOpacity != null ? layer.tintOpacity : 40) / 100};"></div>`
+                    : '';
+                return `<div style="position:relative; width:100%; height:100%;">${mediaTag}${tint}</div>`;
+            }
+            if (layer.type === 'text') {
+                const align = layer.align === 'left' ? 'flex-start' : layer.align === 'right' ? 'flex-end' : 'center';
+                const textAlign = layer.align || 'center';
+                const weight = layer.bold ? 800 : 400;
+                const fontStyle = layer.italic ? 'italic' : 'normal';
+                const fontFamily = (layer.fontFamily && layer.fontFamily !== 'inherit') ? `'${layer.fontFamily}', sans-serif` : 'inherit';
+                const oc = escapeHtml(layer.outlineColor || '#000000');
+                const outlineShadow = layer.outline
+                    ? `-1.5px -1.5px 0 ${oc}, 1.5px -1.5px 0 ${oc}, -1.5px 1.5px 0 ${oc}, 1.5px 1.5px 0 ${oc}`
+                    : 'none';
+                const bgCss = layer.bgEnabled ? cvHexToRgba(layer.bgColor, layer.bgOpacity != null ? layer.bgOpacity : 60) : 'transparent';
+                return `<div class="cv-layer-text" style="justify-content:${align}; text-align:${textAlign}; font-size:${layer.fontSize || 28}px; font-weight:${weight}; font-style:${fontStyle}; font-family:${fontFamily}; color:${escapeHtml(layer.color || '#ffffff')}; text-shadow:${outlineShadow}; background:${bgCss};">${escapeHtml(layer.text || '')}</div>`;
+            }
+            if (layer.type === 'clock') {
+                const now = new Date();
+                const use24 = layer.format === '24h';
+                const timeStr = now.toLocaleTimeString([], {
+                    hour: use24 ? '2-digit' : 'numeric', minute: '2-digit',
+                    second: layer.showSeconds ? '2-digit' : undefined, hour12: !use24
+                });
+                const dateStr = layer.showDate !== false
+                    ? `<div class="cv-clock-date">${now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</div>`
+                    : '';
+                return `<div class="cv-layer-widget" style="flex-direction:column; font-size:${layer.fontSize || 28}px; color:${escapeHtml(layer.color || '#ffffff')};">${timeStr}${dateStr}</div>`;
+            }
+            if (layer.type === 'queue') {
+                const title = escapeHtml(layer.title || 'Up Next');
+                const rows = cvQueueRows(layer.maxItems || 3);
+                const showArt = layer.showArtwork !== false;
+                const rowsHtml = rows.length === 0
+                    ? '<div class="cv-queue-empty">Nothing queued right now</div>'
+                    : rows.map(r => {
+                        const art = safeImageUrl(r.artwork);
+                        return `<div class="cv-queue-row">${showArt ? (art ? `<img src="${escapeHtml(art)}" alt="">` : '<div class="cv-queue-art"></div>') : ''}<div class="cv-queue-text"><div class="cv-queue-song">${escapeHtml(r.title)}</div><div class="cv-queue-artist">${escapeHtml(r.artist)}</div></div></div>`;
+                    }).join('');
+                return `<div class="cv-layer-widget cv-queue-widget" style="flex-direction:column; align-items:flex-start; justify-content:flex-start; text-align:left; font-size:${layer.fontSize || 16}px; color:${escapeHtml(layer.color || '#ffffff')};"><div class="cv-queue-title">${title}</div>${rowsHtml}</div>`;
+            }
+            if (layer.type === 'countdown') {
+                let display = '--:--:--';
+                if (layer.targetDateTime) {
+                    const target = new Date(layer.targetDateTime);
+                    if (!isNaN(target.getTime())) {
+                        const diffMs = target.getTime() - Date.now();
+                        display = diffMs > 0 ? cvFormatCountdown(diffMs) : '00:00:00';
+                    }
+                }
+                return `<div class="cv-layer-widget" style="flex-direction:column; font-size:${layer.fontSize || 32}px; color:${escapeHtml(layer.color || '#ffffff')};">${layer.label ? `<div class="cv-clock-date">${escapeHtml(layer.label)}</div>` : ''}<div>${display}</div></div>`;
+            }
+            if (layer.type === 'shape') {
+                const shapeType = layer.shapeType || 'rectangle';
+                if (shapeType === 'line') {
+                    return `<div style="width:100%; height:100%; display:flex; align-items:center;"><div style="width:100%; height:${Math.max(1, layer.thickness || 6)}px; background:${escapeHtml(layer.color || '#1DB954')};"></div></div>`;
+                }
+                return `<div class="cv-shape-el" style="background:${escapeHtml(layer.color || '#1DB954')};"></div>`;
+            }
+            return '';
+        }
+        function cvBackgroundHtml(bg) {
+            if (bg.type === 'color') {
+                return `<div style="position:absolute; inset:0; background:${escapeHtml(bg.color || '#000000')};"></div>`;
+            }
+            if (bg.type === 'gradient') {
+                return `<div style="position:absolute; inset:0; background:linear-gradient(${bg.angle != null ? bg.angle : 135}deg, ${escapeHtml(bg.color1 || '#1DB954')}, ${escapeHtml(bg.color2 || '#121212')});"></div>`;
+            }
+            if (!bg.url) return `<div style="position:absolute; inset:0; background:#000;"></div>`;
+            const mediaTag = bg.type === 'video'
+                ? `<video src="${escapeHtml(bg.url)}" muted loop autoplay playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:${bg.fit || 'cover'};"></video>`
+                : `<img src="${escapeHtml(bg.url)}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:${bg.fit || 'cover'};">`;
+            const dim = bg.dimEnabled
+                ? `<div style="position:absolute; inset:0; background:${escapeHtml(bg.dimColor || '#000000')}; opacity:${(bg.dimOpacity != null ? bg.dimOpacity : 40) / 100};"></div>`
+                : '';
+            return `${mediaTag}${dim}`;
+        }
+        function renderCustomVisualInto(el, item) {
+            const layers = Array.isArray(item.layers) ? item.layers : [];
+            const bg = item.background || { type: 'color', color: '#000000' };
+            el.innerHTML = `<div class="amb-cv"><div class="amb-cv-bg">${cvBackgroundHtml(bg)}</div><div class="amb-cv-stage">${
+                layers.map((l, i) => `<div class="amb-cv-layer" data-i="${i}" style="${cvLayerOuterStyle(l)}"><div class="cv-layer-inner" style="${cvLayerInnerStyle(l)}">${cvLayerContentHtml(l)}</div></div>`).join('')
+            }</div></div>`;
+            const stage = el.querySelector('.amb-cv-stage');
+            const fit = () => {
+                const W = el.clientWidth || window.innerWidth, H = el.clientHeight || window.innerHeight;
+                const s = Math.min(W / CV_REF_W, H / CV_REF_H);
+                stage.style.transform = `translate(${(W - CV_REF_W * s) / 2}px, ${(H - CV_REF_H * s) / 2}px) scale(${s})`;
+            };
+            fit();
+            window.addEventListener('resize', fit);
+            // Keep the live layers (clock, countdown, queue) current without touching the rest
+            const live = [];
+            layers.forEach((l, i) => { if (l.type === 'clock' || l.type === 'countdown' || l.type === 'queue') live.push([i, l]); });
+            const lastHtml = new Map();
+            let timer = null;
+            if (live.length) {
+                timer = setInterval(() => {
+                    for (const [i, l] of live) {
+                        const inner = stage.querySelector(`.amb-cv-layer[data-i="${i}"] > .cv-layer-inner`);
+                        if (!inner) continue;
+                        const html = cvLayerContentHtml(l);
+                        if (lastHtml.get(i) !== html) { lastHtml.set(i, html); inner.innerHTML = html; }
+                    }
+                }, 1000);
+            }
+            return () => { window.removeEventListener('resize', fit); if (timer) clearInterval(timer); };
         }
 
         function renderAdInto(el, item) {
@@ -1101,6 +1313,8 @@
                 slideCleanup = renderQueueInto(incomingEl);
             } else if (item.type === 'ad') {
                 renderAdInto(incomingEl, item);
+            } else if (item.type === 'customVisual') {
+                slideCleanup = renderCustomVisualInto(incomingEl, item);
             } else if (item.type === 'custom') {
                 incomingEl.innerHTML = `<div class="amb-custom" style="filter:brightness(${item.brightness || 100}%);"><div class="amb-custom-text">${escapeHtml(item.text || '')}</div></div>`;
             }
@@ -1219,6 +1433,106 @@
                 ambientPrefetch = { data, at: Date.now() };
                 applyAmbientData(data, false);
             } catch (e) { /* keep showing whatever's already on screen */ }
+        }
+
+        /* =========================================================
+           Preview mode (?preview=1)
+           The scheduler's visuals editor loads this very page in a frame and sends it one item
+           at a time, so the preview is the real display code, not a lookalike. Nothing here
+           reports back to the server or counts as a screen being on. When the event has nothing
+           queued and nothing playing, the queue slides show model tracks instead of an empty board.
+           ========================================================= */
+        const previewT0 = Date.now();
+        function previewArt(c1, c2) {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/></svg>`;
+            return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+        }
+        function previewSample() {
+            const mk = (n, title, artist, c1, c2) => ({ id: 'pv-' + n, title, artist, artwork: previewArt(c1, c2) });
+            const requests = [
+                mk(1, 'Blinding Lights', 'The Weeknd', '#ff4d6d', '#7b2cbf'),
+                mk(2, 'Levitating', 'Dua Lipa', '#4cc9f0', '#4361ee'),
+                mk(3, 'As It Was', 'Harry Styles', '#f9c74f', '#f3722c'),
+                mk(4, 'Flowers', 'Miley Cyrus', '#90be6d', '#277da1'),
+                mk(5, 'Espresso', 'Sabrina Carpenter', '#f8961e', '#9d4edd')
+            ];
+            const upcoming = [
+                mk(6, 'Shape of You', 'Ed Sheeran', '#06d6a0', '#118ab2'),
+                mk(7, 'Uptown Funk', 'Mark Ronson, Bruno Mars', '#ef476f', '#ffd166')
+            ];
+            const dur = 203000;
+            const now = Date.now();
+            const np = {
+                connected: true, isPlaying: true, trackId: 'pv-now', title: 'Dance The Night', artist: 'Dua Lipa',
+                artwork: previewArt('#e5383b', '#660708'), durationMs: dur,
+                progressMs: 41000 + ((now - previewT0) % (dur - 45000)),
+                progressCapturedAt: now, serverNow: now, upcoming
+            };
+            return { requests, np };
+        }
+        // Keeps the shared queue data fresh for the Custom Visual queue layer (the main page's
+        // pollers are switched off in preview mode).
+        async function previewRefreshData() {
+            let kiosk = null, np = null;
+            try { const r = await fetch(eventUrl('/kiosk-data')); if (r.ok) kiosk = await r.json(); } catch (e) { /* ignore */ }
+            try { const r = await fetch(eventUrl('/api/now-playing')); if (r.ok) np = await r.json(); } catch (e) { /* ignore */ }
+            const hasReqs = !!(kiosk && kiosk.queue && kiosk.queue.length);
+            const hasNp = !!(np && np.connected && np.title);
+            if (!hasReqs && !hasNp) {
+                const s = previewSample();
+                kiosk = { ...(kiosk || {}), queue: s.requests };
+                np = s.np;
+            }
+            if (kiosk) lastKioskData = kiosk;
+            if (np) lastNpData = np;
+        }
+        // opts.mode 'play' = the scheduler is playing the lineup: crossfade in like the real screen does,
+        // and let a video play through once, telling the scheduler when it ends so it can move on.
+        // Otherwise (a single item picked in the editor): cut straight to it; a video plays its first 5s on a loop.
+        function previewShowItem(item, opts) {
+            const play = !!(opts && opts.mode === 'play');
+            clearAmbientAdvanceTimer();
+            clearSlideCleanup();
+            if (!play) { layerEl('a').innerHTML = ''; layerEl('b').innerHTML = ''; }
+            if (!item) { ambientItems = []; showView('none'); return; }
+            ambientItems = [item];
+            ambientIndex = 0;
+            ambientRuleId = 'preview';
+            showView('ambient');
+            const outgoing = activeLayer;
+            renderAmbientSlide(!play);
+            if (play && activeLayer !== outgoing) {
+                // once the crossfade has finished, empty the layer that faded out so its video/timers stop
+                setTimeout(() => { if (activeLayer !== outgoing) layerEl(outgoing).innerHTML = ''; }, 1500);
+            }
+            if (item.type === 'video') {
+                const v = layerEl(activeLayer).querySelector('video');
+                if (!v) return;
+                if (play) {
+                    if (!opts.single) {
+                        v.loop = false;
+                        const done = () => { try { parent.postMessage({ type: 'cuelistr-preview-video-ended', token: opts.token }, location.origin); } catch (e) { /* not framed */ } };
+                        v.addEventListener('ended', done);
+                        v.addEventListener('error', done);
+                    }
+                } else {
+                    v.loop = false;
+                    const restart = () => { v.currentTime = 0; const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); };
+                    v.addEventListener('timeupdate', () => { if (v.currentTime >= 5) restart(); });
+                    v.addEventListener('ended', restart);
+                }
+            }
+        }
+        function previewInit() {
+            window.addEventListener('message', (e) => {
+                if (e.origin !== location.origin) return;
+                const d = e.data;
+                if (!d || d.type !== 'cuelistr-preview-item') return;
+                previewShowItem(d.item || null, { mode: d.mode, token: d.token, single: !!d.single });
+            });
+            previewRefreshData();
+            setInterval(previewRefreshData, 5000);
+            try { parent.postMessage({ type: 'cuelistr-preview-ready' }, location.origin); } catch (e) { /* not framed */ }
         }
 
         /* =========================================================
@@ -1889,7 +2203,7 @@
             const delay = Math.min(2000 * ytApiLoadAttempts, 15000);
             setTimeout(loadYouTubeApi, delay);
         }
-        loadYouTubeApi();
+        if (!PREVIEW_MODE) loadYouTubeApi();
 
         // If a video was already waiting on this slot (either it's the
         // active slot's video, still loading when the player wasn't ready
@@ -2019,6 +2333,7 @@
         // Reports what the YouTube player actually did (see player-event route in server.js).
         // Add ?mvdebug=1 to this page's URL to also see it on screen.
         function reportPlayerEvent(kind, detail, videoId, trackId) {
+            if (PREVIEW_MODE) return;
             const vid = videoId || currentVideoId || pendingVideoId || '';
             const tid = trackId || currentVideoTrackId || pendingTrackId || '';
             if (/[?&]mvdebug=1/.test(location.search)) {
@@ -3357,6 +3672,7 @@
         const kar = { on: false, clock: null, meta: null, key: null, lines: null, status: 'idle', paint: null, words: null };
 
         async function karPoll() {
+            if (PREVIEW_MODE) return;
             try {
                 const res = await fetch(eventUrl('/api/karaoke'));
                 if (!res.ok) return;
@@ -3565,16 +3881,21 @@
         // then fails to load or reveal in time, stopMusicVideo() calls
         // pollAmbientVisuals() itself right away - no need to wait on
         // this. Every poll after this first one behaves exactly as before.
-        reportPlayerEvent('display_loaded', 'visuals page build 2026-10-06-trace');
-        pollQueueBoard();
-        pollNowPlaying();
-        pollMusicVideo().then(() => {
-            if (!musicVideoActive) pollAmbientVisuals();
-        });
-        setInterval(pollAmbientVisuals, 8000);
-        setInterval(pollQueueBoard, 8000);
-        setInterval(pollNowPlaying, 4000);
-        setInterval(pollMusicVideo, 1000);
+        if (PREVIEW_MODE) {
+            // Framed by the scheduler: render only what it sends, and stay silent toward the server
+            previewInit();
+        } else {
+            reportPlayerEvent('display_loaded', 'visuals page build 2026-10-06-trace');
+            pollQueueBoard();
+            pollNowPlaying();
+            pollMusicVideo().then(() => {
+                if (!musicVideoActive) pollAmbientVisuals();
+            });
+            setInterval(pollAmbientVisuals, 8000);
+            setInterval(pollQueueBoard, 8000);
+            setInterval(pollNowPlaying, 4000);
+            setInterval(pollMusicVideo, 1000);
+        }
     </script>
 
     <!-- Clock: Admin -> Settings -> Screen Controls -> Show Time. Top-left, 12-hour, hidden while a music video is on screen. -->
