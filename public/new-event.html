@@ -4,10 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="/layout.css">
-    <!-- Fonts: Familjen Grotesk (headings) + Khula (body), self-hosted - see /assets/fonts/fonts.css -->
-    <link rel="preload" href="/assets/fonts/familjen-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/assets/fonts/khula-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/assets/fonts/fonts.css">
     <link rel="icon" type="image/svg+xml" href="/assets/cuelistr-icon.svg">
     <link rel="icon" type="image/png" href="/assets/favicon.png">
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -32,7 +28,7 @@
         body {
             background-color: var(--spotify-black);
             color: white;
-            font-family: var(--font-body, 'Khula', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
             margin: 0;
             padding: var(--page-pad, 25px);
             box-sizing: border-box;
@@ -42,7 +38,7 @@
             justify-content: center;
         }
         .wrap { width: 100%; max-width: 460px; }
-        h1 { font-size: 1.9rem; font-weight: 800; letter-spacing: 0; margin: 0 0 6px 0; text-align: center; }
+        h1 { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.5px; margin: 0 0 6px 0; text-align: center; }
         .subtitle { color: #a7a7a7; text-align: center; margin: 0 0 28px 0; font-size: 0.95rem; }
 
         .card {
@@ -233,13 +229,6 @@
         #account-gate-overlay .card { max-width: 380px; width: 100%; margin: 0; }
         #account-gate-overlay h1 { font-size: 1.6rem; margin: 0 0 6px 0; text-align: center; }
         #account-gate-overlay .subtitle { text-align: center; margin: 0 0 24px 0; }
-    
-        /* --- Typography: Familjen Grotesk = headings / titles, Khula = everything else
-           (fonts: /assets/fonts/fonts.css). Form controls don't inherit the page font on
-           their own, and Khula's built-in line height is tall, so both are pinned here. --- */
-        body { line-height: 1.3; }
-        button, input, select, textarea { font-family: inherit; line-height: 1.3; }
-        h1, h2, h3, h4 { font-family: var(--font-display, 'Familjen Grotesk', sans-serif); letter-spacing: 0; }
     </style>
 </head>
 <body>
