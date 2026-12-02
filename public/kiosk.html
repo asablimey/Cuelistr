@@ -9,10 +9,9 @@
     <link rel="manifest" href="/manifest-kiosk.webmanifest">
     <meta name="theme-color" content="#121212">
     <script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); }); }</script>
-    <!-- Fonts: Familjen Grotesk (headings) + Khula (body), self-hosted - see /assets/fonts/fonts.css -->
-    <link rel="preload" href="/assets/fonts/familjen-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/assets/fonts/khula-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/assets/fonts/fonts.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Khula:wght@600&display=swap">
     <title>Cuelistr Kiosk</title>
     <style>
         /* No blue tap/click highlight on buttons (keyboard focus rings are kept for accessibility) */
@@ -44,7 +43,7 @@
         body {
             background-color: var(--spotify-black);
             color: var(--text);
-            font-family: var(--font-body, 'Khula', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             margin: 0;
             padding: 16px;
             box-sizing: border-box;
@@ -102,9 +101,8 @@
         h1 {
             margin: 0;
             font-size: 1.8rem;
-            font-weight: 700;
-            font-family: var(--font-display, 'Familjen Grotesk', sans-serif);
-            letter-spacing: 0;
+            font-weight: 600;
+            font-family: 'Khula', sans-serif;
             flex: 1 1 auto;
             min-width: 0;
             overflow: hidden;
@@ -707,7 +705,7 @@
             flex-direction: column; align-items: center; justify-content: space-between;
             padding: calc(3.5vh + env(safe-area-inset-top, 0px)) 5vw calc(3.5vh + env(safe-area-inset-bottom, 0px));
             color: #fff; cursor: pointer; text-align: center;
-            font-family: var(--font-body, 'Khula', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background:
                 radial-gradient(120% 80% at 50% 0%, #0b6b30 0%, rgba(11,107,48,0) 60%),
                 linear-gradient(165deg, #0f8f40 0%, #1DB954 45%, #7fe3a6 78%, #e9fff1 100%);
@@ -734,7 +732,7 @@
 
         #screensaver .ss-top, #screensaver .ss-qr-wrap, #screensaver .ss-card { position: relative; z-index: 1; }
         #screensaver .ss-top { max-width: 92vw; }
-        #screensaver .ss-event { font-family: var(--font-display, 'Familjen Grotesk', sans-serif); font-size: clamp(1.8rem, 5.2vh, 3.6rem); font-weight: 700; line-height: 1.1; letter-spacing: 0; text-shadow: 0 2px 14px rgba(0,50,20,0.55); overflow-wrap: anywhere; }
+        #screensaver .ss-event { font-size: clamp(1.8rem, 5.2vh, 3.6rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; text-shadow: 0 2px 14px rgba(0,50,20,0.55); overflow-wrap: anywhere; }
         #screensaver .ss-venue { margin-top: 0.4vh; font-size: clamp(1rem, 2.6vh, 1.8rem); font-weight: 600; opacity: 0.92; text-shadow: 0 1px 8px rgba(0,50,20,0.55); }
         #screensaver .ss-venue:empty { display: none; }
         #screensaver .ss-qr-wrap {
@@ -757,17 +755,10 @@
         #screensaver .ss-artist { font-size: clamp(0.85rem, 2vh, 1.3rem); color: #c8c8c8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         #screensaver .ss-bar { height: 5px; margin-top: 10px; background: rgba(255,255,255,0.18); border-radius: 3px; overflow: hidden; }
         #screensaver .ss-fill { height: 100%; width: 0; background: var(--spotify-green); border-radius: 3px; transition: none; }
-    
-        /* --- Typography: Familjen Grotesk = headings / titles, Khula = everything else
-           (fonts: /assets/fonts/fonts.css). Form controls don't inherit the page font on
-           their own, and Khula's built-in line height is tall, so both are pinned here. --- */
-        body { line-height: 1.3; }
-        button, input, select, textarea { font-family: inherit; line-height: 1.3; }
-        h1, h2, h3, h4, .modal-title, .section-title, .venue-list-item-name, .venue-popup-name { font-family: var(--font-display, 'Familjen Grotesk', sans-serif); letter-spacing: 0; }
     </style>
     <style>
         /* Rotate message: shown only in the orientation this page does not support */
-        .rotate-lock { position: fixed; inset: 0; background: #000; color: #fff; z-index: 2147483647; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 30px; font-family: var(--font-body, 'Khula', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif); }
+        .rotate-lock { position: fixed; inset: 0; background: #000; color: #fff; z-index: 2147483647; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 30px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         .rotate-lock svg { width: 110px; height: 110px; fill: var(--spotify-green, #1DB954); }
         .rotate-lock h2 { margin: 0; font-size: 1.6rem; }
         .rotate-lock p { margin: 0; color: #a7a7a7; }
@@ -1510,7 +1501,7 @@
 
     <!-- Venue code box (small grey box, top right): appears when a guest taps "Display Code". Only active when this
          page was opened from the admin dashboard (the link carries ?screen=KEY). -->
-    <div id="venue-code-screen" style="display:none; position:fixed; top:16px; right:16px; z-index:100000; background:rgba(58,58,58,0.95); color:#fff; border-radius:12px; padding:10px 16px 12px 16px; text-align:center; box-shadow:0 4px 16px rgba(0,0,0,0.4); font-family:var(--font-body);">
+    <div id="venue-code-screen" style="display:none; position:fixed; top:16px; right:16px; z-index:100000; background:rgba(58,58,58,0.95); color:#fff; border-radius:12px; padding:10px 16px 12px 16px; text-align:center; box-shadow:0 4px 16px rgba(0,0,0,0.4); font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
         <div style="font-size:0.7rem; letter-spacing:0.12em; text-transform:uppercase; color:#bdbdbd;">Venue Code</div>
         <div id="venue-code-screen-digits" style="font-size:1.9rem; font-weight:800; letter-spacing:0.18em; padding-left:0.18em; font-variant-numeric:tabular-nums; line-height:1.2;">------</div>
         <div id="venue-code-screen-timer" style="font-size:0.7rem; color:#bdbdbd; margin-top:2px;"></div>
@@ -1560,7 +1551,7 @@
                 return;
             }
             var css = document.createElement('style');
-            css.textContent = '#kiosk-picker{position:fixed;inset:0;z-index:100001;background:#121212;color:#fff;display:flex;flex-direction:column;align-items:center;padding:0 24px 24px;overflow-y:auto;font-family:var(--font-body)}' +
+            css.textContent = '#kiosk-picker{position:fixed;inset:0;z-index:100001;background:#121212;color:#fff;display:flex;flex-direction:column;align-items:center;padding:0 24px 24px;overflow-y:auto;font-family:-apple-system,BlinkMacSystemFont,sans-serif}' +
                 '#kiosk-picker .kp-head{position:sticky;top:0;z-index:2;width:100%;background:#121212;text-align:center;padding:24px 0 4px;display:flex;flex-direction:column;align-items:center}' +
                 '#kiosk-picker h2{margin:12px 0 6px}#kiosk-picker p{color:#a7a7a7;margin:0 0 16px}' +
                 '#kiosk-picker input{width:100%;max-width:460px;padding:12px 14px;border-radius:8px;border:1px solid #333;background:#242424;color:#fff;font-size:1rem;margin-bottom:12px;box-sizing:border-box}' +
