@@ -540,9 +540,16 @@ function extractSpotifyPlaylistId(input) {
 // from the new one. This is what "kill the old playlist's up-next and
 // switch" actually requires; there's no way to just clear Spotify's
 // auto-generated queue without starting new context playback.
-async function switchDjPlaylist(event, playlistUri) {
+async function switchDjPlaylist(event, playlistUri, opts = {}) {
     const token = await getDjAccessToken(event);
     if (!token) return { success: false, error: 'Admin Spotify account is not connected yet.' };
+
+    // Scheduled switch to a "shuffle on switch" playlist: shuffle has to be on BEFORE the
+    // playlist starts, otherwise it always opens on its first song. Normally already done
+    // ahead of time (primeSchedulerShuffle); this covers the cases where it wasn't.
+    if (opts.shuffle && schedulerShufflePrimed.get(event.slug) !== playlistUri) {
+        await spotifyPlayerCommand(event, 'PUT', '/shuffle', '?state=true', { skipSync: true });
+    }
 
     const playlistId = extractSpotifyPlaylistId(playlistUri);
     if (!playlistId) return { success: false, error: 'Could not parse a playlist ID from that link.' };
@@ -2699,6 +2706,26 @@ function clearSchedulerBoundaryWatch(slug) {
     schedulerBoundaryWatch.delete(slug);
 }
 
+// slug -> playlist uri whose "shuffle on switch" has already been applied to Spotify, so the
+// shuffle call happens once, ahead of the switch, instead of delaying the switch itself.
+const schedulerShufflePrimed = new Map();
+const schedulerShuffleInFlight = new Set();
+// Turns Spotify's shuffle on while the last song(s) of the old playlist are still playing, so the
+// new playlist starts on a random song the moment the switch fires. Runs at most once per pending
+// switch; a failure just leaves it for switchDjPlaylist to retry at switch time.
+async function primeSchedulerShuffle(event) {
+    const rt = event.schedulerRuntime;
+    const uri = rt.pendingSwitchUri;
+    if (!uri || !rt.pendingSwitchShuffle) return;
+    if (schedulerShufflePrimed.get(event.slug) === uri || schedulerShuffleInFlight.has(event.slug)) return;
+    schedulerShuffleInFlight.add(event.slug);
+    try {
+        const r = await spotifyPlayerCommand(event, 'PUT', '/shuffle', '?state=true', { skipSync: true });
+        if (r.success) schedulerShufflePrimed.set(event.slug, uri);
+    } catch (e) { /* retried at switch time */ }
+    finally { schedulerShuffleInFlight.delete(event.slug); }
+}
+
 // Drops any switch the scheduler currently has queued up, without touching
 // what's actually playing right now. Needed anywhere something else can
 // make the scheduler's queued plan stale or unwanted:
@@ -2711,6 +2738,8 @@ function cancelPendingSchedulerSwitch(event) {
     clearSchedulerBoundaryWatch(event.slug);
     event.schedulerRuntime.pendingSwitchUri = null;
     event.schedulerRuntime.pendingSwitchLabel = null;
+    event.schedulerRuntime.pendingSwitchShuffle = false;
+    schedulerShufflePrimed.delete(event.slug);
 }
 
 // Actually performs the held-pending playlist switch, if one is still due
@@ -2730,7 +2759,7 @@ async function fireScheduledSwitch(event) {
     sw.inFlight = true;
     let result;
     try {
-        result = await switchDjPlaylist(event, uri);
+        result = await switchDjPlaylist(event, uri, { shuffle: !!rt0.pendingSwitchShuffle });
     } finally {
         sw.inFlight = false;
     }
@@ -2739,6 +2768,8 @@ async function fireScheduledSwitch(event) {
         event.systemConfigs.lastSwitchedPlaylist = uri;
         event.schedulerRuntime.pendingSwitchUri = null;
         event.schedulerRuntime.pendingSwitchLabel = null;
+        event.schedulerRuntime.pendingSwitchShuffle = false;
+        schedulerShufflePrimed.delete(event.slug);
         clearSchedulerBoundaryWatch(event.slug);
         schedulerCrossfadeHold.delete(event.slug);
         events.scheduleSave(event.slug);
@@ -2824,6 +2855,8 @@ async function tickMusicScheduler(event) {
             } else if (playlist && playlist.uri) {
                 event.schedulerRuntime.pendingSwitchUri = playlist.uri;
                 event.schedulerRuntime.pendingSwitchLabel = playlist.label;
+                event.schedulerRuntime.pendingSwitchShuffle = playlist.shuffle === true;
+                schedulerShufflePrimed.delete(event.slug);
                 console.log(`[SCHEDULER] (${event.slug}) "${currentRule.id}" now active - queued handoff to "${playlist.label}".`);
             }
         } else {
@@ -2837,6 +2870,8 @@ async function tickMusicScheduler(event) {
             if (fallbackUri && !playlistIsAlreadyPlaying(event, fallbackUri)) {
                 event.schedulerRuntime.pendingSwitchUri = fallbackUri;
                 event.schedulerRuntime.pendingSwitchLabel = 'Fallback Playlist';
+                event.schedulerRuntime.pendingSwitchShuffle = false;
+                schedulerShufflePrimed.delete(event.slug);
                 console.log(`[SCHEDULER] (${event.slug}) No rule covers this time - queued handoff back to the Fallback Playlist.`);
             }
         }
@@ -2862,6 +2897,9 @@ async function tickMusicScheduler(event) {
         }
         return;
     }
+
+    // Get shuffle switched on ahead of the handoff (no-op unless this playlist has it set).
+    primeSchedulerShuffle(event).catch(() => {});
 
     // Nothing playing at all (e.g. paused, or no device) - nothing to wait
     // for, switch right away.
@@ -5679,7 +5717,7 @@ app.post('/e/:slug/api/admin/scheduler', (req, res) => {
         const id = extractSpotifyPlaylistId(uriRaw);
         if (!label || !id) return null;
         const type = p.type === 'karaoke' ? 'karaoke' : 'crowddj';
-        return { id: typeof p.id === 'string' && p.id ? p.id : crypto.randomUUID(), label, uri: uriRaw, type };
+        return { id: typeof p.id === 'string' && p.id ? p.id : crypto.randomUUID(), label, uri: uriRaw, type, shuffle: p.shuffle === true };
     }).filter(Boolean).slice(0, 50) : event.musicScheduler.playlists;
 
     const validDays = new Set([0, 1, 2, 3, 4, 5, 6]);
