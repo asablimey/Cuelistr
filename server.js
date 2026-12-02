@@ -205,7 +205,7 @@ app.set('trust proxy', 1);
 app.use(express.json());
 
 // Keep private/app pages out of Google (the public guest pages stay indexable)
-const NOINDEX_PATH = /^\/(?:(?:admin|manager|kiosk|master|new|new-event|scheduler|reset-password|visuals|landing)(?:\.html)?|e\/[^/]+\/(?:admin|manager|kiosk|visuals))(?:\/|$)/;
+const NOINDEX_PATH = /^\/(?:(?:admin|manager|kiosk|master|new|new-event|scheduler|reset-password|reset|visuals|landing)(?:\.html)?|e\/[^/]+\/(?:admin|manager|kiosk|visuals))(?:\/|$)/;
 app.use((req, res, next) => {
     if (NOINDEX_PATH.test(req.path)) res.set('X-Robots-Tag', 'noindex, nofollow');
     next();
@@ -355,7 +355,7 @@ const BREVO_FROM_NAME = process.env.BREVO_FROM_NAME || 'Cuelistr';
 // Branded HTML for the reset email. Table layout + inline styles only, because email clients ignore most CSS.
 function buildResetEmailHtml(resetUrl) {
     const origin = (() => { try { return new URL(resetUrl).origin; } catch (e) { return ''; } })();
-    const logo = origin ? `${origin}/assets/apple-touch-icon.png` : '';
+    const logo = origin ? `${origin}/assets/cuelistr-logo-email.png` : '';
     const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
     return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Reset your Cuelistr password</title></head>
@@ -364,8 +364,7 @@ function buildResetEmailHtml(resetUrl) {
   <tr><td align="center" style="padding:40px 16px;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:480px;">
       <tr><td align="center" style="padding-bottom:24px;font-family:${font};">
-        ${logo ? `<img src="${logo}" width="56" height="56" alt="" style="display:block;margin:0 auto 12px;border-radius:14px;border:0;">` : ''}
-        <div style="font-size:26px;font-weight:800;letter-spacing:-0.5px;color:#ffffff;">Cuelistr</div>
+        ${logo ? `<img src="${logo}" width="220" alt="Cuelistr" style="display:block;margin:0 auto;border:0;width:220px;max-width:100%;height:auto;">` : '<div style="font-size:26px;font-weight:800;color:#ffffff;">Cuelistr</div>'}
       </td></tr>
       <tr><td bgcolor="#181818" style="background-color:#181818;border:1px solid #282828;border-radius:16px;padding:36px 32px;font-family:${font};">
         <div style="font-size:22px;font-weight:700;color:#ffffff;margin:0 0 12px;">Reset your password</div>
@@ -375,7 +374,7 @@ function buildResetEmailHtml(resetUrl) {
             <a href="${resetUrl}" style="display:inline-block;padding:14px 36px;font-family:${font};font-size:16px;font-weight:700;color:#000000;text-decoration:none;border-radius:50px;">Set a new password</a>
           </td></tr>
         </table>
-        <div style="border-top:1px solid #282828;padding-top:20px;font-size:13px;line-height:1.6;color:#8a8a8a;">If the button doesn't work, paste this link into your browser:<br><a href="${resetUrl}" style="color:#1DB954;word-break:break-all;text-decoration:none;">${resetUrl}</a></div>
+        <div style="border-top:1px solid #282828;padding-top:20px;font-size:13px;line-height:1.6;color:#8a8a8a;">This link can only be used once.</div>
       </td></tr>
       <tr><td align="center" style="padding:24px 8px 0;font-family:${font};font-size:12px;line-height:1.6;color:#6a6a6a;">
         If this wasn't you, you can ignore this email. Your password hasn't changed.
@@ -3495,7 +3494,7 @@ app.post('/api/account/forgot-password', forgotPasswordLimiter, async (req, res)
         const token = await events.createPasswordResetToken(user.username);
         if (token) {
             const origin = `${req.protocol}://${req.get('host')}`;
-            const resetUrl = `${origin}/reset-password.html?username=${encodeURIComponent(user.username)}&token=${encodeURIComponent(token)}`;
+            const resetUrl = `${origin}/reset?u=${encodeURIComponent(user.username)}&t=${encodeURIComponent(token)}`;
             sendPasswordResetEmail(user.email, resetUrl).catch(err => console.error('[EMAIL] Unexpected send error:', err.message));
         } else {
             console.error(`[EMAIL] Forgot-password: could not create a reset token for "${user.username}" (database write failed), nothing sent.`);
@@ -7846,6 +7845,10 @@ thead{display:table-header-group}tr{page-break-inside:avoid}
     } catch (e) {
         res.status(500).type('text/plain').send('Could not load the video catalogue right now.');
     }
+});
+// Short link used in password reset emails
+app.get('/reset', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'reset-password.html'));
 });
 app.get(['/request', '/join', '/app', '/cuelistr'], (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
