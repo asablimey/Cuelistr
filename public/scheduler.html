@@ -563,12 +563,14 @@
         }
         .avm-lib-badge svg { width: 10px; height: 10px; fill: currentColor; margin-left: 1px; }
         .avm-lib-add {
-            position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
-            border: none; background: var(--spotify-green); color: #fff; font-family: inherit; font-size: 1.15rem;
-            font-weight: 700; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+            position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; padding: 0; border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.62); color: #fff; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s, border-color 0.15s, transform 0.15s;
         }
-        .avm-lib-add:hover { filter: brightness(1.12); }
+        .avm-lib-add svg { width: 12px; height: 12px; display: block; }
+        .avm-lib-add:hover { background: var(--spotify-green); border-color: var(--spotify-green); transform: scale(1.08); }
+        .avm-lib-add:focus-visible { outline: 2px solid var(--spotify-green); outline-offset: 2px; }
         .avm-lib-msg { grid-column: 1 / -1; color: var(--text-dim); font-size: 0.8rem; line-height: 1.45; padding: 16px 4px; text-align: center; }
         .avm-lib-widgets { flex-shrink: 0; border-top: 1px solid var(--border); padding-top: 14px; container-type: inline-size; }
         .avm-lib-widgets-label {
@@ -3915,7 +3917,7 @@
                 <div class="avm-lib-tile" draggable="true" ondragstart="avmLibDragStart(event, '${escapeHtml(m.id)}')" ondragend="avmLibDragEnd()" title="${escapeHtml(m.filename)} (drag onto the lineup, or press +)">
                     <img src="${escapeHtml(avmLibThumb(m))}" alt="" draggable="false" loading="lazy" onerror="this.style.visibility='hidden'">
                     ${m.type === 'video' ? '<span class="avm-lib-badge" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1 0.5v9l8-4.5z"/></svg></span>' : ''}
-                    <button type="button" class="avm-lib-add" onclick="addExistingMediaToModalBlock('${escapeHtml(m.id)}')" title="Add to the end of the lineup" aria-label="Add ${escapeHtml(m.filename)} to the lineup">+</button>
+                    <button type="button" class="avm-lib-add" onclick="addExistingMediaToModalBlock('${escapeHtml(m.id)}')" title="Add to the end of the lineup" aria-label="Add ${escapeHtml(m.filename)} to the lineup"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg></button>
                     <span class="avm-lib-name">${escapeHtml(m.filename)}</span>
                 </div>
             `).join('');
