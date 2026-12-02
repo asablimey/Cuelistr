@@ -322,7 +322,9 @@
 
         .day-track {
             position: relative; height: 64px; background: var(--card-bg); border-radius: 6px; flex-shrink: 0;
-            background-image: repeating-linear-gradient(to right, var(--hover-bg) 0, var(--hover-bg) 1px, transparent 1px, transparent var(--hourpx));
+            background-image:
+                repeating-linear-gradient(to right, var(--hover-bg) 0, var(--hover-bg) 1px, transparent 1px, transparent var(--hourpx)),
+                repeating-linear-gradient(to right, var(--hover-bg) 0, var(--hover-bg) 1px, transparent 1px, transparent var(--steppx, var(--hourpx)));
         }
         .day-track.drag-over { outline: 2px dashed var(--spotify-green); outline-offset: -2px; }
 
@@ -537,6 +539,7 @@
         .avm-pw-queue .hdr { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-muted); margin-bottom: 8px; flex-shrink: 0; }
         .avm-pw-queue .row { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 0.78rem; border-bottom: 1px solid var(--overlay-soft); }
         .avm-pw-queue .row img { width: 26px; height: 26px; border-radius: 4px; object-fit: cover; flex-shrink: 0; }
+        .avm-pw-queue .row .art { width: 26px; height: 26px; border-radius: 4px; background: var(--hover-bg); flex-shrink: 0; }
         .avm-pw-queue .row .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .avm-pw-queue .empty { color: var(--text-muted); font-size: 0.78rem; font-style: italic; }
         .avm-pw-ad {
@@ -553,8 +556,8 @@
         .avm-currently-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-dim); }
         .avm-currently-item { display: flex; align-items: center; gap: 10px; }
         .avm-currently-thumb {
-            width: 38px; height: 38px; border-radius: 6px; background: var(--inset-bg); flex-shrink: 0;
-            display: flex; align-items: center; justify-content: center; font-size: 1rem; overflow: hidden;
+            width: 76px; height: 43px; border-radius: 6px; background: var(--inset-bg); flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; font-size: 1rem; overflow: hidden; position: relative;
         }
         .avm-currently-meta { min-width: 0; }
         .avm-currently-meta .name { font-weight: 700; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -583,8 +586,8 @@
         .avm-seq-index { width: 16px; text-align: center; color: var(--text-dim); font-size: 0.76rem; flex-shrink: 0; }
         .avm-seq-drag { color: #555; flex-shrink: 0; font-size: 0.9rem; }
         .avm-seq-thumb {
-            width: 32px; height: 32px; border-radius: 6px; object-fit: cover; background: var(--inset-bg); flex-shrink: 0;
-            display: flex; align-items: center; justify-content: center; font-size: 0.95rem; overflow: hidden;
+            width: 64px; height: 36px; border-radius: 6px; object-fit: cover; background: var(--inset-bg); flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; font-size: 0.95rem; overflow: hidden; position: relative;
         }
         .avm-seq-info { flex: 1; min-width: 0; }
         .avm-seq-info .name { font-weight: 700; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -602,9 +605,27 @@
 
         .avm-settings-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
         .avm-settings-thumb {
-            width: 42px; height: 42px; border-radius: 8px; object-fit: cover; background: var(--card-bg); flex-shrink: 0;
-            display: flex; align-items: center; justify-content: center; font-size: 1.1rem; overflow: hidden;
+            width: 72px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--card-bg); flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; font-size: 1.1rem; overflow: hidden; position: relative;
         }
+        /* Miniature of a visual (video frame, custom visual, clock, up-next list, ad) inside the small preview boxes */
+        .avm-mini { position: absolute; inset: 0; overflow: hidden; background: #000; color: #fff; }
+        .avm-mini img, .avm-mini video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+        .avm-mini-scale { position: absolute; left: 0; top: 0; width: 640px; height: 360px; transform-origin: 0 0; pointer-events: none; }
+        .avm-mini-clock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--card-bg); color: var(--text); }
+        .avm-mini-clock b { font-size: 0.8rem; line-height: 1; letter-spacing: 0.3px; }
+        .avm-mini-clock i { font-style: normal; font-size: 0.4rem; color: var(--text-dim); margin-top: 2px; }
+        .avm-mini-queue { position: absolute; inset: 0; padding: 4px 5px; background: var(--card-bg); display: flex; flex-direction: column; gap: 2px; justify-content: center; }
+        .avm-mini-queue span { display: flex; align-items: center; gap: 3px; }
+        .avm-mini-queue span::before { content: ''; width: 6px; height: 6px; border-radius: 1px; background: var(--hover-bg); flex-shrink: 0; }
+        .avm-mini-queue span::after { content: ''; height: 3px; border-radius: 2px; background: var(--text-dim); opacity: 0.6; flex: 1; }
+        .avm-mini-queue span:nth-child(2)::after { max-width: 70%; }
+        .avm-mini-queue span:nth-child(3)::after { max-width: 85%; }
+        .avm-mini-ad { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 3px; background: var(--card-bg); color: var(--text); }
+        .avm-mini-ad .qr { width: 45%; aspect-ratio: 1; flex-shrink: 0; background: #fff; border-radius: 2px; padding: 2px; }
+        .avm-mini-ad .qr img { position: static; width: 100%; height: 100%; object-fit: contain; }
+        .avm-mini-ad .qr.blank { background: repeating-conic-gradient(#fff 0% 25%, #bbb 0% 50%) 0 0 / 6px 6px; }
+        .avm-mini-ad .txt { font-size: 0.4rem; font-weight: 700; line-height: 1.15; overflow: hidden; max-height: 100%; word-break: break-word; }
         .avm-settings-head .name { font-weight: 700; font-size: 0.85rem; }
         .avm-settings-head .sub { font-size: 0.7rem; color: var(--text-dim); }
         .avm-settings-section-label {
@@ -1471,14 +1492,18 @@
         // Karaoke share one physical output (the venue's speakers) and so
         // are checked as a single "music" group - two music blocks can
         // never overlap regardless of which of those two lanes either is
-        // in. Ambient Visuals and Music Videos share a different output (a
-        // screen), so together they're free to run at the same time as a
-        // music block; a screen block only has to avoid overlapping OTHER
-        // screen blocks (a Music Videos block takes over the screen from
-        // Ambient Visuals, so the two can never be scheduled at once
-        // either). Mirrors findOverlappingRuleAcrossLanes in server.js.
+        // in. Ambient Visuals and Music Videos are each their own group:
+        // two Ambient blocks (or two Music Video blocks) can't overlap
+        // each other, but an Ambient Visuals block and a Music Videos block
+        // are MEANT to overlap - the Music Videos block decides how often a
+        // video shows (e.g. 2 videos, then 1 visual) and the Ambient block
+        // supplies the visuals for the gaps. Either one is also free to run
+        // alongside a music block. Mirrors findOverlappingRuleAcrossLanes
+        // in server.js.
         function ruleLaneGroup(rule) {
-            return (rule.laneType === 'ambient' || rule.laneType === 'musicvideo') ? 'screen' : 'music';
+            if (rule.laneType === 'ambient') return 'ambient';
+            if (rule.laneType === 'musicvideo') return 'musicvideo';
+            return 'music';
         }
         const HOUR_PX_MIN = 20;
         const HOUR_PX_MAX = 72;
@@ -1490,7 +1515,10 @@
         // no empty gap on the right), and hourPx is recomputed from the
         // container's real width on every render and on window resize.
         let zoomLevel = 1;
-        const ZOOM_MAX = 3, ZOOM_STEP = 0.25;
+        // Zoom levels the +/- buttons step through. The further in you go, the
+        // more time labels (and faint grid lines) appear: 2h, 1h, 30min, 15min, 10min, 5min.
+        const ZOOM_LEVELS = [1, 1.5, 2, 3, 4, 6, 8, 12, 16];
+        const ZOOM_MAX = ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
         function fitHourPx() {
             const box = document.getElementById('day-boxes');
             const w = box ? box.clientWidth : 0;
@@ -1670,8 +1698,8 @@
         // conflicting blocks can be outlined on the timetable and Save can
         // be blocked until they're fixed.
         // Only compares rules within the same lane GROUP (see ruleLaneGroup) -
-        // an ambient block overlapping a music block isn't a conflict, since
-        // they play out on different outputs at the same time.
+        // an ambient block overlapping a music block (or a Music Videos
+        // block) isn't a conflict, since they are meant to run together.
         function findConflictingRuleIds() {
             const withSegments = rules.map(r => ({ id: r.id, group: ruleLaneGroup(r), segments: ruleToDaySegments(r) }));
             const conflicting = new Set();
@@ -2336,7 +2364,7 @@
         // hourPx), the finer the step gets - 2h, 1h, 30min, 15min - while the labels
         // always keep a readable minimum width so they never overlap when zoomed out.
         const RULER_MIN_LABEL_PX = 56;
-        const RULER_STEPS_HOURS = [0.25, 0.5, 1, 2, 3, 4, 6]; // all divide 24 evenly
+        const RULER_STEPS_HOURS = [1 / 12, 1 / 6, 0.25, 0.5, 1, 2, 3, 4, 6]; // all divide 24 evenly (5, 10, 15, 30 min ...)
         function rulerStepHours() {
             return RULER_STEPS_HOURS.find(st => st * hourPx >= RULER_MIN_LABEL_PX) || 6;
         }
@@ -2358,8 +2386,8 @@
             return html;
         }
 
-        function zoomIn() { setZoom(zoomLevel + ZOOM_STEP); }
-        function zoomOut() { setZoom(zoomLevel - ZOOM_STEP); }
+        function zoomIn() { setZoom(ZOOM_LEVELS.find(z => z > zoomLevel + 0.001) || ZOOM_MAX); }
+        function zoomOut() { setZoom([...ZOOM_LEVELS].reverse().find(z => z < zoomLevel - 0.001) || 1); }
         function setZoom(level) {
             zoomLevel = Math.max(1, Math.min(ZOOM_MAX, level));
             document.getElementById('zoom-readout').textContent = Math.round(zoomLevel * 100) + '%';
@@ -2466,7 +2494,7 @@
                 const liveLanesHtml = ['crowddj', 'karaoke', 'ambient', 'musicvideo'].map(laneType => `
                     <div class="lane-row">
                         <div class="lane-label" style="width:${LANE_LABEL_WIDTH}px;">${escapeHtml(LANE_TYPES[laneType].label)}</div>
-                        <div class="day-track" style="width:${trackWidth}px; --hourpx:${hourPx}px;" data-day="${dayIdx}" data-lane="${laneType}"
+                        <div class="day-track" style="width:${trackWidth}px; --hourpx:${hourPx}px; --steppx:${Math.min(rulerStepHours(), 1) * hourPx}px;" data-day="${dayIdx}" data-lane="${laneType}"
                              ondragover="onTrackDragOver(event)" ondragleave="onTrackDragLeave(event)" ondrop="onTrackDrop(event, ${dayIdx}, '${laneType}')">${laneEmptyHint(laneType)}</div>
                     </div>
                 `).join('');
@@ -3083,13 +3111,47 @@
         function itemDurationText(item) {
             return item.type === 'video' ? 'Full video' : `${item.durationSec || 8}s`;
         }
-        function itemThumbHtml(item, cls) {
+        // Sample "Up Next" rows used for the miniature and when the real queue is empty.
+        const AVM_MOCK_QUEUE = [
+            { title: 'Blinding Lights', artist: 'The Weeknd' },
+            { title: 'Levitating', artist: 'Dua Lipa' },
+            { title: 'As It Was', artist: 'Harry Styles' },
+            { title: 'Flowers', artist: 'Miley Cyrus' },
+            { title: 'Espresso', artist: 'Sabrina Carpenter' }
+        ];
+        // Inner content of one of the small preview boxes: a photo, the first frame of a video, a scaled-down
+        // Custom Visual, the clock, a mock Up Next list, or the ad. `widthPx` is the box's width.
+        function avmMiniInner(item, widthPx) {
             const media = item.mediaId ? ambientMedia.find(x => x.id === item.mediaId) : null;
-            if (item.type === 'photo' && media) {
-                return `<img class="${cls}" src="${escapeHtml(media.url)}" alt="">`;
+            if (item.type === 'photo') {
+                return media ? `<div class="avm-mini"><img src="${escapeHtml(media.url)}" alt=""></div>` : `<span class="thumb-tag">IMG</span>`;
             }
-            const meta = itemDisplayMeta(item);
-            return `<span class="${cls}"><span class="thumb-tag">${escapeHtml(meta.icon)}</span></span>`;
+            if (item.type === 'video') {
+                return media ? `<div class="avm-mini"><video src="${escapeHtml(media.url)}#t=0.1" muted playsinline preload="metadata"></video></div>` : `<span class="thumb-tag">VID</span>`;
+            }
+            if (item.type === 'customVisual') {
+                // Rendered at 640x360 and scaled down; videos inside are held on their first frame
+                const html = cvRenderComposite(item).replace(/<video[^>]*>/g, tag => tag.replace(/ autoplay/g, '').replace(/ loop/g, ' preload="metadata"'));
+                return `<div class="avm-mini"><div class="avm-mini-scale" style="transform:scale(${(widthPx / 640).toFixed(4)});">${html}</div></div>`;
+            }
+            if (item.type === 'clock') {
+                const now = new Date();
+                return `<div class="avm-mini-clock"><b>${escapeHtml(now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }))}</b><i>${escapeHtml(now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))}</i></div>`;
+            }
+            if (item.type === 'queue') {
+                return `<div class="avm-mini-queue"><span></span><span></span><span></span><span></span></div>`;
+            }
+            if (item.type === 'ad') {
+                const qr = item.adQrUrl
+                    ? `<div class="qr"><img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(item.adQrUrl)}" alt=""></div>`
+                    : `<div class="qr blank"></div>`;
+                return `<div class="avm-mini-ad">${qr}<div class="txt">${escapeHtml((item.adText || '').slice(0, 40))}</div></div>`;
+            }
+            return `<span class="thumb-tag">${escapeHtml(itemDisplayMeta(item).icon)}</span>`;
+        }
+        const AVM_THUMB_WIDTH = { 'avm-seq-thumb': 64, 'avm-currently-thumb': 76, 'avm-settings-thumb': 72 };
+        function itemThumbHtml(item, cls) {
+            return `<span class="${cls}">${avmMiniInner(item, AVM_THUMB_WIDTH[cls] || 64)}</span>`;
         }
 
         // Re-renders every piece of the Ambient Visuals editor that depends
@@ -3161,6 +3223,12 @@
         function avmRenderQueuePreview(stage) {
             stage.innerHTML = `<div class="avm-preview-fill avm-pw-queue"><div class="hdr">Up Next</div><div id="avm-pw-queue-list"></div></div>`;
             const list = document.getElementById('avm-pw-queue-list');
+            list.innerHTML = AVM_MOCK_QUEUE.map(song => `
+                <div class="row">
+                    <span class="art"></span>
+                    <div class="t">${escapeHtml(song.title)} &ndash; ${escapeHtml(song.artist)}</div>
+                </div>
+            `).join('');
             const refresh = async () => {
                 try {
                     const res = await fetch(eventUrl('/kiosk-data'));
@@ -3168,7 +3236,12 @@
                     const data = await res.json();
                     const top = (data.queue || []).slice(0, 5);
                     list.innerHTML = top.length === 0
-                        ? '<div class="empty">No requests queued right now</div>'
+                        ? AVM_MOCK_QUEUE.map(song => `
+                            <div class="row">
+                                <span class="art"></span>
+                                <div class="t">${escapeHtml(song.title)} &ndash; ${escapeHtml(song.artist)}</div>
+                            </div>
+                        `).join('')
                         : top.map(song => `
                             <div class="row">
                                 <img src="${escapeHtml(song.artwork || '')}" alt="">
@@ -3220,27 +3293,27 @@
 
             if (item.type === 'photo' && media) {
                 stage.innerHTML = `<img src="${escapeHtml(media.url)}" alt=""><div class="avm-preview-caption"><div class="name">${escapeHtml(m.label)}</div><div class="type">Photo</div></div>`;
-                thumbEl.innerHTML = `<img src="${escapeHtml(media.url)}" alt="" style="width:100%; height:100%; object-fit:cover;">`;
             } else if (item.type === 'video' && media) {
-                stage.innerHTML = `<video src="${escapeHtml(media.url)}" muted loop autoplay playsinline></video><div class="avm-preview-caption"><div class="name">${escapeHtml(m.label)}</div><div class="type">Video</div></div>`;
-                thumbEl.innerHTML = `<span class="thumb-tag">VID</span>`;
+                stage.innerHTML = `<video src="${escapeHtml(media.url)}" muted autoplay playsinline></video><div class="avm-preview-caption"><div class="name">${escapeHtml(m.label)}</div><div class="type">Video</div></div>`;
+                // The preview plays the first 5 seconds of the video, then starts over
+                const pv = stage.querySelector('video');
+                const restart = () => { pv.currentTime = 0; const pr = pv.play(); if (pr && pr.catch) pr.catch(() => {}); };
+                pv.addEventListener('timeupdate', () => { if (pv.currentTime >= 5) restart(); });
+                pv.addEventListener('ended', restart);
+                avmPreviewCleanup = () => { pv.pause(); };
             } else if (item.type === 'customVisual') {
                 stage.innerHTML = `<div class="avm-cv-stage-inner">${cvRenderComposite(item)}</div><div class="avm-preview-caption"><div class="name">${escapeHtml(m.label)}</div><div class="type">Custom Visual</div></div>`;
-                thumbEl.innerHTML = `<span class="thumb-tag">CV</span>`;
             } else if (item.type === 'clock') {
                 avmPreviewCleanup = avmRenderClockPreview(stage);
-                thumbEl.innerHTML = `<span class="thumb-tag">CLK</span>`;
             } else if (item.type === 'queue') {
                 avmPreviewCleanup = avmRenderQueuePreview(stage);
-                thumbEl.innerHTML = `<span class="thumb-tag">Q</span>`;
             } else if (item.type === 'ad') {
                 avmRenderAdPreview(stage, item);
-                thumbEl.innerHTML = `<span class="thumb-tag">AD</span>`;
             } else {
                 stage.innerHTML = `<div class="avm-preview-caption"><div class="name">${escapeHtml(m.label)}</div><div class="type">${itemCategoryLabel(item)}</div></div>`;
-                thumbEl.innerHTML = `<span class="thumb-tag">${escapeHtml(m.icon)}</span>`;
             }
 
+            thumbEl.innerHTML = avmMiniInner(item, AVM_THUMB_WIDTH['avm-currently-thumb']);
             nameEl.textContent = m.label;
             subEl.textContent = itemCategoryLabel(item);
             durEl.textContent = item.type === 'video' ? 'Full video' : `${item.durationSec || 8} seconds`;
