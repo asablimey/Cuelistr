@@ -5427,6 +5427,11 @@ function sanitizeAmbientLayer(raw, ambientMediaIds) {
     return layer;
 }
 
+// How an item comes onto the screen (set from the Transition buttons between
+// entries in the scheduler's Visual Sequence). Stored on the item that is
+// coming IN. An item without one fades in over 1.2s, as it always has.
+const AMBIENT_TRANSITION_TYPES = ['cut', 'fade', 'fadeblack', 'slide'];
+
 // Validates one item in an ambient block's sequence - the same shape
 // scheduler.html keeps in modalAmbientItems. Returns null for anything
 // that doesn't hold up (unknown type, deleted/missing media, an empty
@@ -5436,6 +5441,12 @@ function sanitizeAmbientItem(raw, ambientMediaIds) {
     const fallbackDur = (raw.type === 'photo' || raw.type === 'video' || raw.type === 'ad') ? 8 : 10;
     const durationSec = Number.isInteger(raw.durationSec) && raw.durationSec >= 1 && raw.durationSec <= 120 ? raw.durationSec : fallbackDur;
     const item = { id: typeof raw.id === 'string' && raw.id ? raw.id : crypto.randomUUID(), type: raw.type, durationSec };
+    // Custom name given in the editor (a Custom Visual keeps its name in customLabel below)
+    if (raw.type !== 'customVisual' && typeof raw.name === 'string' && raw.name.trim()) item.name = raw.name.trim().slice(0, 60);
+    if (raw.transition && typeof raw.transition === 'object' && AMBIENT_TRANSITION_TYPES.includes(raw.transition.type)) {
+        const ms = Number(raw.transition.durationMs);
+        item.transition = { type: raw.transition.type, durationMs: Number.isFinite(ms) ? Math.max(100, Math.min(5000, Math.round(ms))) : 1200 };
+    }
 
     if (raw.type === 'photo' || raw.type === 'video') {
         if (typeof raw.mediaId !== 'string' || !ambientMediaIds.has(raw.mediaId)) return null;
@@ -7021,7 +7032,7 @@ app.get('/e/:slug/api/ambient-visuals', publicReadLimiter, (req, res) => {
         if (it.type === 'photo' || it.type === 'video') {
             const media = byId.get(it.mediaId);
             if (!media) return null;
-            return { type: it.type, url: media.url, durationSec: it.durationSec };
+            return { type: it.type, url: media.url, durationSec: it.durationSec, ...(it.transition ? { transition: it.transition } : {}) };
         }
         if (it.type === 'queue' || it.type === 'clock' || it.type === 'ad') {
             return { ...it };
@@ -7040,7 +7051,7 @@ app.get('/e/:slug/api/ambient-visuals', publicReadLimiter, (req, res) => {
                     return m ? { ...l, url: m.url } : null;
                 })
                 .filter(Boolean);
-            return { type: 'customVisual', durationSec: it.durationSec, background, layers };
+            return { type: 'customVisual', durationSec: it.durationSec, background, layers, ...(it.transition ? { transition: it.transition } : {}) };
         }
         return null;
     }).filter(Boolean);
