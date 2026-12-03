@@ -3229,22 +3229,39 @@ function getSongRepeatGap(event) {               // set per event in Manager -> 
 // A song already waiting in the request queue is exempt: it shows up in
 // Spotify's queue once it's staged there, and asking for it again is just
 // an upvote, not a repeat.
-function isSongInPlayWindow(event, trackId) {
+// The same song often has several Spotify IDs (the single, the album, a
+// deluxe/remaster/compilation release), so an ID match alone lets a song through
+// that is really the one that just played. Songs are therefore also matched on
+// title + primary artist, ignoring "(feat. ...)", "[Live]" and " - Remastered"
+// style suffixes.
+function songMatchKey(title, artist) {
+    const tt = String(title || '').toLowerCase()
+        .replace(/\s[-\u2013\u2014]\s.*$/, '')
+        .replace(/[\(\[].*?[\)\]]/g, '')
+        .replace(/&/g, ' and ')
+        .replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ')
+        .trim();
+    const aa = primaryArtistKey(artist);
+    return tt && aa ? tt + '|' + aa : '';
+}
+function isSongInPlayWindow(event, trackId, title, artist) {
     const gap = getSongRepeatGap(event);
     if (gap === 0) return false;
     if ((event.activeQueue || []).some(t => t.id === trackId)) return false;
+    const key = songMatchKey(title, artist);
+    const same = (id, t2, a2) => (!!id && id === trackId) || (!!key && songMatchKey(t2, a2) === key);
     const np = event.cachedNowPlaying || {};
-    if (np.trackId && np.trackId === trackId) return true;
-    if ((event.playedHistory || []).slice(0, gap).some(h => h.id === trackId)) return true;
-    if ((np.upcoming || []).slice(0, gap).some(u => u.id === trackId)) return true;
+    if (same(np.trackId, np.title, np.artist)) return true;
+    if ((event.playedHistory || []).slice(0, gap).some(h => same(h.id, h.title, h.artist))) return true;
+    if ((np.upcoming || []).slice(0, gap).some(u => same(u.id, u.title, u.artist))) return true;
     return false;
 }
-function isSongOnCooldown(event, trackId) {
+function isSongOnCooldown(event, trackId, title, artist) {
     const gap = getSongRepeatGap(event);
     if (gap === 0) return false;
     const lastDeparture = event.songLastDeparture && event.songLastDeparture[trackId];
     if (lastDeparture !== undefined && (event.songDepartureCounter - lastDeparture) < gap) return true;
-    return isSongInPlayWindow(event, trackId);
+    return isSongInPlayWindow(event, trackId, title, artist);
 }
 
 // Per-artist spacing: no more than artistMaxSongs songs by the same (primary)
@@ -3266,27 +3283,25 @@ function isArtistOverSpacing(event, artistStr) {
     const key = primaryArtistKey(artistStr);
     if (!key) return false;
     let count = 0;
-    const recent = (event.queueHistoryLog || []).slice(-win);
-    for (const h of recent) if (primaryArtistKey(h.artist) === key) count++;
-    for (const q of (event.activeQueue || [])) if (primaryArtistKey(q.artist) === key) count++;
-
-    // Songs Spotify played or has lined up by itself (fallback/scheduler playlist)
-    // count too, not just guest requests. Requests are already counted above
-    // (queue history + waiting queue), so only the Spotify-played ones and
-    // Spotify's upcoming queue are added here.
     const np = event.cachedNowPlaying || {};
     const history = event.playedHistory || [];
+    const queue = event.activeQueue || [];
+
+    // The last `win` songs that actually played - guest requests AND songs
+    // Spotify played from its own playlist (both are in playedHistory).
     for (const h of history.slice(0, win)) {
-        if (h.source === 'spotify' && primaryArtistKey(h.artist) === key) count++;
+        if (primaryArtistKey(h.artist) === key) count++;
     }
-    // The song playing right now, if it isn't in the history yet (e.g. playback just started or is paused).
+    // The song playing right now, if it isn't in the history yet (playback just started or is paused).
     if (np.trackId && (!history[0] || history[0].id !== np.trackId)
-        && !(event.activeQueue || []).some(q => q.id === np.trackId)
-        && !(event.queueHistoryLog || []).slice(-win).some(h => h.id === np.trackId)
+        && !queue.some(q => q.id === np.trackId)
         && primaryArtistKey(np.artist) === key) count++;
-    const queuedIds = new Set((event.activeQueue || []).map(q => q.id));
+    // Requests waiting in the queue.
+    for (const q of queue) if (primaryArtistKey(q.artist) === key) count++;
+    // The next `win` songs in Spotify's queue (a waiting request staged there is already counted above).
+    const queuedIds = new Set(queue.map(q => q.id));
     for (const u of (np.upcoming || []).slice(0, win)) {
-        if (queuedIds.has(u.id)) continue;   // a waiting request - already counted above
+        if (queuedIds.has(u.id)) continue;
         if (primaryArtistKey(u.artist) === key) count++;
     }
     return count >= max;
@@ -4645,7 +4660,7 @@ app.get('/e/:slug/api/search', publicActionLimiter, async (req, res) => {
         // Same rule the request endpoint enforces (see SONG_REQUEST_GAP) -
         // filtered out of search too, so a guest never sees a song only to
         // have it rejected the moment they try to actually request it.
-        tracks = tracks.filter(track => !isSongOnCooldown(event, track.id));
+        tracks = tracks.filter(track => !isSongOnCooldown(event, track.id, track.name, track.artist));
         tracks = tracks.filter(track => !isArtistOverSpacing(event, track.artist));
 
         if (event.systemConfigs.decadeFilter && event.systemConfigs.decadeFilter.length > 0) {
@@ -4916,7 +4931,7 @@ function buildRequestHandler(isKiosk) {
             return res.status(500).json({ error: "Could not verify track with Spotify." });
         }
 
-        if (isSongOnCooldown(event, verifiedTrack.id)) {
+        if (isSongOnCooldown(event, verifiedTrack.id, verifiedTrack.name, verifiedTrack.artist)) {
             return res.status(403).json({ error: "That song was just played - it needs to sit out a while before it can be requested again." });
         }
 
