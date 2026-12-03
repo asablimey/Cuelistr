@@ -1518,10 +1518,10 @@
                                 <button id="toggle-prefer-visualizers" class="toggle-btn closed-status" onclick="togglePreferVisualizers()">Prefer Visualisers/Lyric Vids: OFF</button>
                             </div>
                             <p class="settings-card-hint" style="margin-top: 10px; margin-bottom: 0;">
-                                <strong>Prefer Visualisers/Lyric Vids</strong>: when a song has a Visualizer or Lyric video
-                                in the catalog (set in the Video type column), play that instead of its music video.
-                                Songs without one still get the music video. With Family Mode on, only rows marked
-                                Suggestive = NO are considered.
+                                <strong>Prefer Visualisers/Lyric Vids</strong>: when ON, a song that has a Visualizer or
+                                Lyric video in the catalog (Video type column) plays that instead of its music video.
+                                When OFF, the official music video plays if the catalog has one for the song; if not, it
+                                plays whichever video it does have. The age limit (below) always applies first.
                             </p>
                             <p class="settings-card-hint" style="margin-top: 16px; margin-bottom: 0;">
                                 <strong>Lyrics</strong> shows time-synced lyrics over whatever video is currently
@@ -1586,7 +1586,7 @@
                                     <button class="utility-btn" onclick="nudgeManualOffset(-100)">− 100ms</button>
                                     <button class="utility-btn" onclick="nudgeManualOffset(100)">+ 100ms</button>
                                     <button class="utility-btn" onclick="denylistCurrentTrack()">Denylist This Track</button>
-                                    <button class="utility-btn" onclick="allowlistCurrentMatch()">Approve for Family Mode</button>
+                                    <button class="utility-btn" onclick="allowlistCurrentMatch()">Always Allow This Video</button>
                                     <button class="utility-btn" style="background: var(--red-action, #e91429); border-color: var(--red-action, #e91429); color: white;" onclick="blacklistCurrentVideo()">Blacklist This Video</button>
                                 </div>
                                 <p class="settings-card-hint" style="margin-top: 10px; margin-bottom: 0;">
@@ -1600,25 +1600,33 @@
                         </div>
 
                         <div class="settings-card">
-                            <div class="settings-section-label">Family Mode &amp; Content Safety</div>
+                            <div class="settings-section-label">Age Limit &amp; Content Safety</div>
                             <p class="settings-card-hint" style="margin-top: 0;">
-                                Automated checks (audio match confidence, motion detection, and content-safety scanning)
-                                catch most bad matches on their own, but they're not perfect. <strong>Family Mode</strong>
-                                flips the default: with it on, a song's video plays ONLY if a human has already approved
-                                that exact video below - nothing plays automatically no matter what the automated checks
-                                concluded. The denylist (in the Blocked tab) applies regardless of Family Mode and blocks a song's video
-                                everywhere, for every event on this platform.
+                                Sets the highest age rating that is allowed to play. Each video in the catalog has an
+                                age rating (G, 13+, 16+, 18+). Pick a limit and anything rated above it is held back;
+                                a video with no rating is also held back while a limit is set. <strong>No limit</strong>
+                                plays every video. The denylist (in the Blocked tab) applies regardless of the age limit
+                                and blocks a song's video everywhere, for every event on this platform.
                             </p>
-                            <div class="control-bar">
-                                <button id="toggle-family-mode" class="toggle-btn closed-status" onclick="toggleFamilyMode()">Family Mode: OFF</button>
+                            <div class="config-dashboard">
+                                <div class="input-group">
+                                    <label for="select-max-video-rating">Age Limit</label>
+                                    <select id="select-max-video-rating" onchange="setMaxVideoRating(this.value)">
+                                        <option value="">No limit</option>
+                                        <option value="18">Up to 18+</option>
+                                        <option value="16">Up to 16+</option>
+                                        <option value="13">Up to 13+</option>
+                                        <option value="g">G only</option>
+                                    </select>
+                                </div>
                             </div>
 
 
-                            <div class="settings-section-label" style="margin-top: 20px;">Allowlist (approved for Family Mode)</div>
+                            <div class="settings-section-label" style="margin-top: 20px;">Always Allowed (over the age limit)</div>
                             <p class="settings-card-hint" style="margin-top: 0;">
-                                Approves one specific video for one specific song - not just the song in general. Easiest
-                                way to add an entry is the "Approve for Family Mode" button above, while that song's
-                                already-matched video is playing.
+                                Approves one specific video for one specific song so it plays even if it is over the age
+                                limit - not just the song in general. Easiest way to add an entry is the "Always Allow This
+                                Video" button above, while that song's already-matched video is playing.
                             </p>
                             <div id="allowlist-rows" class="family-list-rows"></div>
                         </div>
@@ -1714,7 +1722,7 @@
 
             <div class="settings-card full-only">
                 <div class="settings-section-label">Blocked Music Videos (Denylist)</div>
-                <p class="settings-card-hint" style="margin-top: 0;">Blocks a song's music video everywhere, for every event on this platform, regardless of Family Mode.</p>
+                <p class="settings-card-hint" style="margin-top: 0;">Blocks a song's music video everywhere, for every event on this platform, regardless of the age limit.</p>
                             <div class="input-group">
                                 <label>Search for a song to block</label>
                                 <input type="text" id="denylist-search-input" placeholder="Search for a song or artist" oninput="onDenylistSearchInput()">
@@ -1779,7 +1787,7 @@
         let musicVideosEnabled = false;
         let musicVideoSubtitlesEnabled = false;
         let preferVisualizersEnabled = false;
-        let familyModeEnabled = false;
+        let vratingLock = 0;   // keeps the age limit dropdown from being flipped back by a refresh just after a change
         // The song currently on screen's video match, as last reported by the
         // public status endpoint - null until the first poll succeeds, or if
         // nothing has a matched video right now. Used so the nudge/denylist/
@@ -2745,15 +2753,29 @@ async function verifyPassword() {
             return res.ok;
         }
 
-        // ---- Family Mode / content safety --------------------------------
+        // ---- Age limit / content safety ----------------------------------
 
-        async function toggleFamilyMode() {
+        // Highest age rating allowed to play ('' = no limit). Held for a few seconds after a change so a
+        // background refresh can't flip the dropdown back before the server has saved it.
+        async function setMaxVideoRating(rating) {
             if (!isAuthorized) return;
-            await fetch(eventUrl('/api/admin/visuals/toggle-family-mode'), {
-                method: 'POST',
-                headers: adminHeaders({ 'Content-Type': 'application/json' }),
-                body: JSON.stringify({ enabled: !familyModeEnabled })
-            });
+            vratingLock = Date.now() + 3000;
+            try {
+                const res = await fetch(eventUrl('/api/admin/visuals/max-video-rating'), {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ rating })
+                });
+                if (res.ok) showToast("Age limit updated.", "success");
+                else {
+                    const d = await res.json().catch(() => ({}));
+                    vratingLock = 0;
+                    showToast(d.error || "Could not change the age limit.", "error");
+                }
+            } catch (e) {
+                vratingLock = 0;
+                showToast("Could not reach the server.", "error");
+            }
             updateDashboard();
         }
 
@@ -2837,7 +2859,7 @@ async function verifyPassword() {
                 body: JSON.stringify({ trackId: mvCurrentMatch.trackId, videoId: mvCurrentMatch.videoId, introOffsetMs: mvCurrentMatch.introOffsetMs || 0 })
             });
             const data = await res.json().catch(() => ({}));
-            if (res.ok) showToast("Approved for Family Mode.", "success");
+            if (res.ok) showToast("This video will always play, even over the age limit.", "success");
             else showToast(data.error || "Could not approve this video.", "error");
             loadFamilyLists();
         }
@@ -3425,10 +3447,10 @@ async function verifyPassword() {
                         document.getElementById('input-music-video-info-seconds').value = data.visuals.musicVideoInfoSeconds;
                     }
 
-                    const familyModeBtn = document.getElementById('toggle-family-mode');
-                    familyModeEnabled = !!data.visuals.familyModeEnabled;
-                    familyModeBtn.innerText = familyModeEnabled ? "Family Mode: ON" : "Family Mode: OFF";
-                    familyModeBtn.className = familyModeEnabled ? "toggle-btn open-status" : "toggle-btn closed-status";
+                    const ratingSel = document.getElementById('select-max-video-rating');
+                    if (Date.now() > vratingLock && document.activeElement !== ratingSel) {
+                        ratingSel.value = data.visuals.maxVideoRating || '';
+                    }
                 }
 
                 if (!filtersInitialized) {
