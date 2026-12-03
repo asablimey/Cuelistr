@@ -457,25 +457,32 @@ module.exports = function createVideoCatalog({ redis }) {
     // LOOKING UP A VIDEO FOR A SONG
     // ==========================================================
 
-    function pickBest(list, maxRating) {
+    // Video type order when the event prefers visualisers / lyric videos: those first, then the music video.
+    const KIND_RANK_PREFER_VIZ = { visualizer: 0, lyric: 1, video: 2, '': 3, audio: 4 };
+
+    function pickBest(list, maxRating, preferVisualizers) {
         // A row that is enabled and has a video always beats one that does not.
         // Among usable rows the order is:
         //   1. Age limit: a row inside the event's limit beats one over it (or unrated, when a limit is set).
-        //   2. The highest rating that is still allowed (the fullest version of the video). A row with no
+        //   2. Video type. "Prefer visualisers/lyric vids" OFF: the official Music video if the song has one,
+        //      then (blank), Visualizer, Lyric video, Audio - so a song with no music video just plays what it
+        //      does have. ON: Visualizer, then Lyric video, then the music video (songs without a visualizer
+        //      or lyric video still get their music video).
+        //   3. The highest rating that is still allowed (the fullest version of that video). A row with no
         //      rating counts as the highest, so with no limit set it is chosen as before.
-        //   3. Video type: Music video, then (blank), Visualizer, Lyric video, Audio.
         //   4. The newest edit.
         const rank = r => RATING_RANK[legacyRating(r)] || 5;
+        const kindRank = preferVisualizers ? KIND_RANK_PREFER_VIZ : KIND_RANK;
         return [...list].sort((a, b) => {
             const sa = (a.enabled && a.youtubeId) ? 1 : 0, sb = (b.enabled && b.youtubeId) ? 1 : 0;
             if (sa !== sb) return sb - sa;
             if (sa) {
                 const oa = ratingAllowed(a, maxRating) ? 1 : 0, ob = ratingAllowed(b, maxRating) ? 1 : 0;
                 if (oa !== ob) return ob - oa;
+                const ka = kindRank[a.kind || ''], kb = kindRank[b.kind || ''];
+                if (ka !== kb) return ka - kb;
                 const ra = rank(a), rb = rank(b);
                 if (ra !== rb) return rb - ra;
-                const ka = KIND_RANK[a.kind || ''], kb = KIND_RANK[b.kind || ''];
-                if (ka !== kb) return ka - kb;
             }
             return (b.updatedAt || 0) - (a.updatedAt || 0);
         })[0];
@@ -492,6 +499,7 @@ module.exports = function createVideoCatalog({ redis }) {
     // looser match that has one.
     // opts.maxRating: the event's age limit ('g' | '13' | '16' | '18', or '' for none). When a song has
     // several videos, one inside the limit is picked over one that is not (see pickBest).
+    // opts.preferVisualizers: pick a Visualizer / Lyric video over the music video when the song has one.
     async function lookup(np, opts) {
         const maxRating = RATINGS.includes(opts && opts.maxRating) ? opts.maxRating : '';
         const st = await ensureLoaded();
@@ -508,7 +516,7 @@ module.exports = function createVideoCatalog({ redis }) {
         let noVideo = null;
         for (const [via, list] of tiers) {
             if (!list.length) continue;
-            const row = pickBest(list, maxRating);
+            const row = pickBest(list, maxRating, !!(opts && opts.preferVisualizers));
             if (!row.enabled) return { status: 'disabled', via, row };
             if (!row.youtubeId) { noVideo = noVideo || { status: 'no_video', via, row }; continue; }
             return { status: 'hit', via, row };
