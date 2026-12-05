@@ -1219,6 +1219,16 @@
                         </div>
 
                         <div class="settings-card">
+                            <div class="settings-section-label">Visibility</div>
+                            <div class="mode-row">
+                                <div class="theme-seg" id="listing-seg" role="group" aria-label="Event visibility">
+                                    <button type="button" data-mode="public" onclick="setListingVisibility('public')">Public</button>
+                                    <button type="button" data-mode="link" onclick="setListingVisibility('link')">Link only</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
                             <div class="settings-section-label">Guest QR Code</div>
                             <div class="qr-card-body">
                                 <div id="guest-qr-code" class="qr-code-box"></div>
@@ -3256,6 +3266,24 @@ async function verifyPassword() {
                 if (active === 'kiosk' || active === 'visuals') switchSettingsCategory('general');
             }
         }
+        let listingLockUntil = 0;
+        async function setListingVisibility(mode) {
+            const prev = document.querySelector('#listing-seg button.is-active');
+            markSeg('listing-seg', mode);
+            listingLockUntil = Date.now() + 3000;
+            try {
+                const res = await fetch(eventUrl('/api/admin/listing-visibility'), {
+                    method: 'POST', headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ visibility: mode })
+                });
+                if (!res.ok) throw new Error('bad');
+                showToast(mode === 'link' ? 'Link only.' : 'Public.', 'success');
+            } catch (e) {
+                listingLockUntil = 0;
+                if (prev) markSeg('listing-seg', prev.dataset.mode);
+                showToast('Could not change the visibility.', 'error');
+            }
+        }
         async function setSiteMode(mode) {
             if (mode === 'basic' && !adminBasicMode &&
                 !confirm('Switch to DJ (Basic) mode?\n\nGuests will only be able to search and request. Kiosk, visuals, the scheduler, blocklists, stats and music videos are switched off until you go back to Cuelistr (Full). Nothing is deleted.')) return;
@@ -3281,6 +3309,7 @@ async function verifyPassword() {
                 if (!res.ok) return;
                 const data = await res.json();
                 applyAdminMode(data.siteMode);
+                if (Date.now() >= listingLockUntil) markSeg('listing-seg', data.listingVisibility === 'link' ? 'link' : 'public');
                 // Page title: "Cuelistr · <event name>". An event with no real name just shows "Cuelistr".
                 {
                     const evName = (data.eventName || '').trim();
