@@ -1208,6 +1208,22 @@
                     }).join('');
                 return `<div class="cv-layer-widget cv-queue-widget" style="flex-direction:column; align-items:flex-start; justify-content:flex-start; text-align:left; font-size:${layer.fontSize || 16}px; color:${escapeHtml(layer.color || '#ffffff')};"><div class="cv-queue-title">${title}</div>${rowsHtml}</div>`;
             }
+            if (layer.type === 'nowplaying') {
+                const title = escapeHtml(layer.title != null ? layer.title : 'Now Playing');
+                const np = (lastNpData && lastNpData.connected && lastNpData.title) ? lastNpData : null;
+                const showArt = layer.showArtwork !== false;
+                let body;
+                if (!np) {
+                    body = '<div class="cv-queue-empty">Nothing playing right now</div>';
+                } else {
+                    const art = safeImageUrl(np.artwork);
+                    body = `<div class="cv-queue-row">${showArt ? (art ? `<img src="${escapeHtml(art)}" alt="" style="width:3.6em; height:3.6em;">` : '<div class="cv-queue-art" style="width:3.6em; height:3.6em;"></div>') : ''}<div class="cv-queue-text"><div class="cv-queue-song" style="font-size:0.9em;">${escapeHtml(np.title)}</div><div class="cv-queue-artist" style="font-size:0.7em;">${escapeHtml(np.artist || '')}</div></div></div>`;
+                }
+                return `<div class="cv-layer-widget cv-queue-widget" style="flex-direction:column; align-items:flex-start; justify-content:center; text-align:left; font-size:${layer.fontSize || 18}px; color:${escapeHtml(layer.color || '#ffffff')};">${title ? `<div class="cv-queue-title">${title}</div>` : ''}${body}</div>`;
+            }
+            if (layer.type === 'qr') {
+                return cvQrHtml();
+            }
             if (layer.type === 'countdown') {
                 let display = '--:--:--';
                 if (layer.targetDateTime) {
@@ -1227,6 +1243,36 @@
                 return `<div class="cv-shape-el" style="background:${escapeHtml(layer.color || '#1DB954')};"></div>`;
             }
             return '';
+        }
+        // The event's guest-link QR code as an SVG, centred in the layer's box on a white tile.
+        // Built from qrcodejs's module matrix so it is crisp at any size; the library is loaded on
+        // first use and the live-layer tick below fills the code in as soon as it is ready.
+        const cvQrCache = new Map();
+        let cvQrLoading = false;
+        function cvQrHtml() {
+            const text = location.origin + '/e/' + EVENT_SLUG;
+            if (cvQrCache.has(text)) return cvQrCache.get(text);
+            if (typeof QRCode === 'undefined') {
+                if (!cvQrLoading) {
+                    cvQrLoading = true;
+                    const sc = document.createElement('script');
+                    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+                    document.head.appendChild(sc);
+                }
+                return '';
+            }
+            try {
+                const holder = document.createElement('div');
+                const q = new QRCode(holder, { text, width: 128, height: 128, correctLevel: QRCode.CorrectLevel.M });
+                const m = q._oQRCode;
+                const n = m.getModuleCount();
+                let d = '';
+                for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+                const pad = 2;
+                const html = `<svg viewBox="${-pad} ${-pad} ${n + pad * 2} ${n + pad * 2}" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" style="width:100%; height:100%; display:block;"><rect x="${-pad}" y="${-pad}" width="${n + pad * 2}" height="${n + pad * 2}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+                cvQrCache.set(text, html);
+                return html;
+            } catch (e) { return ''; }
         }
         function cvBackgroundHtml(bg) {
             if (bg.type === 'color') {
@@ -1260,7 +1306,7 @@
             window.addEventListener('resize', fit);
             // Keep the live layers (clock, countdown, queue) current without touching the rest
             const live = [];
-            layers.forEach((l, i) => { if (l.type === 'clock' || l.type === 'countdown' || l.type === 'queue') live.push([i, l]); });
+            layers.forEach((l, i) => { if (l.type === 'clock' || l.type === 'countdown' || l.type === 'queue' || l.type === 'nowplaying' || l.type === 'qr') live.push([i, l]); });
             const lastHtml = new Map();
             let timer = null;
             if (live.length) {
@@ -2476,18 +2522,39 @@
         // waits on the network: the queue board is always up to date underneath,
         // and the ambient data was prefetched while the video was playing.
         let ambientPrefetch = null; // { data, at }
+        // The ambient reply is re-fetched every couple of seconds while a video plays (see the
+        // interval at the bottom), so a reply this young is trusted as the answer to "is a block on?".
+        const AMBIENT_PREFETCH_FRESH_MS = 3500;
+        let handBackToken = 0;
         function handBackToScreens() {
             clearAmbientAdvanceTimer();
             clearSlideCleanup();
             ambientItems = [];
             ambientRuleId = null;
             ambientInactiveStreak = 0;
-            showView('queue'); // the safe default, shown in the very same frame the video leaves
+            const token = ++handBackToken;
             const pf = ambientPrefetch;
-            if (pf && Date.now() - pf.at < 20000) {
-                try { applyAmbientData(pf.data, true); } catch (e) { /* fall through to the live poll */ }
+            const fresh = pf && Date.now() - pf.at < AMBIENT_PREFETCH_FRESH_MS;
+            if (fresh && pf.data.active) {
+                // A block is on: straight to it, from its first item, with no queue frame in between.
+                try { applyAmbientData(pf.data, true); return; } catch (e) { /* fall through to the live answer */ }
             }
-            pollAmbientVisuals(); // refresh in the background
+            if (fresh) {
+                // Known to be no block: the queue board, in the very same frame the video leaves.
+                showView('queue');
+                try { applyAmbientData(pf.data, true); } catch (e) { /* ignore */ }
+                pollAmbientVisuals();
+                return;
+            }
+            // No recent answer (a block may have just started): ask right now and hold a plain dark
+            // screen for that moment instead of flashing the queue. The first "no block" reply goes
+            // to the queue straight away; if the server cannot be reached, the queue shows after 1.5s.
+            showView('none');
+            ambientInactiveStreak = AMBIENT_INACTIVE_TOLERANCE - 1;
+            setTimeout(() => {
+                if (token === handBackToken && ambientItems.length === 0 && !musicVideoActive) showView('queue');
+            }, 1500);
+            pollAmbientVisuals();
         }
 
         // Forgets whatever the ambient layer was doing and renders it afresh.
@@ -3949,7 +4016,7 @@
             pollMusicVideo().then(() => {
                 if (!musicVideoActive) pollAmbientVisuals();
             });
-            setInterval(pollAmbientVisuals, 8000);
+            setInterval(pollAmbientVisuals, 2000);   // also keeps the hand-back answer fresh while a video plays, and starts a block within ~2s of its start time
             setInterval(pollQueueBoard, 8000);
             setInterval(pollNowPlaying, 4000);
             setInterval(pollMusicVideo, 1000);
