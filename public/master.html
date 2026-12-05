@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="/layout.css">
     <script src="/hints.js"></script>
-    <link rel="icon" type="image/svg+xml" href="/assets/cuelistr-icon.svg">
-    <link rel="icon" type="image/png" href="/assets/favicon.png">
-    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+    <link rel="icon" type="image/svg+xml" href="/assets/cuelistr-icon-dark.svg">
+    <link rel="icon" type="image/png" href="/assets/cuelistr-icon-dark.png">
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon-dark.png">
     <title>Cuelistr Master</title>
 
     <style>
@@ -303,7 +303,14 @@
         table.vc th .col-resize::after { content: ''; position: absolute; right: 3px; top: 22%; height: 56%; width: 3px; border-radius: 2px; background: transparent; }
         table.vc th:hover .col-resize::after, table.vc th .col-resize.active::after { background: #1a73e8; }
         body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none !important; }
-</style>
+
+        /* The tab bar (Events / Videos / Playlists / Karaoke / Visuals) stays pinned at the top while
+           the page scrolls underneath it. */
+        #dashboard > .tabs {
+            position: sticky; top: 0; z-index: 300; background: var(--spotify-black);
+            margin: 0 0 8px 0; padding: calc(10px + env(safe-area-inset-top, 0px)) 0 12px 0;
+        }
+    </style>
 </head>
 <body>
 
