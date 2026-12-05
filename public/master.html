@@ -333,6 +333,11 @@
             <button class="tab-btn" id="tabbtn-visuals" onclick="switchTab('visuals')">Visuals</button>
         </div>
         <div id="tab-events">
+        <div class="account-recovery-panel" id="pending-panel" style="display:none; margin-bottom: 22px;">
+            <h2>Accounts waiting for approval</h2>
+            <p class="subtitle" style="margin: 0 0 14px 0;">Approving emails them at the address they signed up with.</p>
+            <div class="panel-list" id="pending-list" style="max-height:none;"></div>
+        </div>
         <div class="header">
             <div>
                 <h1>All Events</h1>
@@ -478,6 +483,7 @@
                     document.getElementById('dashboard').style.display = 'block';
                     const data = await res.json();
                     renderEvents(data.events || []);
+                    loadPending();
                     return;
                 }
             } catch (e) { /* fall through to error state below */ }
@@ -495,6 +501,43 @@
         // EVENTS LIST (reset passwords, close events)
         // ==========================================================
 
+        // ---- Accounts waiting for approval ----
+        async function loadPending() {
+            const panel = document.getElementById('pending-panel');
+            try {
+                const res = await fetch('/api/master/users/pending', { headers: { 'x-admin-password': masterPassword } });
+                if (!res.ok) return;
+                const data = await res.json();
+                const users = data.users || [];
+                panel.style.display = users.length ? 'block' : 'none';
+                document.getElementById('pending-list').innerHTML = users.map(function (u) {
+                    const when = u.createdAt ? new Date(u.createdAt).toLocaleString() : '';
+                    return '<div class="panel-item"><div><b>' + escapeHtml(u.username) + '</b><div class="meta">' + escapeHtml(u.email || '') + (when ? ' &middot; ' + escapeHtml(when) : '') + '</div></div>' +
+                        '<div class="card-actions"><button class="btn btn-admin" data-user="' + escapeHtml(u.username) + '" onclick="approvePending(this.dataset.user)">Approve</button>' +
+                        '<button class="btn btn-close" data-user="' + escapeHtml(u.username) + '" onclick="rejectPending(this.dataset.user)">Reject</button></div></div>';
+                }).join('');
+            } catch (e) { /* the events list already shows connection problems */ }
+        }
+        async function approvePending(username) {
+            try {
+                const res = await fetch('/api/master/users/' + encodeURIComponent(username) + '/approve', { method: 'POST', headers: { 'x-admin-password': masterPassword } });
+                const data = await res.json();
+                if (!res.ok) { showToast(data.error || 'Could not approve that account.', 'error'); return; }
+                showToast(data.emailed ? 'Approved. They have been emailed.' : 'Approved, but the email to them could not be sent.', data.emailed ? 'success' : 'error');
+                loadPending();
+            } catch (e) { showToast('Could not reach the server. Try again.', 'error'); }
+        }
+        async function rejectPending(username) {
+            if (!confirm('Reject and delete the pending account "' + username + '"? They are not emailed.')) return;
+            try {
+                const res = await fetch('/api/master/users/' + encodeURIComponent(username) + '/reject', { method: 'POST', headers: { 'x-admin-password': masterPassword } });
+                const data = await res.json();
+                if (!res.ok) { showToast(data.error || 'Could not reject that account.', 'error'); return; }
+                showToast('Account rejected.', 'success');
+                loadPending();
+            } catch (e) { showToast('Could not reach the server. Try again.', 'error'); }
+        }
+
         async function loadEvents() {
             document.getElementById('event-count-label').textContent = 'Loading...';
             try {
@@ -505,6 +548,7 @@
                 }
                 const data = await res.json();
                 renderEvents(data.events || []);
+                loadPending();
             } catch (e) {
                 showToast('Could not reach the server. Try again.', 'error');
             }
