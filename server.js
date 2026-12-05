@@ -205,7 +205,7 @@ app.set('trust proxy', 1);
 app.use(express.json());
 
 // Keep private/app pages out of Google (the public guest pages stay indexable)
-const NOINDEX_PATH = /^\/(?:(?:admin|account|manager|kiosk|master|new|new-event|scheduler|reset-password|reset|visuals|landing)(?:\.html)?|e\/[^/]+\/(?:admin|manager|kiosk|visuals))(?:\/|$)/;
+const NOINDEX_PATH = /^\/(?:(?:admin|account|approve|manager|kiosk|master|new|new-event|scheduler|reset-password|reset|visuals|landing)(?:\.html)?|e\/[^/]+\/(?:admin|manager|kiosk|visuals))(?:\/|$)/;
 app.use((req, res, next) => {
     if (NOINDEX_PATH.test(req.path)) res.set('X-Robots-Tag', 'noindex, nofollow');
     next();
@@ -351,6 +351,89 @@ function requireAccountAuth(req, res, next) {
 const BREVO_API_KEY = (process.env.BREVO_API_KEY || '').trim();
 const BREVO_FROM_EMAIL = (process.env.BREVO_FROM_EMAIL || '').trim();
 const BREVO_FROM_NAME = process.env.BREVO_FROM_NAME || 'Cuelistr';
+
+// --- Owner approval of new accounts + other emails -----------------------------
+// OWNER_EMAIL: where "new account waiting" emails go. PUBLIC_URL: the site's fixed
+// address (e.g. https://cuelistr.onrender.com), used for links in emails so they
+// can't be pointed somewhere else with a forged Host header.
+const OWNER_EMAIL = (process.env.OWNER_EMAIL || '').trim();
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+function siteOrigin(req) { return PUBLIC_URL || `${req.protocol}://${req.get('host')}`; }
+
+const APPROVAL_SECRET = process.env.VENUE_CODE_SECRET || process.env.ADMIN_PASSWORD || '';
+function approvalToken(user) {
+    if (!APPROVAL_SECRET) return null;
+    return crypto.createHmac('sha256', APPROVAL_SECRET).update(`approve:${user.username}:${user.createdAt}`).digest('hex');
+}
+function approvalTokenOk(user, token) {
+    const want = approvalToken(user);
+    if (!want || typeof token !== 'string' || token.length !== want.length) return false;
+    return crypto.timingSafeEqual(Buffer.from(want), Buffer.from(token));
+}
+function escEmail(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function sendBrevoEmail(toEmail, subject, html, text) {
+    if (!BREVO_API_KEY || !BREVO_FROM_EMAIL) { console.error(`[EMAIL] BREVO_API_KEY / BREVO_FROM_EMAIL not set - not sent: ${subject}`); return false; }
+    try {
+        const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: { 'api-key': BREVO_API_KEY, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ sender: { email: BREVO_FROM_EMAIL, name: BREVO_FROM_NAME }, to: [{ email: toEmail }], subject, htmlContent: html, textContent: text })
+        });
+        if (!res.ok) {
+            console.error(`[EMAIL] Brevo send failed (${res.status}) for "${subject}":`, await res.text().catch(() => ''));
+            return false;
+        }
+        return true;
+    } catch (err) {
+        console.error('[EMAIL] Brevo send error:', err.message);
+        return false;
+    }
+}
+
+function emailShell(inner) {
+    return `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111">${inner}</div>`;
+}
+function emailButton(url, label) {
+    return `<p style="margin:24px 0"><a href="${escEmail(url)}" style="background:#1DB954;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:99px;display:inline-block">${escEmail(label)}</a></p>`;
+}
+
+async function sendOwnerSignupEmail(user, approveUrl) {
+    if (!OWNER_EMAIL) { console.error(`[SIGNUP] OWNER_EMAIL is not set - no approval email for "${user.username}". Approve them from /master.`); return false; }
+    const html = emailShell(`<h2 style="margin:0 0 12px">New Cuelistr account waiting</h2>
+        <p style="margin:0 0 4px"><b>Username:</b> ${escEmail(user.username)}</p>
+        <p style="margin:0 0 4px"><b>Email:</b> ${escEmail(user.email)}</p>
+        ${approveUrl ? emailButton(approveUrl, 'Review and approve') : '<p>Open /master to approve or reject this account.</p>'}
+        <p style="color:#666;font-size:13px">You can also approve or reject it from the Master page.</p>`);
+    const text = `New Cuelistr account waiting.\n\nUsername: ${user.username}\nEmail: ${user.email}\n\n${approveUrl ? 'Review and approve: ' + approveUrl : 'Approve or reject it from /master.'}`;
+    return sendBrevoEmail(OWNER_EMAIL, `New Cuelistr account waiting: ${user.username}`, html, text);
+}
+
+async function sendApprovedEmail(toEmail, username, accountUrl) {
+    const html = emailShell(`<h2 style="margin:0 0 12px">You're approved</h2>
+        <p>Hi ${escEmail(username)}, your Cuelistr account is ready. Log in to create your first event.</p>
+        ${emailButton(accountUrl, 'Log in to Cuelistr')}`);
+    const text = `Hi ${username}, your Cuelistr account is approved. Log in to create your first event: ${accountUrl}`;
+    return sendBrevoEmail(toEmail, 'Your Cuelistr account is approved', html, text);
+}
+
+// Approves an account and emails the person at the address they signed up with.
+async function approveAndNotify(username, req) {
+    const result = await events.approveUser(username);
+    if (result.error) return result;
+    let emailed = false;
+    if (!result.already) emailed = await sendApprovedEmail(result.user.email, result.user.username, `${siteOrigin(req)}/account`);
+    return { success: true, username: result.user.username, email: result.user.email, already: !!result.already, emailed };
+}
+
+function destroyAllAccountSessions(username) {
+    for (const [token, session] of accountSessions.entries()) {
+        if (session.username === username) accountSessions.delete(token);
+    }
+}
+
 
 // Branded HTML for the reset email. Table layout + inline styles only, because email clients ignore most CSS.
 function buildResetEmailHtml(resetUrl) {
@@ -3129,7 +3212,7 @@ let spotifyAccessToken = "";
 
 // --- Abuse/spam control ---
 const MIN_VOTE_INTERVAL_MS = 400;
-const MIN_REQUEST_INTERVAL_MS = 3000;
+const MIN_REQUEST_INTERVAL_MS = 1500;
 
 // A song that just left the active queue (played OR dropped) can't be
 // requested again until this many OTHER songs have also departed in
@@ -3669,9 +3752,12 @@ app.post('/api/account/signup', accountAuthLimiter, async (req, res) => {
     const { username, email, password } = req.body || {};
     const result = await events.createUser(username, email, password);
     if (result.error) return res.status(statusForAccountError(result.error, 400)).json({ error: result.error });
-    const token = createAccountSession(result.user.username);
-    setSessionCookie(res, token);
-    res.json({ success: true, username: result.user.username });
+    // New accounts wait for the owner's approval, so no login session is started here.
+    const created = await events.getUser(result.user.username);
+    const tokenForLink = created ? approvalToken(created) : null;
+    const approveUrl = tokenForLink ? `${siteOrigin(req)}/approve?u=${encodeURIComponent(result.user.username)}&t=${tokenForLink}` : null;
+    sendOwnerSignupEmail(result.user, approveUrl).catch(err => console.error('[SIGNUP] Owner email error:', err.message));
+    res.json({ success: true, pending: true, username: result.user.username });
 });
 
 app.post('/api/account/login', accountAuthLimiter, async (req, res) => {
@@ -3681,6 +3767,9 @@ app.post('/api/account/login', accountAuthLimiter, async (req, res) => {
     }
     const user = await events.verifyUserCredentials(username, password);
     if (!user) return res.status(401).json({ error: 'Incorrect username or password.' });
+    if (user.approved === false) {
+        return res.status(403).json({ error: 'Your account is waiting for approval. We\u2019ll email you as soon as it\u2019s ready.', pending: true });
+    }
     const token = createAccountSession(user.username);
     setSessionCookie(res, token);
     res.json({ success: true, username: user.username });
@@ -3716,7 +3805,7 @@ app.post('/api/account/forgot-password', forgotPasswordLimiter, async (req, res)
     if (user) {
         const token = await events.createPasswordResetToken(user.username);
         if (token) {
-            const origin = `${req.protocol}://${req.get('host')}`;
+            const origin = siteOrigin(req);
             const resetUrl = `${origin}/reset?u=${encodeURIComponent(user.username)}&t=${encodeURIComponent(token)}`;
             sendPasswordResetEmail(user.email, resetUrl).catch(err => console.error('[EMAIL] Unexpected send error:', err.message));
         } else {
@@ -3756,6 +3845,30 @@ app.post('/api/account/change-password', accountAuthLimiter, requireAccountAuth,
     const result = await events.setUserPassword(req.accountUsername, newPassword);
     if (result.error) return res.status(statusForAccountError(result.error, 400)).json({ error: result.error });
     res.json({ success: true });
+});
+
+
+// Opens from the approval page's button. The token is an HMAC only the owner's email has.
+app.post('/api/account/approve', accountAuthLimiter, async (req, res) => {
+    const { username, token } = req.body || {};
+    const user = events.isValidUsername(username) ? await events.getUser(username) : null;
+    if (!user || !approvalTokenOk(user, token)) return res.status(400).json({ error: 'This approval link is not valid.' });
+    const result = await approveAndNotify(user.username, req);
+    if (result.error) return res.status(statusForAccountError(result.error, 400)).json({ error: result.error });
+    res.json({ success: true, emailed: result.emailed, already: result.already });
+});
+
+// Permanently deletes the logged-in account AND every event it owns. Needs the password.
+app.post('/api/account/delete', accountAuthLimiter, requireAccountAuth, async (req, res) => {
+    const { password } = req.body || {};
+    if (typeof password !== 'string' || !password) return res.status(400).json({ error: 'Enter your password to confirm.' });
+    const ok = await events.verifyUserCredentials(req.accountUsername, password);
+    if (!ok) return res.status(401).json({ error: 'That password is incorrect.' });
+    const result = await events.deleteUserAndEvents(req.accountUsername);
+    if (result.error) return res.status(statusForAccountError(result.error, 500)).json({ error: result.error });
+    destroyAllAccountSessions(req.accountUsername);
+    res.clearCookie(ACCOUNT_COOKIE, { path: '/' });
+    res.json({ success: true, deletedEvents: result.deleted });
 });
 
 // Public (no auth) - powers the guest-facing "Change Venue" screen (Venue
@@ -4115,6 +4228,24 @@ app.post('/api/master/events/:slug/reset-password', masterAuthLimiter, async (re
 });
 
 // Master-panel-only: resets an account's password the same way
+// Accounts waiting for approval (shown at the top of /master).
+app.get('/api/master/users/pending', masterAuthLimiter, async (req, res) => {
+    if (!verifyMasterPassword(req.headers['x-admin-password'])) return res.status(401).json({ error: 'Unauthorized.' });
+    res.json({ users: await events.listPendingUsers() });
+});
+app.post('/api/master/users/:username/approve', masterAuthLimiter, async (req, res) => {
+    if (!verifyMasterPassword(req.headers['x-admin-password'])) return res.status(401).json({ error: 'Unauthorized.' });
+    const result = await approveAndNotify(req.params.username, req);
+    if (result.error) return res.status(statusForAccountError(result.error, 404)).json({ error: result.error });
+    res.json({ success: true, emailed: result.emailed, email: result.email });
+});
+app.post('/api/master/users/:username/reject', masterAuthLimiter, async (req, res) => {
+    if (!verifyMasterPassword(req.headers['x-admin-password'])) return res.status(401).json({ error: 'Unauthorized.' });
+    const result = await events.rejectPendingUser(req.params.username);
+    if (result.error) return res.status(statusForAccountError(result.error, 404)).json({ error: result.error });
+    res.json({ success: true });
+});
+
 // reset-password above resets an event's - generates a fresh one, returns
 // it once so it can be handed to the account holder out of band. Covers the
 // "forgot password, and email isn't set up / didn't arrive" case without
@@ -4940,7 +5071,7 @@ function buildRequestHandler(isKiosk) {
 
         const lastRequestAt = event.voterLastRequestAt[voterId] || 0;
         if (Date.now() - lastRequestAt < MIN_REQUEST_INTERVAL_MS) {
-            return res.status(429).json({ error: "Please wait for a moment." });
+            return res.status(429).json({ error: "Please slow down." });
         }
         event.voterLastRequestAt[voterId] = Date.now();
 
@@ -8096,6 +8227,40 @@ app.get('/account', (req, res) => {
 });
 app.get('/landing', (req, res) => {
     res.redirect('/account');
+});
+
+// Opened from the "new account waiting" email. A button (rather than approving on the
+// click itself) so mail scanners that pre-open links can't approve anyone by accident.
+app.get('/approve', async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
+    const username = typeof req.query.u === 'string' ? req.query.u : '';
+    const token = typeof req.query.t === 'string' ? req.query.t : '';
+    const page = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cuelistr - Approve account</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#121212;color:#fff;font-family:-apple-system,Segoe UI,Arial,sans-serif;padding:24px;box-sizing:border-box}
+.c{background:#181818;border:1px solid #282828;border-radius:14px;padding:28px;max-width:420px;width:100%}h1{margin:0 0 10px;font-size:1.4rem}p{color:#b3b3b3;line-height:1.5}
+button{width:100%;background:#fff;color:#000;border:none;border-radius:8px;padding:14px;font-weight:700;font-size:1rem;cursor:pointer}button:hover{background:#1DB954;color:#fff}button:disabled{opacity:.5}</style></head><body><div class="c">${body}</div></body></html>`;
+    const user = events.isValidUsername(username) ? await events.getUser(username) : null;
+    if (!user || !approvalTokenOk(user, token)) {
+        return res.status(400).send(page('<h1>Link not valid</h1><p>This approval link is wrong or the account no longer exists. You can approve accounts from the Master page.</p>'));
+    }
+    if (user.approved !== false) return res.send(page(`<h1>Already approved</h1><p>${escEmail(user.username)} can already log in.</p>`));
+    const payload = JSON.stringify({ username: user.username, token }).replace(/</g, '\\u003c');
+    res.send(page(`<h1>Approve ${escEmail(user.username)}?</h1><p>${escEmail(user.email)} will get an email saying they can log in and create events.</p>
+<button id="b">Approve</button><p id="m"></p>
+<script>
+var d = ${payload}, b = document.getElementById('b'), m = document.getElementById('m');
+b.onclick = function () {
+  b.disabled = true; b.textContent = 'Approving...';
+  fetch('/api/account/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (r) {
+      if (!r.ok) { b.disabled = false; b.textContent = 'Approve'; m.textContent = r.j.error || 'Could not approve.'; return; }
+      b.style.display = 'none';
+      m.textContent = r.j.emailed ? 'Approved. They have been emailed.' : 'Approved, but the email to them could not be sent.';
+    })
+    .catch(function () { b.disabled = false; b.textContent = 'Approve'; m.textContent = 'Could not reach the server.'; });
+};
+</script>`));
 });
 app.get(['/request', '/join', '/app', '/cuelistr'], (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
