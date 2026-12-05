@@ -8088,8 +8088,11 @@ app.get('/reset', (req, res) => {
 });
 // Host home page: sign up / log in, your events, create event, password. Must sit above the
 // app.get('*') guest-page fallback or these paths just land on the guest page.
-app.get(['/account', '/landing'], (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'landing.html'));
+app.get('/account', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'account.html'));
+});
+app.get('/landing', (req, res) => {
+    res.redirect('/account');
 });
 app.get(['/request', '/join', '/app', '/cuelistr'], (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
