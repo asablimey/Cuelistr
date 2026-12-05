@@ -3866,10 +3866,10 @@ app.param('slug', async (req, res, next, slug) => {
         // A slug that can't be a real event never needs a Redis lookup - this keeps
         // bots/scanners hitting random /e/... URLs from using up Upstash commands.
         if (!events.isValidSlug(slug)) {
-            return res.status(404).send('Event not found. Double check the link, or create a new one at /new.');
+            return res.status(404).send('Event not found. Double check the link, or create a new one at /account.');
         }
         const event = await events.getEvent(slug);
-        if (!event) return res.status(404).send('Event not found. Double check the link, or create a new one at /new.');
+        if (!event) return res.status(404).send('Event not found. Double check the link, or create a new one at /account.');
         req.event = event;
         next();
     } catch (err) {
@@ -8007,7 +8007,7 @@ app.post('/e/:slug/api/music-video/sync-failed', publicReadLimiter, (req, res) =
 // Bare, un-slugged paths from old bookmarks/muscle memory - point people at
 // the new event-creation flow instead of silently 404ing.
 app.get('/admin', (req, res) => {
-    res.redirect('/new');
+    res.redirect('/account');
 });
 
 // Slugless pages, so each can be installed once as an Android app. Both read which
@@ -8022,8 +8022,9 @@ app.get('/manager', (req, res) => {
 // Event creation now lives at its own explicit path - the bare root is the
 // guest page (see below), not this. voterIdentityMiddleware isn't relevant
 // here since there's no :slug yet to scope a cookie to.
-app.get('/new', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'new-event.html'));
+// Old host pages now all live at /account
+app.get(['/new', '/new-event'], (req, res) => {
+    res.redirect('/account');
 });
 
 // Public list of songs that have a music video: Artist | Title | Video Type, A-Z by artist then title.
@@ -8083,8 +8084,10 @@ thead{display:table-header-group}tr{page-break-inside:avoid}
     }
 });
 // Short link used in password reset emails
-app.get('/reset', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'reset-password.html'));
+// Emailed reset links (/reset?u=..&t=..) keep working: the query string is passed on to /account.
+app.get(['/reset', '/reset-password'], (req, res) => {
+    const i = req.originalUrl.indexOf('?');
+    res.redirect('/account' + (i === -1 ? '' : req.originalUrl.slice(i)));
 });
 // Host home page: sign up / log in, your events, create event, password. Must sit above the
 // app.get('*') guest-page fallback or these paths just land on the guest page.
