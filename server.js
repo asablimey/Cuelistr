@@ -3129,7 +3129,7 @@ let spotifyAccessToken = "";
 
 // --- Abuse/spam control ---
 const MIN_VOTE_INTERVAL_MS = 400;
-const MIN_REQUEST_INTERVAL_MS = 1500;
+const MIN_REQUEST_INTERVAL_MS = 3000;
 
 // A song that just left the active queue (played OR dropped) can't be
 // requested again until this many OTHER songs have also departed in
