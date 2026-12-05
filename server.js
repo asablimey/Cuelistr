@@ -4940,7 +4940,7 @@ function buildRequestHandler(isKiosk) {
 
         const lastRequestAt = event.voterLastRequestAt[voterId] || 0;
         if (Date.now() - lastRequestAt < MIN_REQUEST_INTERVAL_MS) {
-            return res.status(429).json({ error: "Please slow down." });
+            return res.status(429).json({ error: "Please wait for a moment." });
         }
         event.voterLastRequestAt[voterId] = Date.now();
 
