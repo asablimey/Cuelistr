@@ -943,6 +943,8 @@ const DB_ERROR = { error: 'Could not reach the database right now. Try again in 
 // { error }. Username uniqueness and email uniqueness are both enforced -
 // the email index exists purely so forgot-password can look someone up
 // without a full scan.
+const PENDING_USERS_KEY = 'pending-users';
+
 async function createUser(username, email, password) {
     if (!isValidUsername(username)) {
         return { error: 'Username must be 3-30 characters: lowercase letters, numbers, hyphens, or underscores.' };
@@ -974,6 +976,7 @@ async function createUser(username, email, password) {
         email: email.trim(),
         passwordHash,
         createdAt: Date.now(),
+        approved: false, // waits for the owner to approve it
         resetToken: null,
         resetTokenExpiresAt: null
     };
@@ -992,7 +995,9 @@ async function createUser(username, email, password) {
         // Not worth rolling back a real account over; log it and move on.
         console.error(`[USERS] Account "${key}" saved, but its email index failed:`, err.message);
     }
-    return { user: { username: user.username, email: user.email, createdAt: user.createdAt } };
+    try { await redis(['SADD', PENDING_USERS_KEY, key]); }
+    catch (err) { console.error(`[USERS] Account "${key}" saved, but couldn't be added to the pending list:`, err.message); }
+    return { user: { username: user.username, email: user.email, createdAt: user.createdAt, approved: false } };
 }
 
 async function getUser(username) {
@@ -1193,6 +1198,76 @@ async function deleteEvent(slug) {
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// Account approval + deletion. New accounts start with approved:false and sit in
+// the "pending-users" set until approved by email link or from /master. Accounts
+// created before this existed have no `approved` field and count as approved.
+// ---------------------------------------------------------------------------
+async function approveUser(username) {
+    const user = await getUser(username);
+    if (!user) return { error: 'No account with that username.' };
+    if (user.approved !== false) return { user: { username: user.username, email: user.email }, already: true };
+    user.approved = true;
+    user.approvedAt = Date.now();
+    const saved = await writeUserNow(user.username);
+    if (!saved) { user.approved = false; delete user.approvedAt; return DB_ERROR; }
+    try { await redis(['SREM', PENDING_USERS_KEY, user.username]); }
+    catch (err) { console.error(`[USERS] Approved "${user.username}", but couldn't clear the pending list:`, err.message); }
+    return { user: { username: user.username, email: user.email } };
+}
+
+async function removeUserRecords(user) {
+    const key = user.username;
+    try {
+        await redisDel(userKey(key));
+        if (user.email) await redisDel(emailIndexKey(user.email));
+        await redisDel(userEventsKey(key));
+        await redis(['SREM', PENDING_USERS_KEY, key]);
+    } catch (err) {
+        console.error(`[USERS] Failed to remove "${key}":`, err.message);
+        return false;
+    }
+    userCache.delete(key);
+    userLastAccess.delete(key);
+    return true;
+}
+
+async function rejectPendingUser(username) {
+    const user = await getUser(username);
+    if (!user) return { error: 'No account with that username.' };
+    if (user.approved !== false) return { error: 'That account is already approved.' };
+    if (!(await removeUserRecords(user))) return DB_ERROR;
+    return { success: true };
+}
+
+async function listPendingUsers() {
+    let names = [];
+    try { names = await redis(['SMEMBERS', PENDING_USERS_KEY]); } catch (err) { console.error('[USERS] Could not read the pending list:', err.message); }
+    const out = [];
+    for (const name of Array.isArray(names) ? names : []) {
+        const u = await getUser(name);
+        if (u && u.approved === false) out.push({ username: u.username, email: u.email, createdAt: u.createdAt });
+        else redis(['SREM', PENDING_USERS_KEY, name]).catch(() => {});
+    }
+    out.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    return out;
+}
+
+// Deletes an account and every event it owns.
+async function deleteUserAndEvents(username) {
+    const user = await getUser(username);
+    if (!user) return { error: 'Account not found.' };
+    const slugs = await getUserEventSlugs(user.username);
+    let deleted = 0;
+    for (const slug of slugs) {
+        try { await deleteEvent(slug); deleted++; }
+        catch (err) { return { error: 'Could not delete all of your events. Nothing else was removed - try again.' }; }
+    }
+    if (!(await removeUserRecords(user))) return { error: 'Could not delete the account. Try again.' };
+    return { deleted };
+}
+
 module.exports = {
     blankEventState, // the defaults a brand new event starts with - reused by the admin "Reset all settings"
     redis, // raw Upstash command helper, used by videoCatalog.js
@@ -1220,6 +1295,10 @@ module.exports = {
     isValidEmail,
     createUser,
     getUser,
+    approveUser,
+    rejectPendingUser,
+    listPendingUsers,
+    deleteUserAndEvents,
     getUserByEmail,
     verifyUserCredentials,
     verifyUserPassword,
