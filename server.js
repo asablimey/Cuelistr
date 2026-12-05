@@ -205,7 +205,7 @@ app.set('trust proxy', 1);
 app.use(express.json());
 
 // Keep private/app pages out of Google (the public guest pages stay indexable)
-const NOINDEX_PATH = /^\/(?:(?:admin|manager|kiosk|master|new|new-event|scheduler|reset-password|reset|visuals|landing)(?:\.html)?|e\/[^/]+\/(?:admin|manager|kiosk|visuals))(?:\/|$)/;
+const NOINDEX_PATH = /^\/(?:(?:admin|account|manager|kiosk|master|new|new-event|scheduler|reset-password|reset|visuals|landing)(?:\.html)?|e\/[^/]+\/(?:admin|manager|kiosk|visuals))(?:\/|$)/;
 app.use((req, res, next) => {
     if (NOINDEX_PATH.test(req.path)) res.set('X-Robots-Tag', 'noindex, nofollow');
     next();
@@ -8085,6 +8085,11 @@ thead{display:table-header-group}tr{page-break-inside:avoid}
 // Short link used in password reset emails
 app.get('/reset', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'reset-password.html'));
+});
+// Host home page: sign up / log in, your events, create event, password. Must sit above the
+// app.get('*') guest-page fallback or these paths just land on the guest page.
+app.get(['/account', '/landing'], (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'landing.html'));
 });
 app.get(['/request', '/join', '/app', '/cuelistr'], (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
