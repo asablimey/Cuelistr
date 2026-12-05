@@ -146,7 +146,8 @@
     body.dash-mode .page, body.dash-mode .section, body.dash-mode footer { display: none; }
     .dash-top .who { font-weight: 700; text-shadow: 0 1px 8px rgba(0,50,20,0.5); }
     .dash-top nav { gap: 18px; }
-    .dash-wrap { max-width: 1240px; margin: 4vh auto 0; padding: 0 5vw; }
+    .dash-wrap { max-width: 1480px; margin: 3.5vh auto 0; padding: 0 clamp(20px, 3.4vw, 48px); }
+    .dash-top { max-width: 1480px; margin-left: auto; margin-right: auto; }
     .dash-wrap h1 { font-size: clamp(2rem, 4.4vw, 3rem); letter-spacing: -0.03em; }
     .dtabs { display: inline-flex; gap: 4px; margin: 22px 0 24px; padding: 5px; border-radius: 14px; background: rgba(6,48,23,0.62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); }
     .dtab { appearance: none; border: 0; background: transparent; color: #fff; font: inherit; font-weight: 700; padding: 11px 20px; border-radius: 10px; cursor: pointer; }
@@ -176,7 +177,14 @@
 
     .dtab { font-size: 1.02rem; }
     @media (min-width: 900px) { .dtab { padding: 13px 28px; } }
-    .create-grid, .acct-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .create-grid, .acct-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+    .welcome { grid-column: 1 / -1; padding: 40px 36px; text-align: left; }
+    .welcome h2 { margin: 0 0 6px; font-size: 1.5rem; font-weight: 800; }
+    .welcome > p { margin: 0; color: rgba(255,255,255,0.8); }
+    .wsteps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 26px 0 30px; }
+    .wstep { background: rgba(0,0,0,0.22); border-radius: 14px; padding: 20px; }
+    .wstep b { display: block; margin: 12px 0 6px; font-size: 1.05rem; }
+    .wstep span.t { color: rgba(255,255,255,0.78); font-size: 0.93rem; line-height: 1.45; }
     .create-grid h3, .acct-grid h3 { margin: 0 0 18px; font-size: 1.15rem; font-weight: 800; }
     .create-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
     .create-foot .btn { min-width: 240px; }
@@ -194,7 +202,8 @@
     .switch input:checked + i { background: #1DB954; }
     .switch input:checked + i:after { left: 23px; }
     .switch input:focus-visible + i { outline: 2px solid #fff; outline-offset: 3px; }
-    @media (max-width: 900px) { .create-grid, .acct-grid { grid-template-columns: 1fr; } .evgrid { grid-template-columns: 1fr; } .opt select, .opt input[type=number] { width: 120px; } }
+    @media (max-width: 1180px) { .create-grid, .acct-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 900px) { .wsteps { grid-template-columns: 1fr; } .create-grid, .acct-grid { grid-template-columns: 1fr; } .evgrid { grid-template-columns: 1fr; } .opt select, .opt input[type=number] { width: 120px; } }
 
     /* ---------- sign in / create account modal ---------- */
     .backdrop { position: fixed; inset: 0; z-index: 10; background: rgba(2,24,11,0.62); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 20px; }
@@ -261,7 +270,7 @@
         <main class="hero">
             <section>
                 <h1>Let your crowd pick the music.</h1>
-                <p class="lede">Host an event in minutes. Guests check in to your venue and request songs from Spotify, while you stay in full control of the queue, the visuals and the vibe.</p>
+                <p class="lede">Set up your venue in minutes. Guests scan a QR code and request songs from Spotify, while you stay in control of the queue, the screens and the vibe.</p>
                 <div class="actions">
                     <button type="button" class="btn btn-primary" data-signup>Sign up</button>
                     <button type="button" class="btn btn-ghost" data-signin>Sign in</button>
@@ -372,13 +381,16 @@
                         <div class="field" style="margin-bottom:0"><label for="ce-venue">Venue name</label><input id="ce-venue" maxlength="120" autocomplete="off" placeholder="Shown to guests when they pick a venue"></div>
                     </div>
                     <div class="card">
-                        <h3>Event settings</h3>
+                        <h3>Guests and credits</h3>
                         <div class="opt"><div><b>Who can find it</b><span class="h">Public events show on the venues map. Link only events can only be reached from your link or QR code.</span></div>
                             <select id="ce-listing" aria-label="Who can find it"><option value="public">Public</option><option value="link">Link only</option></select></div>
                         <div class="opt"><div><b>Starting credits</b><span class="h">Each guest starts with this many, and can't hold more.</span></div>
                             <input type="number" id="ce-credits" min="1" max="20" value="3" aria-label="Starting credits"></div>
                         <div class="opt"><div><b>Credit regen timer</b><span class="h">Seconds for a guest to earn one credit back.</span></div>
                             <input type="number" id="ce-regen" min="5" max="600" value="60" aria-label="Credit regen timer in seconds"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Screens and location</h3>
                         <div class="opt"><div><b>Music videos</b><span class="h">Play the official video for each song on your venue screen.</span></div>
                             <label class="switch"><input type="checkbox" id="ce-videos" aria-label="Music videos"><i></i></label></div>
                         <div class="opt hidden" id="ce-rating-row"><div><b>Age limit</b><span class="h">Videos rated above this are held back.</span></div>
@@ -402,7 +414,8 @@
                     <button type="submit" class="btn btn-primary" style="width:100%">Change password</button>
                 </form>
                 <div class="card"><h3>Signed in</h3><p style="margin:0 0 18px">Logged in as <b id="acct-user"></b>.</p><button type="button" class="btn btn-ghost small" id="acct-logout">Log out</button>
-                <p style="margin:22px 0 0;font-size:.92rem;color:rgba(255,255,255,.75);line-height:1.5">Forgot your password? Log out, then use Forgot password on the sign-in screen and we'll email you a reset link.</p></div></div>
+                <p style="margin:22px 0 0;font-size:.92rem;color:rgba(255,255,255,.75);line-height:1.5">Forgot your password? Log out, then use Forgot password on the sign-in screen and we'll email you a reset link.</p></div>
+                <div class="card dform"><h3>Delete account</h3><p style="margin:0 0 16px;line-height:1.5;color:rgba(255,255,255,.85)">Permanently deletes your account and every event you own, including their queues, history and settings. This can’t be undone.</p><div class="field"><label for="da-pass">Your password</label><input id="da-pass" type="password" autocomplete="current-password"></div><div class="err" id="da-err" style="margin-bottom:12px"></div><button type="button" class="btn btn-ghost small" id="da-btn" style="border-color:#ffb3bb;color:#ffd6da">Delete my account</button></div></div>
             </div>
         </div>
     </div>
@@ -424,6 +437,7 @@
                 <button type="button" class="forgot" id="go-forgot">Forgot password?</button>
             </form>
             <form id="form-signup" class="hidden">
+                <p style="margin:0 0 16px;font-size:.92rem;line-height:1.45;opacity:.85">New accounts are approved by hand. We’ll email you as soon as yours is ready.</p>
                 <div class="field"><label for="su-user">Username</label><input id="su-user" autocomplete="username" autocapitalize="off" autocorrect="off" placeholder="3-30 characters, no spaces"></div>
                 <div class="field"><label for="su-mail">Email</label><input id="su-mail" type="email" autocomplete="email" autocapitalize="off" autocorrect="off"></div>
                 <div class="field"><label for="su-pass">Password</label><input id="su-pass" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>
@@ -569,6 +583,12 @@
         wire('form-signup', 'su-err', 'Could not create account.', async function () {
             var r = await post('/api/account/signup', { username: document.getElementById('su-user').value.trim(), email: document.getElementById('su-mail').value.trim(), password: document.getElementById('su-pass').value });
             if (!r.ok) return showMsg('su-err', r.data.error || 'Could not create account.');
+            if (r.data.pending) {
+                ['su-user', 'su-mail', 'su-pass'].forEach(function (id) { document.getElementById(id).value = ''; });
+                showMsg('su-err', 'Thanks! Your account is waiting for approval. We\u2019ll email you as soon as it\u2019s ready.');
+                document.getElementById('su-err').style.color = '#7ee2a0';
+                return;
+            }
             onAuthed(r.data.username);
         });
         wire('form-reset', 'rp-err', 'Could not reset your password.', async function () {
@@ -626,6 +646,18 @@
             location.href = '/';
         });
 
+        $('da-btn').addEventListener('click', async function () {
+            var pw = $('da-pass').value, btn = this, eb = $('da-err'); eb.style.display = 'none';
+            if (!pw) return showMsg('da-err', 'Enter your password to confirm.');
+            if (!confirm('Permanently delete your account and all of your events? This cannot be undone.')) return;
+            btn.disabled = true; btn.textContent = 'Deleting...';
+            try {
+                var r = await post('/api/account/delete', { password: pw });
+                if (!r.ok) { showMsg('da-err', r.data.error || 'Could not delete your account.'); }
+                else { location.href = '/'; return; }
+            } catch (err) { showMsg('da-err', 'Could not reach the server. Try again.'); }
+            btn.disabled = false; btn.textContent = 'Delete my account';
+        });
         $('acct-logout').addEventListener('click', function () { $('dash-logout').click(); });
 
         // Same details master shows for each event: name, requests status, guest path, venue, created date.
@@ -638,7 +670,11 @@
                 var list = (await res.json()).events || [];
                 evLoaded = true;
                 if (!list.length) {
-                    grid.innerHTML = '<div class="card empty"><p>You have no events yet.</p><button type="button" class="btn btn-primary" id="first-event">Create your first event</button></div>';
+                    grid.innerHTML = '<div class="card welcome"><h2>Let\u2019s set up your first event</h2><p>It takes a few minutes, and your guests can start requesting right away.</p><div class="wsteps">' +
+                        '<div class="wstep"><div class="step-n">1</div><b>Create your event</b><span class="t">Name it, pick your venue and choose your settings.</span></div>' +
+                        '<div class="wstep"><div class="step-n">2</div><b>Connect Spotify</b><span class="t">Open your event\u2019s admin page and link the Spotify account that plays the music.</span></div>' +
+                        '<div class="wstep"><div class="step-n">3</div><b>Share the QR code</b><span class="t">Guests scan it to request songs and vote. You manage the queue live.</span></div></div>' +
+                        '<button type="button" class="btn btn-primary" id="first-event">Create your first event</button></div>';
                     $('first-event').addEventListener('click', function () { dtab('create'); });
                     return;
                 }
