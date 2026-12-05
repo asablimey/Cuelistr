@@ -2638,6 +2638,20 @@ function playlistIsAlreadyPlaying(event, uri) {
 // next tick just re-observes whatever's currently playing and starts
 // waiting on that instead).
 const schedulerBoundaryWatch = new Map();
+
+// True while a guest request is still waiting to play. pushedNextTrackId only means something
+// while that track is still in the queue: once the queue is empty, a leftover id (the track was
+// removed or already played, or Auto-queue was off so nothing ever cleared it) is stale. It used
+// to hold every scheduled playlist switch back forever, with the log saying "waiting for 0
+// guest-requested song(s)".
+function guestRequestsPending(event) {
+    if (event.activeQueue.length > 0) return true;
+    if (event.pushedNextTrackId) {
+        event.pushedNextTrackId = null;
+        events.scheduleSave(event.slug);
+    }
+    return false;
+}
 // Per-slug { inFlight, retryAt } for the playlist switch call. Kept in memory only (not on the event,
 // which is saved to Redis) so a restart can never leave a switch stuck as "in flight".
 const schedulerSwitchState = new Map();
@@ -2750,7 +2764,7 @@ async function fireScheduledSwitch(event) {
     const rt0 = event.schedulerRuntime;
     const uri = rt0.pendingSwitchUri;
     if (!uri) return;
-    if (event.activeQueue.length > 0 || event.pushedNextTrackId) return; // a guest request beat us to it - wait again
+    if (guestRequestsPending(event)) return; // a guest request beat us to it - wait again
     // Only one switch attempt at a time (the fast watcher and the normal tick can both reach here),
     // and after a failed attempt wait a couple of seconds so Spotify isn't hammered.
     const sw = schedulerSwitchState.get(event.slug) || { inFlight: false, retryAt: 0 };
@@ -2801,7 +2815,7 @@ function schedulerEdgeWatch() {
             const sw = schedulerSwitchState.get(event.slug);
             if (sw && (sw.inFlight || now < sw.retryAt)) continue;
             if (!event.musicScheduler?.enabled || isBasicMode(event)) continue;
-            if (event.activeQueue.length > 0 || event.pushedNextTrackId) continue; // guest requests play first
+            if (guestRequestsPending(event)) continue; // guest requests play first
             const np = event.cachedNowPlaying;
             if (!np || !np.isPlaying || !np.trackId || !np.durationMs) continue;
             if (typeof np.progressMs !== 'number' || !np.progressCapturedAt) continue;
@@ -2888,7 +2902,7 @@ async function tickMusicScheduler(event) {
     // previous check while we're in this holding pattern - once the queue
     // clears we need to re-observe whatever's playing THEN, not compare
     // against a track that was current before the guest request cut in.
-    if (event.activeQueue.length > 0 || event.pushedNextTrackId) {
+    if (guestRequestsPending(event)) {
         clearSchedulerBoundaryWatch(event.slug);
         const rt = event.schedulerRuntime;
         if (Date.now() - (rt._lastHoldLogAt || 0) > 30000) {
@@ -2900,6 +2914,17 @@ async function tickMusicScheduler(event) {
 
     // Get shuffle switched on ahead of the handoff (no-op unless this playlist has it set).
     primeSchedulerShuffle(event).catch(() => {});
+
+    // Every 30s while a switch is pending and nothing is holding it, say what the scheduler
+    // is seeing - so a switch that never happens can be traced from the logs.
+    {
+        const rt = event.schedulerRuntime;
+        if (Date.now() - (rt._lastWaitLogAt || 0) > 30000) {
+            rt._lastWaitLogAt = Date.now();
+            const np = event.cachedNowPlaying || {};
+            console.log(`[SCHEDULER] (${event.slug}) Switch to \"${rt.pendingSwitchLabel}\" is pending - playing: ${np.isPlaying ? 'yes' : 'no'}, track: ${np.trackId || 'none'}, playlist now: ${np.contextUri || 'unknown'}, time left in song: ${np.durationMs && typeof np.progressMs === 'number' && np.progressCapturedAt ? Math.round((np.durationMs - (np.progressMs + (Date.now() - np.progressCapturedAt))) / 1000) + 's' : 'unknown'}.`);
+        }
+    }
 
     // Nothing playing at all (e.g. paused, or no device) - nothing to wait
     // for, switch right away.
