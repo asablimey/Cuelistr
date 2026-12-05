@@ -229,11 +229,15 @@
         #account-gate-overlay .card { max-width: 380px; width: 100%; margin: 0; }
         #account-gate-overlay h1 { font-size: 1.6rem; margin: 0 0 6px 0; text-align: center; }
         #account-gate-overlay .subtitle { text-align: center; margin: 0 0 24px 0; }
+        /* The page heading is the Cuelistr logo instead of text */
+        h1.brand { margin: 0 0 14px 0; line-height: 0; }
+        h1.brand img { display: block; width: 240px; max-width: 82%; height: auto; margin: 0 auto; }
+        #account-gate-overlay h1.brand img { width: 220px; }
     </style>
 </head>
 <body>
     <div id="account-gate-overlay">
-        <h1>Song Request Station</h1>
+        <h1 class="brand"><img src="/assets/cuelistr-logo-email.png" alt="Cuelistr"></h1>
         <p class="subtitle">Every admin gets their own independent event - own queue, own settings, own Spotify connection.</p>
 
         <!-- Shown only when logged out -->
@@ -289,7 +293,7 @@
     </div>
 
     <div class="wrap">
-        <h1>Song Request Station</h1>
+        <h1 class="brand"><img src="/assets/cuelistr-logo-email.png" alt="Cuelistr"></h1>
         <p class="subtitle">Every admin gets their own independent event - own queue, own settings, own Spotify connection.</p>
 
         <!-- Shown only when logged in -->
