@@ -184,6 +184,10 @@ function blankEventState(slug, eventName, adminPasswordHash, venue) {
             // the queue and plays it. Enforced server-side (see siteModeGate
             // in server.js), not just hidden in the UI.
             siteMode: 'full',
+            // 'public' = listed on the guest map and venues page; 'link' = only
+            // reachable by the event's own link/QR code. Enforced in
+            // getActiveEventsSummary, so it never leaves the server.
+            listingVisibility: 'public',
             // Whatever's actually live right now - manual switch or
             // scheduled one, updated the moment either actually takes
             // effect. Purely a "what's playing" readout; not the thing to
@@ -584,6 +588,8 @@ function ensureSchedulerDefaults(event) {
     if (event.systemConfigs) {
         const sc = event.systemConfigs;
         if (sc.siteMode !== 'basic' && sc.siteMode !== 'full') sc.siteMode = 'full';
+        // Events saved before Public / Link only existed stay listed, as they were.
+        if (sc.listingVisibility !== 'public' && sc.listingVisibility !== 'link') sc.listingVisibility = 'public';
     }
     return event;
 }
@@ -823,6 +829,7 @@ async function getActiveEventsSummary() {
             const raw = await redisGet(eventKey(slug));
             if (raw == null) return; // index entry pointing at a deleted event; skip
             const data = JSON.parse(raw);
+            if (data.systemConfigs && data.systemConfigs.listingVisibility === 'link') return; // Link only: not on the map or venues page
             summaries.push({
                 slug: data.slug || slug,
                 eventName: (data.systemConfigs && data.systemConfigs.eventName) || data.slug || slug,
