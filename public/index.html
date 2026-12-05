@@ -1302,7 +1302,7 @@
     </div>
 
     <script>
-        // A link like /e/my-event?name=Sam fills the name box in for the guest.
+        // A link like /e/my-event?name=Sam sets the guest's name for them (see guestUsername below).
         // Read it straight away, because the page tidies its address on load and the ?name= part is lost after that.
         const NAME_FROM_LINK = (new URLSearchParams(window.location.search).get('name') || '').trim().slice(0, 30);
 
@@ -1850,13 +1850,17 @@
 
         // --- Guest username (private to DJ view only) ---
         let guestUsername = localStorage.getItem('guestUsername') || '';
+        // A name in the link (?name=Sam) is used as the guest's name straight away, so the name box never pops up.
+        // Handy for phone mockup websites, where nobody can type into it.
+        if (!guestUsername && NAME_FROM_LINK) {
+            guestUsername = NAME_FROM_LINK;
+            try { localStorage.setItem('guestUsername', guestUsername); } catch (e) { /* some mockup sites block storage */ }
+        }
 
         function hasUsername() { return !!(guestUsername && guestUsername.trim() !== ''); }
 
         function promptForUsernameIfNeeded() {
             if (!guestUsername || guestUsername.trim() === '') {
-                const input = document.getElementById('username-input');
-                if (NAME_FROM_LINK && input.value === '') input.value = NAME_FROM_LINK;
                 document.getElementById('username-modal').classList.add('is-visible');
             }
         }
