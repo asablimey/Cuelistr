@@ -237,15 +237,15 @@
 
         <main class="hero">
             <section>
-                <h1>Your music, your night.</h1>
-                <p class="lede">Scan the code, search a song and request it. No app needed.</p>
+                <h1>Let your crowd pick the music.</h1>
+                <p class="lede">Set up your venue in minutes. Guests scan a QR code and request songs from Spotify, while you stay in control of the queue, the screens and the vibe.</p>
                 <div class="actions">
-                    <a class="btn btn-primary" href="/request">Join the party</a>
+                    <button type="button" class="btn btn-primary" data-signup>Sign up</button>
                     <button type="button" class="btn btn-ghost" data-signin>Sign in</button>
                 </div>
             </section>
 
-            <section class="phone-wrap" aria-label="Example of the guest request page">
+            <section class="phone-wrap" style="flex-direction:column;align-items:center" aria-label="What your guests see">
                 <div class="phone">
                     <i class="sb a"></i><i class="sb b"></i><i class="sb c"></i><i class="sb p"></i>
                     <div class="bezel"><div class="screen">
@@ -276,37 +276,38 @@
                         <div class="home-ind"></div>
                     </div></div>
                 </div>
+                <p style="margin:20px 0 0;text-align:center;font-weight:600;color:rgba(255,255,255,.88)">What your guests see</p>
             </section>
         </main>
     </div>
 
 
     <section class="section" id="how">
-        <h2>How it works</h2>
+        <h2>Up and running in three steps</h2>
         <div class="cards three">
-            <div class="card"><div class="step-n">1</div><h3>Scan the code</h3><p>Guests scan the QR code at the venue. Nothing to download and no account to make.</p></div>
-            <div class="card"><div class="step-n">2</div><h3>Search and request</h3><p>Find any song on Spotify and send it to the queue. Everyone can vote on what plays next.</p></div>
-            <div class="card"><div class="step-n">3</div><h3>Watch it play</h3><p>The queue updates live on every phone, the kiosk and the big screen, with a music video for the song.</p></div>
+            <div class="card"><div class="step-n">1</div><h3>Create your event</h3><p>Sign up, name your event and pick your venue. It only takes a minute.</p></div>
+            <div class="card"><div class="step-n">2</div><h3>Connect Spotify</h3><p>Link the Spotify account that plays your music. Your guests never have to log in to anything.</p></div>
+            <div class="card"><div class="step-n">3</div><h3>Share the QR code</h3><p>Guests scan it, request songs and vote. You manage the queue and the screens live.</p></div>
         </div>
     </section>
 
     <section class="section" id="features">
-        <h2>Everything the venue needs</h2>
+        <h2>Everything you need to run the night</h2>
         <div class="cards four">
             <div class="card"><h3>Music videos</h3><p>The official video for each song plays on your venue screen, in time with the music.</p></div>
-            <div class="card"><h3>Kiosk mode</h3><p>A touch screen where guests search and request, with a QR code when nobody is using it.</p></div>
-            <div class="card"><h3>Scheduler</h3><p>Plan what plays and what shows on the screens by day and time.</p></div>
-            <div class="card"><h3>Family mode</h3><p>Keep requests, lyrics and videos suitable for every age in the room.</p></div>
+            <div class="card"><h3>Kiosk mode</h3><p>Put a touch screen at the bar so guests can request without their phone. It shows a QR code when nobody is using it.</p></div>
+            <div class="card"><h3>Scheduler</h3><p>Plan what plays and what your screens show by day and time, so you don't have to be there to change it.</p></div>
+            <div class="card"><h3>Family mode</h3><p>Keep requests, lyrics and videos suitable for every age in the room, with one switch.</p></div>
         </div>
     </section>
 
     <section class="section">
         <div class="band">
-            <h2>Running an event?</h2>
-            <p>Set up your venue, connect Spotify and share the code. Your guests can be requesting songs in minutes.</p>
+            <h2>Ready to host?</h2>
+            <p>Create your event, connect Spotify and share the code. Your guests can be requesting songs in minutes.</p>
             <div class="actions">
                 <button type="button" class="btn btn-primary" data-signup>Sign up</button>
-                <a class="btn btn-ghost" href="/request">Join the party</a>
+                <button type="button" class="btn btn-ghost" data-signin>Sign in</button>
             </div>
         </div>
     </section>
@@ -314,6 +315,7 @@
     <footer>
         <div>Made by Sam B &nbsp;|&nbsp; <button type="button" class="foot-link" id="open-privacy">Privacy Policy</button> &nbsp;|&nbsp; <a class="foot-link" href="/video-catalogue" target="_blank" rel="noopener">Video Catalogue</a></div>
         <div>Song search and playback powered by Spotify. Music videos from YouTube.</div>
+        <div>Here as a guest? <a class="foot-link" href="/request">Join the party</a></div>
     </footer>
 
     <!-- Dashboard: replaces the marketing page once signed in -->
