@@ -3866,7 +3866,7 @@ function isBasicMode(event) { return !!(event && event.systemConfigs && event.sy
 
 // Paths (relative to /e/:slug) still available in Basic mode.
 const BASIC_ALLOWED_PUBLIC = /^\/(?:$|data$|api\/(?:public-config|site-config|search|request|set-username|now-playing|verify-code|show-code)$)/;
-const BASIC_ALLOWED_ADMIN = /^\/(?:session|session-end|data|config|toggle|toggle-explicit|toggle-location-lock|toggle-spotify-auto-queue|action|reorder|site-mode|spotify-login-ticket|spotify-disconnect|playback\/(?:play|pause|next|previous|volume|seek|play-track))$/;
+const BASIC_ALLOWED_ADMIN = /^\/(?:session|session-end|data|config|toggle|toggle-explicit|toggle-location-lock|toggle-spotify-auto-queue|action|reorder|site-mode|listing-visibility|spotify-login-ticket|spotify-disconnect|playback\/(?:play|pause|next|previous|volume|seek|play-track))$/;
 const BASIC_ALLOWED_PAGES = /^\/(?:(?:admin(?:\/spotify-login)?|manager))?\/?$/;
 
 function basicBlockedPage(res) {
@@ -5303,6 +5303,7 @@ app.get('/e/:slug/api/admin/data', async (req, res) => {
         screenKey: venueScreenKey(event.slug),
         codeDisplaySeconds: Math.round(codeDisplayMs(event) / 1000),
         siteMode: isBasicMode(event) ? 'basic' : 'full',
+        listingVisibility: event.systemConfigs.listingVisibility === 'link' ? 'link' : 'public',
         maxCredits: event.systemConfigs.maxCredits,
         countdownLength: event.systemConfigs.countdownLength,
         requestsAllowed: event.systemConfigs.requestsAllowed,
@@ -5584,7 +5585,7 @@ app.get('/e/:slug/api/admin/scheduler', (req, res) => {
 // here rather than trusted from the client. Anything that doesn't hold up
 // is dropped, same as everywhere else in this handler.
 const AMBIENT_ITEM_TYPES = ['photo', 'video', 'queue', 'clock', 'ad', 'customVisual'];
-const AMBIENT_LAYER_TYPES = ['text', 'photo', 'video', 'clock', 'queue', 'countdown', 'shape'];
+const AMBIENT_LAYER_TYPES = ['text', 'photo', 'video', 'clock', 'queue', 'nowplaying', 'qr', 'countdown', 'shape'];
 const AMBIENT_HEX = /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/;
 const AMBIENT_FIELDS = {
     numbers: {
@@ -6051,6 +6052,14 @@ app.post('/e/:slug/api/admin/site-mode', (req, res) => {
     req.event.systemConfigs.siteMode = mode;
     events.scheduleSave(req.event.slug);
     res.json({ success: true, siteMode: mode });
+});
+
+app.post('/e/:slug/api/admin/listing-visibility', (req, res) => {
+    const { visibility } = req.body || {};
+    if (visibility !== 'public' && visibility !== 'link') return res.status(400).json({ error: 'visibility must be "public" or "link".' });
+    req.event.systemConfigs.listingVisibility = visibility;
+    events.scheduleSave(req.event.slug);
+    res.json({ success: true, listingVisibility: visibility });
 });
 
 app.post('/e/:slug/api/admin/toggle', (req, res) => {
@@ -6858,6 +6867,7 @@ app.post('/e/:slug/api/admin/action', (req, res) => {
         const keep = {
             eventName: event.systemConfigs.eventName,
             siteMode: event.systemConfigs.siteMode,
+            listingVisibility: event.systemConfigs.listingVisibility,
             lastSwitchedPlaylist: event.systemConfigs.lastSwitchedPlaylist
         };
         event.systemConfigs = { ...fresh.systemConfigs, ...keep };
