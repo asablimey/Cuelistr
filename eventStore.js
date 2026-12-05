@@ -645,8 +645,8 @@ function applyTemplateConfig(event, templateConfig) {
     if (!templateConfig || typeof templateConfig !== 'object') return;
     const sys = templateConfig.systemConfigs;
     if (sys && typeof sys === 'object') {
-        if (Number.isFinite(parseInt(sys.maxCredits))) event.systemConfigs.maxCredits = parseInt(sys.maxCredits);
-        if (Number.isFinite(parseInt(sys.countdownLength))) event.systemConfigs.countdownLength = parseInt(sys.countdownLength);
+        if (parseInt(sys.maxCredits) >= 1) event.systemConfigs.maxCredits = parseInt(sys.maxCredits);
+        if (parseInt(sys.countdownLength) >= 5) event.systemConfigs.countdownLength = parseInt(sys.countdownLength);
         if (typeof sys.explicitBlockActive === 'boolean') event.systemConfigs.explicitBlockActive = sys.explicitBlockActive;
         if (typeof sys.radioEditsOnly === 'boolean') event.systemConfigs.radioEditsOnly = sys.radioEditsOnly;
         if (typeof sys.queueCapEnabled === 'boolean') event.systemConfigs.queueCapEnabled = sys.queueCapEnabled;
@@ -655,6 +655,18 @@ function applyTemplateConfig(event, templateConfig) {
         if (Array.isArray(sys.decadeFilter)) event.systemConfigs.decadeFilter = sys.decadeFilter.map(y => parseInt(y)).filter(y => Number.isInteger(y));
         if (typeof sys.guestSpotifyConnectEnabled === 'boolean') event.systemConfigs.guestSpotifyConnectEnabled = sys.guestSpotifyConnectEnabled;
         if (typeof sys.spotifyAutoQueueEnabled === 'boolean') event.systemConfigs.spotifyAutoQueueEnabled = sys.spotifyAutoQueueEnabled;
+        if (sys.listingVisibility === 'public' || sys.listingVisibility === 'link') event.systemConfigs.listingVisibility = sys.listingVisibility;
+        if (typeof sys.locationLockEnabled === 'boolean') event.systemConfigs.locationLockEnabled = sys.locationLockEnabled;
+        const radius = parseInt(sys.locationRadiusMeters, 10);
+        if (Number.isInteger(radius) && radius >= 10 && radius <= 5000) event.systemConfigs.locationRadiusMeters = radius;
+    }
+    // Music videos on/off and the age limit ('' = no limit, else g | 13 | 16 | 18). The rest of the
+    // visuals settings are filled in with their defaults the first time the event is used.
+    const vis = templateConfig.visualsConfigs;
+    if (vis && typeof vis === 'object') {
+        if (!event.visualsConfigs || typeof event.visualsConfigs !== 'object') event.visualsConfigs = {};
+        if (typeof vis.musicVideosEnabled === 'boolean') event.visualsConfigs.musicVideosEnabled = vis.musicVideosEnabled;
+        if (typeof vis.maxVideoRating === 'string' && ['', 'g', '13', '16', '18'].includes(vis.maxVideoRating)) event.visualsConfigs.maxVideoRating = vis.maxVideoRating;
     }
     const kiosk = templateConfig.kioskConfigs;
     if (kiosk && typeof kiosk === 'object') {
