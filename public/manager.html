@@ -1351,6 +1351,14 @@ body.has-player { overflow: hidden; }
             </div>
 
             <div class="settings-card">
+                <div class="settings-section-label">Visibility</div>
+                <div class="theme-seg full" id="listing-seg" role="group" aria-label="Event visibility">
+                    <button type="button" data-mode="public" onclick="setListingVisibility('public')">Public</button>
+                    <button type="button" data-mode="link" onclick="setListingVisibility('link')">Link only</button>
+                </div>
+            </div>
+
+            <div class="settings-card">
                 <div class="settings-section-label">Event Details</div>
                 <p class="settings-card-hint" style="margin-top:0;">Event Name is the headline guests see (e.g. "Sarah's 30th Birthday"). Venue Name is usually where it's happening, shown underneath in smaller text - leave it blank to hide it.</p>
                 <div class="input-group" style="margin-bottom:14px;"><label>Event Name</label><input type="text" id="input-event-name" placeholder="Cuelistr" maxlength="60" style="width:100%;"></div>
@@ -2005,6 +2013,21 @@ body.has-player { overflow: hidden; }
             managerBasicMode = basic;
             document.body.classList.toggle('basic-mode', basic);
             if (basic && (currentView === 'blk' || currentView === 'dsp')) go('play');
+        }
+        let listingLockUntil = 0;
+        async function setListingVisibility(mode) {
+            const prev = document.querySelector('#listing-seg button.is-active');
+            markSeg('listing-seg', mode);
+            listingLockUntil = Date.now() + 3000;
+            try {
+                const res = await adminPost('/api/admin/listing-visibility', { visibility: mode });
+                if (!res.ok) throw new Error('bad');
+                showToast(mode === 'link' ? 'Link only.' : 'Public.', 'success');
+            } catch (e) {
+                listingLockUntil = 0;
+                if (prev) markSeg('listing-seg', prev.dataset.mode);
+                showToast('Could not change the visibility.', 'error');
+            }
         }
         async function setSiteMode(mode) {
             if (mode === 'basic' && !managerBasicMode &&
@@ -2918,6 +2941,7 @@ body.has-player { overflow: hidden; }
                     : 'Queue limit is off - guests can keep adding songs.';
                 if (Date.now() >= decadeLockUntil) { selectedDecades = data.decadeFilter || []; renderDecadeChips(); }
                 setSwitchFromServer('loclock', data.locationLockEnabled !== false);
+                if (Date.now() >= listingLockUntil) markSeg('listing-seg', data.listingVisibility === 'link' ? 'link' : 'public');
 
                 if (data.kiosk) {
                     setSwitchFromServer('kreq', !!data.kiosk.requestsAllowed);
