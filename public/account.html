@@ -146,14 +146,15 @@
     body.dash-mode .page, body.dash-mode .section, body.dash-mode footer { display: none; }
     .dash-top .who { font-weight: 700; text-shadow: 0 1px 8px rgba(0,50,20,0.5); }
     .dash-top nav { gap: 18px; }
-    .dash-wrap { max-width: 1000px; margin: 5vh auto 0; padding: 0 6vw; }
+    .dash-wrap { max-width: 1240px; margin: 4vh auto 0; padding: 0 5vw; }
     .dash-wrap h1 { font-size: clamp(2rem, 4.4vw, 3rem); letter-spacing: -0.03em; }
     .dtabs { display: inline-flex; gap: 4px; margin: 22px 0 24px; padding: 5px; border-radius: 14px; background: rgba(6,48,23,0.62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); }
     .dtab { appearance: none; border: 0; background: transparent; color: #fff; font: inherit; font-weight: 700; padding: 11px 20px; border-radius: 10px; cursor: pointer; }
     .dtab.active { background: #fff; color: #08371a; }
     .dpane { display: none; } .dpane.active { display: block; }
-    .evgrid { display: grid; gap: 14px; }
-    .ev { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+    .evgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 18px; }
+    .ev { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
+    .ev-actions { margin-top: auto; }
     .ev-name { font-size: 1.2rem; font-weight: 800; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .ev-meta { margin-top: 6px; color: rgba(255,255,255,0.8); font-size: 0.92rem; line-height: 1.6; }
     .ev-meta code { background: rgba(255,255,255,0.14); padding: 2px 7px; border-radius: 5px; }
@@ -172,6 +173,28 @@
     .picked { margin: -8px 0 18px; font-size: 0.92rem; color: #b8ffd2; }
     .empty { text-align: center; padding: 38px 20px; }
     .empty p { margin: 0 0 18px; }
+
+    .dtab { font-size: 1.02rem; }
+    @media (min-width: 900px) { .dtab { padding: 13px 28px; } }
+    .create-grid, .acct-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .create-grid h3, .acct-grid h3 { margin: 0 0 18px; font-size: 1.15rem; font-weight: 800; }
+    .create-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+    .create-foot .btn { min-width: 240px; }
+    .create-foot .err { margin: 0; }
+    .opt { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 0; border-top: 1px solid rgba(255,255,255,0.14); }
+    .opt:first-of-type { border-top: 0; padding-top: 0; }
+    .opt b { display: block; font-size: 1rem; }
+    .opt .h { display: block; margin-top: 3px; font-size: 0.85rem; color: rgba(255,255,255,0.72); line-height: 1.4; }
+    .opt select, .opt input[type=number] { background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.22); color: #fff; border-radius: 8px; padding: 10px 12px; font: inherit; width: 150px; flex: none; }
+    .opt select option { color: #000; }
+    .switch { position: relative; width: 48px; height: 28px; flex: none; }
+    .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .switch i { position: absolute; inset: 0; border-radius: 99px; background: rgba(255,255,255,0.25); pointer-events: none; transition: .15s; }
+    .switch i:after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: .15s; }
+    .switch input:checked + i { background: #1DB954; }
+    .switch input:checked + i:after { left: 23px; }
+    .switch input:focus-visible + i { outline: 2px solid #fff; outline-offset: 3px; }
+    @media (max-width: 900px) { .create-grid, .acct-grid { grid-template-columns: 1fr; } .evgrid { grid-template-columns: 1fr; } .opt select, .opt input[type=number] { width: 120px; } }
 
     /* ---------- sign in / create account modal ---------- */
     .backdrop { position: fixed; inset: 0; z-index: 10; background: rgba(2,24,11,0.62); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 20px; }
@@ -337,21 +360,40 @@
             </div>
 
             <div class="dpane" id="dpane-create">
-                <form class="card dform" id="form-create">
-                    <div class="field"><label for="ce-name">Event name</label><input id="ce-name" maxlength="60" autocomplete="off"></div>
-                    <div class="field"><label for="ce-pass">Admin password</label><input id="ce-pass" type="password" autocomplete="new-password" placeholder="At least 4 characters"></div>
-                    <div class="field"><label for="ce-loc">Venue location</label><input id="ce-loc" autocomplete="off" placeholder="Search for the venue's address or name"></div>
-                    <div class="sugg hidden" id="ce-sugg"></div>
-                    <button type="button" class="btn btn-ghost small" id="ce-here" style="margin:-4px 0 18px">Use my current location</button>
-                    <div class="picked hidden" id="ce-picked"></div>
-                    <div class="field"><label for="ce-venue">Venue name</label><input id="ce-venue" maxlength="120" autocomplete="off" placeholder="Shown to guests when they pick a venue"></div>
-                    <div class="err" id="ce-err"></div>
-                    <button type="submit" class="btn btn-primary" style="width:100%">Create event</button>
+                <form class="create-grid" id="form-create">
+                    <div class="card">
+                        <h3>Event details</h3>
+                        <div class="field"><label for="ce-name">Event name</label><input id="ce-name" maxlength="60" autocomplete="off"></div>
+                        <div class="field"><label for="ce-pass">Admin password</label><input id="ce-pass" type="password" autocomplete="new-password" placeholder="At least 4 characters"></div>
+                        <div class="field"><label for="ce-loc">Venue location</label><input id="ce-loc" autocomplete="off" placeholder="Search for the venue's address or name"></div>
+                        <div class="sugg hidden" id="ce-sugg"></div>
+                        <button type="button" class="btn btn-ghost small" id="ce-here" style="margin:-4px 0 18px">Use my current location</button>
+                        <div class="picked hidden" id="ce-picked"></div>
+                        <div class="field" style="margin-bottom:0"><label for="ce-venue">Venue name</label><input id="ce-venue" maxlength="120" autocomplete="off" placeholder="Shown to guests when they pick a venue"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Event settings</h3>
+                        <div class="opt"><div><b>Who can find it</b><span class="h">Public events show on the venues map. Link only events can only be reached from your link or QR code.</span></div>
+                            <select id="ce-listing" aria-label="Who can find it"><option value="public">Public</option><option value="link">Link only</option></select></div>
+                        <div class="opt"><div><b>Starting credits</b><span class="h">Each guest starts with this many, and can't hold more.</span></div>
+                            <input type="number" id="ce-credits" min="1" max="20" value="3" aria-label="Starting credits"></div>
+                        <div class="opt"><div><b>Credit regen timer</b><span class="h">Seconds for a guest to earn one credit back.</span></div>
+                            <input type="number" id="ce-regen" min="5" max="600" value="60" aria-label="Credit regen timer in seconds"></div>
+                        <div class="opt"><div><b>Music videos</b><span class="h">Play the official video for each song on your venue screen.</span></div>
+                            <label class="switch"><input type="checkbox" id="ce-videos" aria-label="Music videos"><i></i></label></div>
+                        <div class="opt hidden" id="ce-rating-row"><div><b>Age limit</b><span class="h">Videos rated above this are held back.</span></div>
+                            <select id="ce-rating" aria-label="Video age limit"><option value="">No limit</option><option value="g">G</option><option value="13">13+</option><option value="16">16+</option><option value="18">18+</option></select></div>
+                        <div class="opt"><div><b>Location lock</b><span class="h">Guests must be near the venue to request songs.</span></div>
+                            <label class="switch"><input type="checkbox" id="ce-lock" checked aria-label="Location lock"><i></i></label></div>
+                        <div class="opt" id="ce-dist-row"><div><b>Distance</b><span class="h">How many metres from the venue pin guests can be.</span></div>
+                            <input type="number" id="ce-dist" min="10" max="5000" step="10" value="300" aria-label="Lock distance in metres"></div>
+                    </div>
+                    <div class="create-foot"><button type="submit" class="btn btn-primary">Create event</button><div class="err" id="ce-err"></div></div>
                 </form>
             </div>
 
             <div class="dpane" id="dpane-account">
-                <form class="card dform" id="form-pass">
+                <div class="acct-grid"><form class="card dform" id="form-pass" style="max-width:none"><h3 style="margin:0 0 18px;font-size:1.15rem;font-weight:800">Change password</h3>
                     <div class="field"><label for="cp-cur">Current password</label><input id="cp-cur" type="password" autocomplete="current-password"></div>
                     <div class="field"><label for="cp-new">New password</label><input id="cp-new" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>
                     <div class="field"><label for="cp-new2">Confirm new password</label><input id="cp-new2" type="password" autocomplete="new-password"></div>
@@ -359,6 +401,8 @@
                     <div class="okmsg" id="cp-ok"></div>
                     <button type="submit" class="btn btn-primary" style="width:100%">Change password</button>
                 </form>
+                <div class="card"><h3>Signed in</h3><p style="margin:0 0 18px">Logged in as <b id="acct-user"></b>.</p><button type="button" class="btn btn-ghost small" id="acct-logout">Log out</button>
+                <p style="margin:22px 0 0;font-size:.92rem;color:rgba(255,255,255,.75);line-height:1.5">Forgot your password? Log out, then use Forgot password on the sign-in screen and we'll email you a reset link.</p></div></div>
             </div>
         </div>
     </div>
@@ -571,6 +615,7 @@
         }
         function onAuthed(username) { $('dash-user').textContent = username; relabelSignedIn(); evLoaded = false; showDashboard(); }
         function dtab(name) {
+            if (name === 'account') { var ua = $('acct-user'); if (ua) ua.textContent = $('dash-user').textContent; }
             document.querySelectorAll('.dtab').forEach(function (b) { b.classList.toggle('active', b.dataset.dtab === name); });
             document.querySelectorAll('.dpane').forEach(function (p) { p.classList.toggle('active', p.id === 'dpane-' + name); });
         }
@@ -580,6 +625,8 @@
             try { await fetch('/api/account/logout', { method: 'POST' }); } catch (e) { /* log out on screen regardless */ }
             location.href = '/';
         });
+
+        $('acct-logout').addEventListener('click', function () { $('dash-logout').click(); });
 
         // Same details master shows for each event: name, requests status, guest path, venue, created date.
         async function loadEvents() {
@@ -643,12 +690,22 @@
             navigator.geolocation.getCurrentPosition(function (pos) { pick(pos.coords.latitude, pos.coords.longitude, 'your current location'); },
                 function () { showMsg('ce-err', 'Couldn’t get your location. Search for the venue instead.'); });
         });
+        $('ce-videos').addEventListener('change', function () { $('ce-rating-row').classList.toggle('hidden', !this.checked); });
+        $('ce-lock').addEventListener('change', function () { $('ce-dist-row').classList.toggle('hidden', !this.checked); });
         wire('form-create', 'ce-err', 'Could not create the event.', async function () {
             var name = $('ce-name').value.trim(), pw = $('ce-pass').value;
             if (!name) return showMsg('ce-err', 'Give your event a name.');
             if (pw.length < 4) return showMsg('ce-err', 'Admin password must be at least 4 characters.');
             if (lat === null) return showMsg('ce-err', 'Search for your venue and pick it from the list so guests can find it.');
-            var r = await post('/api/events', { eventName: name, adminPassword: pw, latitude: lat, longitude: lng, venueName: $('ce-venue').value.trim() });
+            var credits = parseInt($('ce-credits').value, 10), regen = parseInt($('ce-regen').value, 10), dist = parseInt($('ce-dist').value, 10);
+            var lock = $('ce-lock').checked, vids = $('ce-videos').checked;
+            if (!(credits >= 1 && credits <= 20)) return showMsg('ce-err', 'Starting credits must be between 1 and 20.');
+            if (!(regen >= 5 && regen <= 600)) return showMsg('ce-err', 'The regen timer must be between 5 and 600 seconds.');
+            if (lock && !(dist >= 10 && dist <= 5000)) return showMsg('ce-err', 'Distance must be between 10 and 5000 metres.');
+            var sys = { listingVisibility: $('ce-listing').value, maxCredits: credits, countdownLength: regen, locationLockEnabled: lock };
+            if (lock) sys.locationRadiusMeters = dist;
+            var r = await post('/api/events', { eventName: name, adminPassword: pw, latitude: lat, longitude: lng, venueName: $('ce-venue').value.trim(),
+                templateConfig: { systemConfigs: sys, visualsConfigs: { musicVideosEnabled: vids, maxVideoRating: vids ? $('ce-rating').value : '' } } });
             if (!r.ok) return showMsg('ce-err', r.data.error || 'Could not create the event.');
             location.href = '/e/' + r.data.slug + '/admin';
         });
@@ -667,13 +724,15 @@
         // On load: password-reset link from an email, otherwise open the dashboard if already signed in.
         (function () {
             var q = new URLSearchParams(location.search);
-            if (q.get('resetUser') && q.get('resetToken')) {
-                resetUser = q.get('resetUser'); resetToken = q.get('resetToken');
+            var ru = q.get('resetUser') || q.get('u'), rt = q.get('resetToken') || q.get('t');
+            if (ru && rt) {
+                resetUser = ru; resetToken = rt;
                 openModal(false); showView('reset'); $('rp-pass').focus();
                 return;
             }
             fetch('/api/account/me').then(function (r) { return r.json(); }).then(function (d) {
                 if (d && d.loggedIn) { $('dash-user').textContent = d.username; relabelSignedIn(); showDashboard(); }
+                else if (location.pathname === '/account') openModal(false);
             }).catch(function () { /* not signed in, or offline */ });
         })();
     </script>
