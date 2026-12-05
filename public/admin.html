@@ -2347,7 +2347,19 @@ async function verifyPassword() {
                     h1 { font-size: 1.6rem; margin-bottom: 4px; }
                     p { color: #555; margin-top: 0; }
                     img { width: 380px; height: 380px; margin: 20px 0; }
-                </style>
+                
+        /* Top bar stays put on every tab, including the ones that scroll (Settings, Stats, Blocked...).
+           Sticky works here because body only clips sideways overflow instead of making itself a scroller. */
+        body { padding-top: 0; overflow-x: clip; overflow-y: visible; }
+        body.has-player { overflow: hidden; }
+        body > .header {
+            position: sticky; top: 0; z-index: 300; background: var(--spotify-black); margin-bottom: 0;
+            padding-top: calc(var(--page-pad, 20px) + env(safe-area-inset-top, 0px));
+        }
+        body > .tab-content { padding-top: 14px; }
+        /* The Settings category list sticks too, just underneath the pinned top bar */
+        .settings-sidebar { top: calc(var(--admin-header-h, 80px) + 12px); }
+    </style>
                 </head><body>
                     <h1>${escapeHtml(eventName)}</h1>
                     <p>Scan to request a song</p>
@@ -4713,5 +4725,17 @@ async function verifyPassword() {
     <!-- Renders the guest QR code entirely client-side (canvas-based, no data
          sent anywhere) - see renderGuestQR() in the script above. -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        // Keeps --admin-header-h equal to the pinned top bar's real height (it changes with long event
+        // names and on narrow screens) so the Settings category list sticks just below it.
+        (function () {
+            const h = document.querySelector('body > .header');
+            if (!h) return;
+            const set = () => document.documentElement.style.setProperty('--admin-header-h', h.offsetHeight + 'px');
+            set();
+            window.addEventListener('resize', set);
+            if (window.ResizeObserver) new ResizeObserver(set).observe(h);
+        })();
+    </script>
 </body>
 </html>
