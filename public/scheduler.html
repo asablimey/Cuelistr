@@ -339,8 +339,9 @@
         }
 
         .schedule-block {
-            position: absolute; top: 6px; bottom: 6px; border-radius: 6px;
-            padding: 6px 10px; font-size: 0.78rem; color: var(--text); overflow: hidden;
+            position: absolute; top: 0; bottom: 0; border-radius: 6px;
+            display: flex; flex-direction: column; justify-content: center;
+            padding: 0 10px; font-size: 0.78rem; color: var(--text); overflow: hidden;
             cursor: grab; user-select: none; box-shadow: 0 1px 3px rgba(0,0,0,0.4);
         }
         .schedule-block:active { cursor: grabbing; }
