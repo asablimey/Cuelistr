@@ -4527,12 +4527,14 @@ curatedVisualsApi.post('/', async (req, res) => {
         let label = typeof body.label === 'string' ? body.label.trim().slice(0, 60) : (existing ? existing.label : '');
         if (!label) label = existing ? existing.label : 'Untitled visual';
         const description = typeof body.description === 'string' ? body.description.trim().slice(0, 120) : (existing ? (existing.description || '') : '');
-        const qr = Object.prototype.hasOwnProperty.call(body, 'qr') ? cleanCuratedQr(body.qr) : (existing ? (existing.qr || null) : null);
+        // 'video' or 'photo'. Set when created; videos never carry a QR square.
+        const type = existing ? (existing.type === 'video' ? 'video' : 'photo') : (body.type === 'video' ? 'video' : 'photo');
+        const qr = type === 'video' ? null : (Object.prototype.hasOwnProperty.call(body, 'qr') ? cleanCuratedQr(body.qr) : (existing ? (existing.qr || null) : null));
 
         const now = Date.now();
         const row = {
             id: existing ? existing.id : crypto.randomBytes(6).toString('hex'),
-            label, url, description, qr,
+            label, url, description, qr, type,
             createdAt: existing ? (existing.createdAt || now) : now,
             updatedAt: now
         };
@@ -4558,7 +4560,7 @@ app.get('/e/:slug/api/admin/curated-visuals', async (req, res) => {
         const rows = await curatedVisualsList();
         res.json({ visuals: rows.map(r => ({
             id: r.id, label: r.label, url: r.url, description: r.description || '',
-            qr: r.qr || null, updatedAt: r.updatedAt || 0
+            qr: r.qr || null, type: r.type === 'video' ? 'video' : 'photo', updatedAt: r.updatedAt || 0
         })) });
     } catch (e) {
         res.status(500).json({ error: 'Could not load curated visuals.' });
