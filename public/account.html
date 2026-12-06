@@ -386,8 +386,8 @@
                             <select id="ce-listing" aria-label="Who can find it"><option value="public">Public</option><option value="link">Link only</option></select></div>
                         <div class="opt"><div><b>Starting credits</b><span class="h">Each guest starts with this many, and can't hold more.</span></div>
                             <input type="number" id="ce-credits" min="1" max="20" value="3" aria-label="Starting credits"></div>
-                        <div class="opt"><div><b>Credit regen timer</b><span class="h">Seconds for a guest to earn one credit back.</span></div>
-                            <input type="number" id="ce-regen" min="5" max="600" value="60" aria-label="Credit regen timer in seconds"></div>
+                        <div class="opt"><div><b>Credit Cooldown</b><span class="h">Seconds for a guest to earn one credit back.</span></div>
+                            <input type="number" id="ce-regen" min="5" max="600" value="60" aria-label="Credit Cooldown in seconds"></div>
                     </div>
                     <div class="card">
                         <h3>Screens and location</h3>
@@ -736,7 +736,7 @@
             var credits = parseInt($('ce-credits').value, 10), regen = parseInt($('ce-regen').value, 10), dist = parseInt($('ce-dist').value, 10);
             var lock = $('ce-lock').checked, vids = $('ce-videos').checked;
             if (!(credits >= 1 && credits <= 20)) return showMsg('ce-err', 'Starting credits must be between 1 and 20.');
-            if (!(regen >= 5 && regen <= 600)) return showMsg('ce-err', 'The regen timer must be between 5 and 600 seconds.');
+            if (!(regen >= 5 && regen <= 600)) return showMsg('ce-err', 'The credit cooldown must be between 5 and 600 seconds.');
             if (lock && !(dist >= 10 && dist <= 5000)) return showMsg('ce-err', 'Distance must be between 10 and 5000 metres.');
             var sys = { listingVisibility: $('ce-listing').value, maxCredits: credits, countdownLength: regen, locationLockEnabled: lock };
             if (lock) sys.locationRadiusMeters = dist;
