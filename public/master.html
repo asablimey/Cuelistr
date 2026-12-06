@@ -1780,6 +1780,10 @@
         function cvThumb(url) {
             return String(url).replace('/image/upload/', '/image/upload/w_400,c_limit,q_auto,f_auto/');
         }
+        // Still frame from a video, as a small jpg.
+        function cvVideoThumb(url) {
+            return String(url).replace('/video/upload/', '/video/upload/so_0,w_400,c_limit,q_auto/').replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg');
+        }
 
         /* ---- Finding the white QR square ----
          * Stage 1 looks at a shrunken copy: pure-white pixels, grouped into blobs, and the
@@ -1874,7 +1878,8 @@
             const form = new FormData();
             form.append('file', file);
             form.append('upload_preset', CV_UPLOAD_PRESET);
-            const res = await fetch(`https://api.cloudinary.com/v1_1/${CV_CLOUD_NAME}/image/upload`, { method: 'POST', body: form });
+            const kind = file.type && file.type.startsWith('video/') ? 'video' : 'image';
+            const res = await fetch(`https://api.cloudinary.com/v1_1/${CV_CLOUD_NAME}/${kind}/upload`, { method: 'POST', body: form });
             const data = await res.json();
             if (!res.ok || !data.secure_url) throw new Error((data.error && data.error.message) || 'Cloudinary upload failed');
             return data.secure_url;
@@ -1888,8 +1893,8 @@
         }
 
         async function cvHandleFiles(fileList) {
-            const files = Array.from(fileList || []).filter(f => f.type && f.type.startsWith('image/'));
-            if (!files.length) { showToast('Choose one or more image files.', 'error'); return; }
+            const files = Array.from(fileList || []).filter(f => f.type && (f.type.startsWith('image/') || f.type.startsWith('video/')));
+            if (!files.length) { showToast('Choose one or more image or video files.', 'error'); return; }
             const lines = [];
             const note = (t, isErr) => { lines.push(isErr ? `<span class="err">${cvEsc(t)}</span>` : cvEsc(t)); cvProgress(lines); };
             let added = 0;
@@ -1898,6 +1903,13 @@
                 try {
                     note(`Uploading ${file.name}...`);
                     const url = await cvUploadToCloudinary(file);
+                    if (file.type.startsWith('video/')) {
+                        const rv = await cvApi('POST', '', { url, label: name, qr: null, type: 'video' });
+                        if (!rv.ok) throw new Error(rv.data.error || 'Could not save it.');
+                        added++;
+                        note(`${file.name}: video added.`);
+                        continue;
+                    }
                     // Measure the image as Cloudinary serves it, so the saved square matches what the scheduler will load.
                     const img = await cvLoadCorsImage(url);
                     const qr = cvDetectSlot(img);
@@ -1923,9 +1935,9 @@
                     <button class="refresh-btn" onclick="cvLoad()">↻ Reload</button>
                 </div>
                 <div class="cv-drop" id="cv-drop">
-                    <div class="cv-hint">Drop images here</div>
-                    <input type="file" id="cv-file" accept="image/*" multiple style="display:none" onchange="cvHandleFiles(this.files); this.value='';">
-                    <button class="btn btn-admin" onclick="document.getElementById('cv-file').click()">+ Upload visuals</button>
+                    <div class="cv-hint">Drop images or videos here</div>
+                    <input type="file" id="cv-file" accept="image/*,video/*" multiple style="display:none" onchange="cvHandleFiles(this.files); this.value='';">
+                    <button class="btn btn-admin" onclick="document.getElementById('cv-file').click()">+ Upload images / videos</button>
                 </div>
                 <div class="cv-progress" id="cv-progress"></div>
                 <div class="cv-grid" id="cv-grid"></div>`;
@@ -1940,10 +1952,10 @@
             const grid = document.getElementById('cv-grid');
             if (!cvRows.length) { grid.innerHTML = '<div class="cp-empty" style="grid-column:1/-1">No visuals yet.</div>'; return; }
             grid.innerHTML = cvRows.map(r => {
-                const q = r.qr;
+                const q = r.qr, isVid = r.type === 'video';
                 return `<div class="cv-card">
-                    <div class="cv-thumb"><img src="${cvEsc(cvThumb(r.url))}" alt="" loading="lazy"></div>
-                    <span class="cv-badge ${q ? 'on' : 'off'}">${q ? 'QR square found' : 'Plain visual (no QR)'}</span>
+                    <div class="cv-thumb"><img src="${cvEsc(isVid ? cvVideoThumb(r.url) : cvThumb(r.url))}" alt="" loading="lazy" onerror="this.remove()"></div>
+                    <span class="cv-badge ${q || isVid ? 'on' : 'off'}">${isVid ? 'Video' : (q ? 'QR square found' : 'Plain visual (no QR)')}</span>
                     <input type="text" value="${cvEsc(r.label)}" maxlength="60" onchange="cvEdit('${cvEsc(r.id)}', { label: this.value })">
                     <input type="text" value="${cvEsc(r.description || '')}" maxlength="120" placeholder="Description (optional)" onchange="cvEdit('${cvEsc(r.id)}', { description: this.value })">
                     <button class="btn btn-admin cv-del" onclick="cvDelete('${cvEsc(r.id)}')">Delete</button>
