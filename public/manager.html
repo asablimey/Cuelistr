@@ -1096,6 +1096,30 @@ body.has-player #page-play.active { display: flex; flex-direction: column; flex:
 body.has-player .mix-strip { flex: none; }
 body.has-player #queue-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: calc(var(--player-h, 190px) + 8px); }
 
+
+/* ===== Thinner playback box, Add a Song bar, scrubbable progress ===== */
+.player{padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px))}
+.player-top{gap:10px}
+.player-top img{width:40px;height:40px}
+.player-top .tx .song-title{font-size:.92rem;line-height:1.2}
+.player-top .tx .song-artist{font-size:.76rem;margin-top:0;line-height:1.2}
+.player-bar{margin:8px 0 3px;position:relative;touch-action:none;cursor:pointer}
+.player-bar::before{content:"";position:absolute;left:0;right:0;top:-12px;bottom:-12px}
+.player-bar i{position:relative}
+.player:not(.vol-mode) .player-bar i::after{content:"";position:absolute;right:-5px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 0 3px rgba(0,0,0,.5)}
+.player-times{font-size:.68rem}
+.player-ctrl{margin-top:2px}
+.pc{width:34px;height:34px}.pc svg{width:20px;height:20px}
+.pc.big{width:44px;height:44px}.pc.big svg{width:24px;height:24px}
+.mix-strip{margin-bottom:8px}
+.add-song-bar{flex:none;margin-bottom:8px}
+.add-song-bar input{width:100%;background-color:var(--card-bg);border:1px solid var(--border-strong);padding:8px 14px;color:var(--text);border-radius:8px;font-size:.95rem;box-sizing:border-box}
+.add-song-bar input:focus{outline:none;border-color:var(--spotify-green)}
+#admin-search-results{max-height:36vh;overflow-y:auto;margin-top:6px;padding:0 12px;background:var(--card-bg);border:1px solid var(--border-strong);border-radius:8px}
+#admin-search-results:empty{display:none}
+#admin-search-results .empty-placeholder{padding:14px 0}
+body.has-player .add-song-bar{flex:none}
+
 /* Volume mode */
 .player-top .pc { flex: none; margin-right: -8px; }
 .player.vol-mode .player-bar { position: relative; touch-action: none; cursor: pointer; }
@@ -1317,6 +1341,10 @@ body.has-player { overflow: hidden; }
     <!-- ============ PLAYBACK + LIVE QUEUE ============ -->
     <div class="page active" id="page-play">
         <div class="mix-strip idle" id="mix-strip"><i></i><span id="mix-strip-text">Connecting</span></div>
+        <div class="add-song-bar full-only">
+            <input type="text" id="admin-search-input" placeholder="Add a song - search for a song or artist" autocomplete="off" oninput="onAdminSearchInput()">
+            <div id="admin-search-results"></div>
+        </div>
         <div id="queue-list"></div>
     </div>
 
@@ -1377,7 +1405,7 @@ body.has-player { overflow: hidden; }
                 <p class="settings-card-hint" style="margin-top:0;">How many requests each guest can bank, and how fast they refill.</p>
                 <div class="config-dashboard" style="margin-bottom:16px;">
                     <div class="input-group" style="flex:1 1 120px;"><label>Max Credit Bank</label><input type="number" id="input-max-credits" min="1" style="width:100%;"></div>
-                    <div class="input-group" style="flex:1 1 120px;"><label>Regen Timer (Secs)</label><input type="number" id="input-countdown" min="5" style="width:100%;"></div>
+                    <div class="input-group" style="flex:1 1 120px;"><label>Credit Cooldown (Secs)</label><input type="number" id="input-countdown" min="5" style="width:100%;"></div>
                 </div>
                 <button class="save-config-btn" onclick="saveCredits()">Update Rules</button>
             </div>
@@ -1425,7 +1453,7 @@ body.has-player { overflow: hidden; }
                 <div class="row-set"><div><div class="rl">Display-only mode</div></div><button type="button" class="switch" id="sw-kdisp" role="switch" aria-checked="false" aria-label="Display-only mode" onclick="toggleSwitch('kdisp')"></button></div>
                 <div class="config-dashboard" style="margin:6px 0 16px;">
                     <div class="input-group" style="flex:1 1 120px;"><label>Kiosk Max Credit Bank</label><input type="number" id="input-kiosk-max-credits" min="1" style="width:100%;"></div>
-                    <div class="input-group" style="flex:1 1 120px;"><label>Kiosk Regen Timer (Secs)</label><input type="number" id="input-kiosk-countdown" min="5" style="width:100%;"></div>
+                    <div class="input-group" style="flex:1 1 120px;"><label>Kiosk Credit Cooldown (Secs)</label><input type="number" id="input-kiosk-countdown" min="5" style="width:100%;"></div>
                 </div>
                 <div class="control-bar" style="margin-bottom:12px;"><button class="save-config-btn" onclick="saveKioskConfig()">Update Kiosk Rules</button></div>
             </div>
@@ -3268,6 +3296,94 @@ body.has-player { overflow: hidden; }
                 dispose() { stop(); s = null; pending = null; }
             };
         }
+
+
+        // ---------- Add a Song (same as admin) ----------
+        let adminSearchDebounce = null;
+        function onAdminSearchInput() {
+            clearTimeout(adminSearchDebounce);
+            const query = $('admin-search-input').value.trim();
+            const resultsEl = $('admin-search-results');
+            if (!query) { resultsEl.innerHTML = ''; return; }
+            adminSearchDebounce = setTimeout(() => runAdminSearch(query), 350);
+        }
+        async function runAdminSearch(query) {
+            const resultsEl = $('admin-search-results');
+            try {
+                const res = await fetch(eventUrl(`/api/admin/search?q=${encodeURIComponent(query)}`), { headers: adminHeaders() });
+                const data = await res.json();
+                if ($('admin-search-input').value.trim() !== query) return;
+                const tracks = data.tracks || [];
+                resultsEl.innerHTML = tracks.length === 0
+                    ? '<p class="empty-placeholder">No results.</p>'
+                    : tracks.map(t => `
+                        <div class="search-result-row">
+                            <img src="${safeImageUrl(t.artwork)}" alt="">
+                            <div class="search-result-text">
+                                <div class="search-result-title">${escapeHtml(t.name)}${t.explicit ? ' <span class="explicit-badge">E</span>' : ''}</div>
+                                <div class="search-result-artist">${escapeHtml(artistWithYear(t.artist, t.year))}</div>
+                            </div>
+                            <button type="button" class="btn-add-track" onclick="addTrackToQueue('${escapeHtml(t.id)}', this)">+ Add</button>
+                        </div>`).join('');
+            } catch (err) {
+                resultsEl.innerHTML = '<p class="empty-placeholder">Search unavailable right now.</p>';
+            }
+        }
+        async function addTrackToQueue(trackId, btnEl) {
+            btnEl.disabled = true; btnEl.textContent = 'Adding...';
+            try {
+                const res = await fetch(eventUrl('/api/admin/add-track'), {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ trackId })
+                });
+                if (res.ok) {
+                    showToast('Added to the queue.', 'success');
+                    $('admin-search-input').value = '';
+                    $('admin-search-results').innerHTML = '';
+                    updateDashboard();
+                } else {
+                    showToast('Could not add that track.');
+                    btnEl.disabled = false; btnEl.textContent = '+ Add';
+                }
+            } catch (err) {
+                showToast('Could not reach the server.');
+                btnEl.disabled = false; btnEl.textContent = '+ Add';
+            }
+        }
+
+        // ---------- Scrub through the track by dragging the progress bar ----------
+        (function () {
+            const bar = $('pl-bar');
+            let scrubMs = null;
+            function msFromEvent(e) {
+                const r = bar.getBoundingClientRect();
+                const dur = (nowPlaying && nowPlaying.durationMs) || 0;
+                return Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur);
+            }
+            function canScrub() { return !volMode && isAuthorized && nowPlaying && nowPlaying.durationMs > 0; }
+            bar.addEventListener('pointerdown', e => {
+                if (!canScrub()) return;
+                e.preventDefault();
+                try { bar.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+                scrubMs = msFromEvent(e);
+                playerTracker.seekTo(scrubMs);
+            });
+            bar.addEventListener('pointermove', e => {
+                if (scrubMs === null) return;
+                scrubMs = msFromEvent(e);
+                playerTracker.seekTo(scrubMs);
+            });
+            const end = e => {
+                if (scrubMs === null) return;
+                const ms = e.type === 'pointercancel' ? scrubMs : msFromEvent(e);
+                scrubMs = null;
+                playerTracker.seekTo(ms);
+                playbackCommand('seek', { positionMs: ms });
+            };
+            bar.addEventListener('pointerup', end);
+            bar.addEventListener('pointercancel', end);
+        })();
 
         // Player bar + its clock text + the mini now-playing bar all ride one steady clock.
         const playerTracker = makeProgressTracker(
