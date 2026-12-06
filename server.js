@@ -5743,7 +5743,7 @@ app.get('/e/:slug/api/admin/scheduler', (req, res) => {
 // here rather than trusted from the client. Anything that doesn't hold up
 // is dropped, same as everywhere else in this handler.
 const AMBIENT_ITEM_TYPES = ['photo', 'video', 'queue', 'clock', 'ad', 'customVisual'];
-const AMBIENT_LAYER_TYPES = ['text', 'photo', 'video', 'clock', 'queue', 'nowplaying', 'qr', 'countdown', 'shape'];
+const AMBIENT_LAYER_TYPES = ['text', 'photo', 'video', 'clock', 'queue', 'nowplaying', 'qr', 'countdown', 'shape', 'lyrics'];
 const AMBIENT_HEX = /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/;
 const AMBIENT_FIELDS = {
     numbers: {
@@ -5753,14 +5753,16 @@ const AMBIENT_FIELDS = {
         angle: [0, 360], dimOpacity: [0, 100]
     },
     bools: ['flipH', 'flipV', 'lockAspect', 'bold', 'italic', 'outline', 'bgEnabled', 'showDate',
-            'showSeconds', 'showArtwork', 'tintEnabled', 'dimEnabled'],
+            'showSeconds', 'showArtwork', 'tintEnabled', 'dimEnabled', 'lyricsCaps', 'lyricsGlow'],
     colors: ['color', 'outlineColor', 'bgColor', 'borderColor', 'tintColor', 'color1', 'color2', 'dimColor'],
     enums: {
         align: ['left', 'center', 'right'],
         fit: ['cover', 'contain'],
         format: ['12h', '24h'],
         shapeType: ['rectangle', 'circle', 'line'],
-        fontFamily: ['inherit', 'Poppins', 'Bebas Neue', 'Playfair Display', 'Space Mono']
+        fontFamily: ['inherit', 'Khula', 'Poppins', 'Montserrat', 'Oswald', 'Bebas Neue', 'Anton', 'Playfair Display', 'Roboto Slab', 'Pacifico', 'Lobster', 'Space Mono'],
+        lyricsLayout: ['single', 'context', 'upnext', 'karaoke'],
+        lyricsAnim: ['none', 'fade', 'rise', 'pop']
     },
     strings: { text: 500, title: 60, label: 60 }
 };
