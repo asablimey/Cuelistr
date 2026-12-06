@@ -821,6 +821,8 @@
         .cv-sidebar { width: 220px; flex-shrink: 0; border-right: 1px solid var(--border); padding: 20px 16px; overflow-y: auto; }
         .cv-center { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px; background: #0a0a0a; }
         .cv-canvas-wrap { position: relative; width: 100%; max-width: 760px; }
+        .cv-stage { position: absolute; left: 0; top: 0; width: 760px; height: 427.5px; transform-origin: 0 0; }
+        .cv-layer { cursor: grab; }
         .cv-canvas {
             position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
             border-radius: 8px; overflow: hidden; border: 1px solid #333; user-select: none;
@@ -872,7 +874,7 @@
         }
         .cv-layer-widget {
             width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-            background: rgba(0,0,0,0.55); color: white; font-size: 0.75rem; gap: 4px; text-align: center;
+            background: rgba(0,0,0,0.55); color: white; font-size: 0.75rem; gap: 4px; text-align: center; box-sizing: border-box;
         }
         .cv-right { width: 300px; flex-shrink: 0; border-left: 1px solid var(--border); padding: 20px; overflow-y: auto; }
         .cv-right-section-label {
@@ -927,8 +929,15 @@
         .cv-layer-row-btn:hover { color: white; }
         /* Content for the Clock, Up Next and Countdown layer types. */
         .cv-clock-date { font-size: 0.42em; color: #d8d8d8; margin-top: 3px; font-weight: 400; }
-        .cv-queue-title { font-weight: 700; font-size: 1em; display: flex; align-items: center; gap: 6px; }
-        .cv-queue-hint { font-size: 0.78em; color: var(--text-dim); margin-top: 3px; }
+        /* Same rules as visuals.html, so these widgets look identical in the editor and on the display */
+        .cv-queue-widget { padding: 8px 10px; overflow: hidden; }
+        .cv-queue-title { font-weight: 700; font-size: 1em; margin-bottom: 2px; }
+        .cv-queue-row { display: flex; align-items: center; gap: 0.5em; margin-top: 0.45em; width: 100%; min-width: 0; }
+        .cv-queue-row img, .cv-queue-art { width: 2.4em; height: 2.4em; border-radius: 4px; object-fit: cover; flex-shrink: 0; background: #333; }
+        .cv-queue-text { min-width: 0; }
+        .cv-queue-song { font-weight: 700; font-size: 0.8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cv-queue-artist { font-size: 0.65em; color: #d0d0d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cv-queue-empty { font-size: 0.7em; color: #d0d0d0; margin-top: 0.4em; }
         .cv-shape-el { width: 100%; height: 100%; }
         .cv-footer {
             display: flex; justify-content: space-between; align-items: center;
@@ -4606,6 +4615,22 @@
         // Shared HTML for a single layer's *content* - used both for the
         // live, draggable canvas and for the flattened static preview
         // shown back on the main Ambient Visuals editor.
+        // ---- Sample songs for the Up Next / Now Playing layers: the same ones the display's preview uses ----
+        function safeImageUrl(url) {
+            return typeof url === 'string' && (/^https?:\/\//i.test(url) || /^data:image\/svg\+xml/i.test(url)) ? url : '';
+        }
+        function cvSampleArt(c1, c2) {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/></svg>`;
+            return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+        }
+        const CV_SAMPLE_ROWS = [
+            ['Blinding Lights', 'The Weeknd', '#ff4d6d', '#7b2cbf'], ['Levitating', 'Dua Lipa', '#4cc9f0', '#4361ee'],
+            ['As It Was', 'Harry Styles', '#f9c74f', '#f3722c'], ['Flowers', 'Miley Cyrus', '#90be6d', '#277da1'],
+            ['Espresso', 'Sabrina Carpenter', '#f8961e', '#9d4edd'], ['Shape of You', 'Ed Sheeran', '#06d6a0', '#118ab2'],
+            ['Uptown Funk', 'Mark Ronson, Bruno Mars', '#ef476f', '#ffd166']
+        ].map(r => ({ title: r[0], artist: r[1], artwork: cvSampleArt(r[2], r[3]) }));
+        const lastNpData = { connected: true, title: 'Dance The Night', artist: 'Dua Lipa', artwork: cvSampleArt('#e5383b', '#660708') };
+        function cvQueueRows(max) { return CV_SAMPLE_ROWS.slice(0, max); }
         // ---- Lyrics layer: one builder used by both the editor preview and the live display ----
         // parts = { prev, cur, next, lit } (lit = how many words of cur to show already sung, Karaoke only)
         function cvLyricsHtml(layer, parts) {
@@ -4668,13 +4693,28 @@
             }
             if (layer.type === 'queue') {
                 const title = escapeHtml(layer.title || 'Up Next');
-                const count = layer.maxItems || 3;
-                return `<div class="cv-layer-widget" style="flex-direction:column; align-items:flex-start; text-align:left; font-size:${layer.fontSize || 16}px; color:${escapeHtml(layer.color || '#ffffff')};"><div class="cv-queue-title">${title}</div><div class="cv-queue-hint">Up Next - next ${count} song${count === 1 ? '' : 's'}${layer.showArtwork === false ? '' : ' with artwork'}</div></div>`;
+                const rows = cvQueueRows(layer.maxItems || 3);
+                const showArt = layer.showArtwork !== false;
+                const rowsHtml = rows.length === 0
+                    ? '<div class="cv-queue-empty">Nothing queued right now</div>'
+                    : rows.map(r => {
+                        const art = safeImageUrl(r.artwork);
+                        return `<div class="cv-queue-row">${showArt ? (art ? `<img src="${escapeHtml(art)}" alt="">` : '<div class="cv-queue-art"></div>') : ''}<div class="cv-queue-text"><div class="cv-queue-song">${escapeHtml(r.title)}</div><div class="cv-queue-artist">${escapeHtml(r.artist)}</div></div></div>`;
+                    }).join('');
+                return `<div class="cv-layer-widget cv-queue-widget" style="flex-direction:column; align-items:flex-start; justify-content:flex-start; text-align:left; font-size:${layer.fontSize || 16}px; color:${escapeHtml(layer.color || '#ffffff')};"><div class="cv-queue-title">${title}</div>${rowsHtml}</div>`;
             }
             if (layer.type === 'nowplaying') {
                 const title = escapeHtml(layer.title != null ? layer.title : 'Now Playing');
-                const art = layer.showArtwork === false ? '' : '<div class="cv-queue-art" style="width:3.6em; height:3.6em;"></div>';
-                return `<div class="cv-layer-widget" style="flex-direction:column; align-items:flex-start; justify-content:center; text-align:left; font-size:${layer.fontSize || 18}px; color:${escapeHtml(layer.color || '#ffffff')}; padding:8px 10px; box-sizing:border-box;"><div class="cv-queue-title">${title}</div><div style="display:flex; align-items:center; gap:0.6em; margin-top:0.5em; width:100%; min-width:0;">${art}<div style="min-width:0;"><div style="font-weight:700; font-size:0.9em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Song Title</div><div style="font-size:0.7em; color:#d0d0d0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Artist</div></div></div></div>`;
+                const np = (lastNpData && lastNpData.connected && lastNpData.title) ? lastNpData : null;
+                const showArt = layer.showArtwork !== false;
+                let body;
+                if (!np) {
+                    body = '<div class="cv-queue-empty">Nothing playing right now</div>';
+                } else {
+                    const art = safeImageUrl(np.artwork);
+                    body = `<div class="cv-queue-row">${showArt ? (art ? `<img src="${escapeHtml(art)}" alt="" style="width:3.6em; height:3.6em;">` : '<div class="cv-queue-art" style="width:3.6em; height:3.6em;"></div>') : ''}<div class="cv-queue-text"><div class="cv-queue-song" style="font-size:0.9em;">${escapeHtml(np.title)}</div><div class="cv-queue-artist" style="font-size:0.7em;">${escapeHtml(np.artist || '')}</div></div></div>`;
+                }
+                return `<div class="cv-layer-widget cv-queue-widget" style="flex-direction:column; align-items:flex-start; justify-content:center; text-align:left; font-size:${layer.fontSize || 18}px; color:${escapeHtml(layer.color || '#ffffff')};">${title ? `<div class="cv-queue-title">${title}</div>` : ''}${body}</div>`;
             }
             if (layer.type === 'lyrics') {
                 return cvLyricsHtml(layer, { prev: 'Last night I felt it in my bones', cur: 'We were dancing through the lights', next: 'Hold me closer till the sun comes up', lit: 3 });
@@ -4741,8 +4781,33 @@
                     <div class="cv-layer-inner" style="${cvLayerInnerStyle(l)}">${cvLayerContentHtml(l)}</div>
                 </div>
             `).join('');
-            return `<div style="position:relative; width:100%; height:100%;">${cvBackgroundHtml(bg)}${layers}</div>`;
+            return `<div class="cv-stage-host" style="position:relative; width:100%; height:100%; overflow:hidden;"><div class="cv-stage">${cvBackgroundHtml(bg)}${layers}</div></div>`;
         }
+
+        // ---- Same fixed layout as the display ----
+        // visuals.html lays every custom visual out on a 760 x 427.5 stage and scales that to the screen,
+        // so text sizes and positions stay in proportion. The editor canvas and the thumbnails do the
+        // same here (instead of using real pixel sizes at whatever width they happen to be), so what
+        // you see is what the display shows.
+        const CV_STAGE_W = 760;
+        const cvStageObserved = new WeakSet();
+        let cvStageRO = null;
+        function cvFitStages() {
+            document.querySelectorAll('.cv-stage-host').forEach(h => {
+                const st = h.firstElementChild;
+                const w = h.clientWidth;
+                if (!st || !w) return;
+                const t = `scale(${(w / CV_STAGE_W).toFixed(5)})`;
+                if (st.style.transform !== t) st.style.transform = t;
+                if (window.ResizeObserver && !cvStageObserved.has(h)) {
+                    cvStageObserved.add(h);
+                    if (!cvStageRO) cvStageRO = new ResizeObserver(() => cvFitStages());
+                    cvStageRO.observe(h);
+                }
+            });
+        }
+        window.addEventListener('resize', cvFitStages);
+        if (window.MutationObserver) new MutationObserver(cvFitStages).observe(document.body, { childList: true, subtree: true });
 
         function cvRenderCanvas() {
             const canvas = document.getElementById('cv-canvas');
@@ -4768,11 +4833,11 @@
                     </div>
                 `;
             }).join('');
-            canvas.innerHTML = `${cvBackgroundHtml(cvWorking.background)}${layersHtml}`;
+            canvas.innerHTML = `<div class="cv-stage-host" style="position:absolute; inset:0; overflow:hidden;"><div class="cv-stage">${cvBackgroundHtml(cvWorking.background)}${layersHtml}</div></div>`;
+            cvFitStages();
             // Background itself is clickable too, to select/edit it
-            const bgEl = canvas.querySelector('div');
-            if (bgEl) bgEl.style.cursor = 'pointer';
-            canvas.onclick = (e) => { if (e.target === canvas || e.target === bgEl) cvSelectLayer(-1); };
+            canvas.style.cursor = 'pointer';
+            canvas.onclick = (e) => { if (!e.target.closest('.cv-layer')) cvSelectLayer(-1); };
         }
 
         // ==========================================================
