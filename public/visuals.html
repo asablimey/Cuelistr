@@ -8,7 +8,7 @@
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Khula:wght@600;700&family=Poppins:wght@400;700&family=Bebas+Neue&family=Playfair+Display:wght@700&family=Space+Mono:wght@400;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Khula:wght@600;700&family=Poppins:wght@400;700&family=Bebas+Neue&family=Playfair+Display:wght@700&family=Space+Mono:wght@400;700&family=Anton&family=Lobster&family=Montserrat:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Roboto+Slab:wght@400;700&display=swap">
     <title>Cuelistr Visuals</title>
     <style>
         :root {
@@ -74,6 +74,17 @@
         .amb-cv-layer { position: absolute; }
         .amb-cv img, .amb-cv video { display: block; }
         .cv-layer-inner { box-sizing: border-box; }
+        /* ---- Lyrics layer (same rules in the editor and on the display) ---- */
+        .cv-lyr { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 0.35em; line-height: 1.2; overflow: hidden; box-sizing: border-box; padding: 0.2em 0.4em; --lyr-cur: #ffffff; --lyr-dim: #b3b3b3; }
+        .cv-lyr .cv-lyr-cur { color: var(--lyr-cur); min-height: 1.2em; overflow-wrap: anywhere; }
+        .cv-lyr .cv-lyr-prev, .cv-lyr .cv-lyr-next { color: var(--lyr-dim); font-size: 0.62em; overflow-wrap: anywhere; }
+        .cv-lyr .lyr-w { --p: 0%; color: transparent; background: linear-gradient(90deg, var(--lyr-cur) var(--p), var(--lyr-dim) var(--p)); -webkit-background-clip: text; background-clip: text; }
+        @keyframes cvLyrFade { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes cvLyrRise { from { opacity: 0; transform: translateY(0.5em); } to { opacity: 1; transform: none; } }
+        @keyframes cvLyrPop { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: none; } }
+        .cv-lyr .lyr-anim-fade { animation: cvLyrFade 0.35s ease-out; }
+        .cv-lyr .lyr-anim-rise { animation: cvLyrRise 0.35s ease-out; }
+        .cv-lyr .lyr-anim-pop { animation: cvLyrPop 0.3s ease-out; }
         .cv-layer-text {
             width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
             text-align: center; padding: 4px; word-break: break-word; font-weight: 700;
@@ -1159,6 +1170,28 @@
             const ups = (lastNpData && lastNpData.connected && lastNpData.title && lastNpData.upcoming) || [];
             return buildQueueRows(reqs, ups).slice(0, max);
         }
+        // ---- Lyrics layer: one builder used by both the editor preview and the live display ----
+        // parts = { prev, cur, next, lit } (lit = how many words of cur to show already sung, Karaoke only)
+        function cvLyricsHtml(layer, parts) {
+            parts = parts || {};
+            const layout = ['single', 'context', 'upnext', 'karaoke'].includes(layer.lyricsLayout) ? layer.lyricsLayout : 'context';
+            const fam = (layer.fontFamily && layer.fontFamily !== 'inherit') ? `'${layer.fontFamily}', sans-serif` : 'inherit';
+            const align = layer.align || 'center';
+            const flexAlign = align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center';
+            const cur = layer.color || '#ffffff', dim = layer.color2 || '#b3b3b3', oc = layer.outlineColor || '#000000';
+            const karaoke = layout === 'karaoke';
+            const sh = [];
+            if (layer.outline) sh.push(`-1.5px -1.5px 0 ${oc}`, `1.5px -1.5px 0 ${oc}`, `-1.5px 1.5px 0 ${oc}`, `1.5px 1.5px 0 ${oc}`);
+            if (layer.lyricsGlow) sh.push(`0 0 12px ${cur}`, `0 0 28px ${cur}`);
+            const fx = karaoke ? `filter:drop-shadow(0 2px 4px ${layer.outline ? oc : 'rgba(0,0,0,0.7)'});` : (sh.length ? `text-shadow:${sh.join(',')};` : '');
+            const bgCss = layer.bgEnabled ? `background:${cvHexToRgba(layer.bgColor, layer.bgOpacity != null ? layer.bgOpacity : 60)};` : '';
+            const style = `align-items:${flexAlign}; text-align:${align}; font-family:${fam}; font-size:${layer.fontSize || 40}px; font-weight:${layer.bold ? 800 : 500}; font-style:${layer.italic ? 'italic' : 'normal'}; ${layer.lyricsCaps ? 'text-transform:uppercase;' : ''} --lyr-cur:${escapeHtml(cur)}; --lyr-dim:${escapeHtml(dim)}; ${fx} ${bgCss}`;
+            const anim = ['fade', 'rise', 'pop'].includes(layer.lyricsAnim) ? ' lyr-anim-' + layer.lyricsAnim : '';
+            const curHtml = karaoke
+                ? String(parts.cur || '').split(/\s+/).filter(Boolean).map((w, i) => `<span class="lyr-w"${i < (parts.lit || 0) ? ' style="--p:100%"' : ''}>${escapeHtml(w)}</span>`).join(' ')
+                : escapeHtml(parts.cur || '');
+            return `<div class="cv-lyr" style="${style}">${layout === 'context' ? `<div class="cv-lyr-prev">${escapeHtml(parts.prev || '')}</div>` : ''}<div class="cv-lyr-cur${anim}">${curHtml}</div>${layout !== 'single' ? `<div class="cv-lyr-next">${escapeHtml(parts.next || '')}</div>` : ''}</div>`;
+        }
         function cvLayerContentHtml(layer) {
             if (layer.type === 'photo' || layer.type === 'video') {
                 if (!layer.url) return `<div class="cv-layer-widget">Missing file</div>`;
@@ -1220,6 +1253,10 @@
                     body = `<div class="cv-queue-row">${showArt ? (art ? `<img src="${escapeHtml(art)}" alt="" style="width:3.6em; height:3.6em;">` : '<div class="cv-queue-art" style="width:3.6em; height:3.6em;"></div>') : ''}<div class="cv-queue-text"><div class="cv-queue-song" style="font-size:0.9em;">${escapeHtml(np.title)}</div><div class="cv-queue-artist" style="font-size:0.7em;">${escapeHtml(np.artist || '')}</div></div></div>`;
                 }
                 return `<div class="cv-layer-widget cv-queue-widget" style="flex-direction:column; align-items:flex-start; justify-content:center; text-align:left; font-size:${layer.fontSize || 18}px; color:${escapeHtml(layer.color || '#ffffff')};">${title ? `<div class="cv-queue-title">${title}</div>` : ''}${body}</div>`;
+            }
+            if (layer.type === 'lyrics') {
+                // Filled in and kept current by cvLyrPaint (see renderCustomVisualInto); this is the first paint
+                return cvLyricsHtml(layer, cvLyrParts(layer, false).parts);
             }
             if (layer.type === 'qr') {
                 return cvQrHtml();
@@ -1290,6 +1327,78 @@
                 : '';
             return `${mediaTag}${dim}`;
         }
+        // ---- Synced lyrics for the Custom Visual "Lyrics" layer ----
+        // Own song clock + lyric lines, built from the same /api/now-playing data the other live layers
+        // use. Nothing here touches the music-video or Karaoke Mode lyric state.
+        const cvLyr = { seen: null, clock: null, meta: null, key: null, lines: null, status: 'idle' };
+        const CV_LYR_SAMPLE = { prev: 'Last night I felt it in my bones', cur: 'We were dancing through the lights', next: 'Hold me closer till the sun comes up' };
+        function cvLyrSync() {
+            const d = lastNpData;
+            if (!d || !d.connected || !d.title || !d.trackId) { cvLyr.clock = null; cvLyr.meta = null; cvLyr.seen = d; return; }
+            if (d !== cvLyr.seen) {
+                cvLyr.seen = d;
+                const recv = Date.now(), playing = !!d.isPlaying;
+                const cap = typeof d.progressCapturedAt === 'number' ? d.progressCapturedAt : d.updatedAt;
+                const age = (playing && typeof d.serverNow === 'number' && typeof cap === 'number') ? Math.max(0, d.serverNow - cap) : 0;
+                const base = recv - ((d.progressMs || 0) + age);
+                const c = cvLyr.clock;
+                if (!c || c.trackId !== d.trackId || c.isPlaying !== playing || !playing || Math.abs(base - c.base) > 400) {
+                    cvLyr.clock = { trackId: d.trackId, isPlaying: playing, base, pausedPosMs: d.progressMs || 0 };
+                }
+                cvLyr.meta = { title: d.title, artist: d.artist || '', durationMs: d.durationMs || 0 };
+            }
+            if (cvLyr.clock && cvLyr.key !== cvLyr.clock.trackId) {
+                cvLyr.key = cvLyr.clock.trackId; cvLyr.lines = null; cvLyr.status = 'loading';
+                cvLyrLoad(cvLyr.key, cvLyr.meta);
+            }
+        }
+        async function cvLyrLoad(key, m) {
+            try {
+                const url = eventUrl('/api/music-video/lyrics') + '?title=' + encodeURIComponent(m.title || '')
+                    + '&artist=' + encodeURIComponent(m.artist || '') + '&durationMs=' + (m.durationMs || 0);
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('lyrics ' + res.status);
+                const d = await res.json();
+                if (cvLyr.key !== key) return;
+                cvLyr.lines = (d && Array.isArray(d.lines) && d.lines.length) ? d.lines : null;
+                cvLyr.status = cvLyr.lines ? 'ready' : 'none';
+            } catch (e) {
+                if (cvLyr.key !== key) return;
+                cvLyr.status = 'none';
+                setTimeout(() => { if (cvLyr.key === key && !cvLyr.lines) cvLyr.key = null; }, 15000);   // try again later
+            }
+        }
+        // What to show right now: { parts, key, curT, nextT, inLine }
+        function cvLyrParts(layer, live) {
+            const c = cvLyr.clock, lines = cvLyr.lines;
+            if (!c || !lines) {
+                // Nothing to sync to: the editor/preview shows sample lines so the layout can be judged; the real screen shows a note
+                if (PREVIEW_MODE) return { parts: Object.assign({ lit: 3 }, CV_LYR_SAMPLE), key: 'sample' };
+                return { parts: { prev: '', cur: '\u266A', next: '' }, key: 'none' };
+            }
+            const pos = (c.isPlaying ? (Date.now() - c.base) : c.pausedPosMs) + MV_LYRICS_LEAD_MS;
+            const idx = lyrIndexAt(lines, pos);
+            const cur = idx >= 0 ? lines[idx] : null;
+            const inLine = !!(cur && cur.text && (pos - cur.t <= MV_LYRICS_MAX_LINE_MS));
+            if (!inLine) return { parts: { prev: '', cur: '\u266A', next: '' }, key: c.trackId + '|g' + idx };
+            const prev = lines[idx - 1], next = lines[idx + 1];
+            return {
+                parts: { prev: (prev && prev.text && cur.t - prev.t < 8000) ? prev.text : '', cur: cur.text, next: (next && next.text && next.t - cur.t < 8000) ? next.text : '' },
+                key: c.trackId + '|l' + idx, curT: cur.t, nextT: next ? next.t : cur.t + 4000, pos, inLine: true
+            };
+        }
+        function cvLyrPaint(inner, layer, st) {
+            const r = cvLyrParts(layer, true);
+            if (r.key !== st.key) {
+                st.key = r.key; st.words = null;
+                inner.innerHTML = cvLyricsHtml(layer, r.parts);
+                if (layer.lyricsLayout === 'karaoke' && r.inLine) {
+                    const spans = Array.from(inner.querySelectorAll('.lyr-w'));
+                    st.words = { spans, times: lyrWordTimes(spans.map(s => s.textContent), r.nextT - r.curT) };
+                }
+            }
+            if (st.words && r.inLine) lyrLightWords(st.words.spans, st.words.times, r.pos - r.curT);
+        }
         function renderCustomVisualInto(el, item) {
             const layers = Array.isArray(item.layers) ? item.layers : [];
             const bg = item.background || { type: 'color', color: '#000000' };
@@ -1319,7 +1428,20 @@
                     }
                 }, 1000);
             }
-            return () => { window.removeEventListener('resize', fit); if (timer) clearInterval(timer); };
+            // Lyrics layers refresh faster than the 1s live tick so lines change on time
+            const lyrLayers = [];
+            layers.forEach((l, i) => { if (l.type === 'lyrics') lyrLayers.push([i, l, {}]); });
+            let lyrTimer = null;
+            if (lyrLayers.length) {
+                lyrTimer = setInterval(() => {
+                    cvLyrSync();
+                    for (const [i, l, st] of lyrLayers) {
+                        const inner = stage.querySelector(`.amb-cv-layer[data-i="${i}"] > .cv-layer-inner`);
+                        if (inner) cvLyrPaint(inner, l, st);
+                    }
+                }, 120);
+            }
+            return () => { window.removeEventListener('resize', fit); if (timer) clearInterval(timer); if (lyrTimer) clearInterval(lyrTimer); };
         }
 
         function renderAdInto(el, item) {
