@@ -2312,7 +2312,8 @@
                     .map(c => ({
                         id: c.id, label: typeof c.label === 'string' && c.label ? c.label : 'Untitled visual', url: c.url,
                         description: typeof c.description === 'string' ? c.description : '',
-                        qr: c.qr && num(c.qr.x) && num(c.qr.y) && num(c.qr.w) && num(c.qr.h) ? { x: c.qr.x, y: c.qr.y, w: c.qr.w, h: c.qr.h } : null,
+                        type: c.type === 'video' ? 'video' : 'photo',
+                        qr: c.type !== 'video' && c.qr && num(c.qr.x) && num(c.qr.y) && num(c.qr.w) && num(c.qr.h) ? { x: c.qr.x, y: c.qr.y, w: c.qr.w, h: c.qr.h } : null,
                         updatedAt: num(c.updatedAt) ? c.updatedAt : 0
                     }));
             } catch (e) { curatedVisuals = []; }
@@ -2349,6 +2350,7 @@
             await Promise.all([worker(), worker(), worker()]);
         }
         function curatedPreviewSrc(c) {
+            if (c.type === 'video') return cloudThumb(c.url, 'video');
             if (!c.qr) return cloudThumb(c.url, 'image');
             const p = curatedPreviews[c.id];
             if (!p) return '';                       // still being drawn
@@ -2441,7 +2443,7 @@
             const res = await fetch(eventUrl('/api/admin/ambient-media'), {
                 method: 'POST',
                 headers: adminHeaders(),
-                body: JSON.stringify({ url, filename: cur.label, type: 'photo', curatedId: cur.id, curatedStamp: stamp })
+                body: JSON.stringify({ url, filename: cur.label, type: cur.type === 'video' ? 'video' : 'photo', curatedId: cur.id, curatedStamp: stamp })
             });
             const data = await res.json();
             if (!res.ok || !data.success) throw new Error(data.error || 'Could not save the visual.');
