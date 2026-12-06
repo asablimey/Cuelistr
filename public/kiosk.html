@@ -733,6 +733,7 @@
         #screensaver .ss-top, #screensaver .ss-qr-wrap, #screensaver .ss-card { position: relative; z-index: 1; }
         #screensaver .ss-top { max-width: 92vw; }
         #screensaver .ss-event { font-size: clamp(1.8rem, 5.2vh, 3.6rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; text-shadow: 0 2px 14px rgba(0,50,20,0.55); overflow-wrap: anywhere; }
+        #screensaver .ss-logo { display: block; margin: 0 auto; height: clamp(48px, 11vh, 120px); width: auto; max-width: 80vw; }
         #screensaver .ss-venue { margin-top: 0.4vh; font-size: clamp(1rem, 2.6vh, 1.8rem); font-weight: 600; opacity: 0.92; text-shadow: 0 1px 8px rgba(0,50,20,0.55); }
         #screensaver .ss-venue:empty { display: none; }
         #screensaver .ss-qr-wrap {
@@ -1602,7 +1603,7 @@
     <div id="screensaver" role="button" aria-label="Tap to return to the kiosk">
         <div class="ss-bg"><div class="ss-glow g3"></div><div class="ss-glow g1"></div><div class="ss-glow g2"></div><div class="ss-slab s1"></div><div class="ss-slab s2"></div></div>
         <div class="ss-top">
-            <div class="ss-event" id="ss-event">Cuelistr</div>
+            <div class="ss-event" id="ss-event"><img class="ss-logo" src="/assets/cuelistr-logo-dark.svg" alt="Cuelistr"></div>
             <div class="ss-venue" id="ss-venue"></div>
         </div>
         <div class="ss-qr-wrap"><div id="ss-qr"></div></div>
@@ -1626,7 +1627,13 @@
             let lastActivity = Date.now(), qrBuilt = false;
 
             window.ssSetNames = function (name, venue) {
-                document.getElementById('ss-event').textContent = name || 'Cuelistr';
+                var ssEv = document.getElementById('ss-event');
+                if (name && name !== 'Cuelistr') { ssEv.textContent = name; }
+                else {
+                    // No event name: show the Cuelistr logo instead of just the word
+                    ssEv.innerHTML = '<img class="ss-logo" src="/assets/cuelistr-logo-dark.svg" alt="Cuelistr">';
+                    ssEv.querySelector('img').onerror = function () { ssEv.textContent = 'Cuelistr'; };
+                }
                 const v = (venue || '').trim();
                 document.getElementById('ss-venue').textContent = (v && v !== name) ? v : '';
             };
