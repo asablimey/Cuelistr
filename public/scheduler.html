@@ -12,7 +12,7 @@
     <title>Cuelistr Scheduler</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Playfair+Display:wght@700&family=Poppins:wght@400;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Khula:wght@400;600;700&family=Lobster&family=Montserrat:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@700&family=Poppins:wght@400;700&family=Roboto+Slab:wght@400;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
     <!-- Fonts above are for the Custom Visual text layer's font picker only
          (cvRenderRightPanel) - they're what actually render on a guest-
          facing display, not used anywhere else in this admin page. -->
@@ -855,6 +855,17 @@
         .cv-layer:hover { outline-color: rgba(255,255,255,0.35); }
         .cv-layer.selected { outline: 2px solid var(--spotify-green); }
         .cv-layer img, .cv-layer video { width: 100%; height: 100%; object-fit: cover; display: block; }
+        /* ---- Lyrics layer (same rules in the editor and on the display) ---- */
+        .cv-lyr { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 0.35em; line-height: 1.2; overflow: hidden; box-sizing: border-box; padding: 0.2em 0.4em; --lyr-cur: #ffffff; --lyr-dim: #b3b3b3; }
+        .cv-lyr .cv-lyr-cur { color: var(--lyr-cur); min-height: 1.2em; overflow-wrap: anywhere; }
+        .cv-lyr .cv-lyr-prev, .cv-lyr .cv-lyr-next { color: var(--lyr-dim); font-size: 0.62em; overflow-wrap: anywhere; }
+        .cv-lyr .lyr-w { --p: 0%; color: transparent; background: linear-gradient(90deg, var(--lyr-cur) var(--p), var(--lyr-dim) var(--p)); -webkit-background-clip: text; background-clip: text; }
+        @keyframes cvLyrFade { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes cvLyrRise { from { opacity: 0; transform: translateY(0.5em); } to { opacity: 1; transform: none; } }
+        @keyframes cvLyrPop { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: none; } }
+        .cv-lyr .lyr-anim-fade { animation: cvLyrFade 0.35s ease-out; }
+        .cv-lyr .lyr-anim-rise { animation: cvLyrRise 0.35s ease-out; }
+        .cv-lyr .lyr-anim-pop { animation: cvLyrPop 0.3s ease-out; }
         .cv-layer-text {
             width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
             text-align: center; padding: 4px; word-break: break-word; font-weight: 700;
@@ -1409,6 +1420,7 @@
                         <button type="button" class="avm-side-item" onclick="cvPickOverlayFile('video')">Video</button>
                         <button type="button" class="avm-side-item" onclick="cvAddLayer('clock')">Clock &amp; Date</button>
                         <button type="button" class="avm-side-item" onclick="cvAddLayer('nowplaying')">Now Playing</button>
+                        <button type="button" class="avm-side-item" onclick="cvAddLayer('lyrics')">Lyrics</button>
                         <button type="button" class="avm-side-item" onclick="cvAddLayer('queue')">Up Next</button>
                         <button type="button" class="avm-side-item" onclick="cvAddLayer('qr')">Venue QR Code</button>
                         <button type="button" class="avm-side-item" onclick="cvAddLayer('countdown')">Countdown Timer</button>
@@ -4120,7 +4132,7 @@
         const VISUALS_MAX_LAYERS = 40;
         const VISUALS_MAX_MEDIA = 100;
         const VISUALS_ITEM_TYPES = ['photo', 'video', 'queue', 'clock', 'ad', 'customVisual'];
-        const VISUALS_LAYER_TYPES = ['text', 'photo', 'video', 'clock', 'queue', 'nowplaying', 'qr', 'countdown', 'shape'];
+        const VISUALS_LAYER_TYPES = ['text', 'photo', 'video', 'clock', 'queue', 'nowplaying', 'qr', 'countdown', 'shape', 'lyrics'];
         const VISUALS_FIELDS = {
             numbers: {
                 x: [0, 100], y: [0, 100], width: [1, 100], height: [1, 100], opacity: [0, 100],
@@ -4129,14 +4141,16 @@
                 angle: [0, 360], dimOpacity: [0, 100]
             },
             bools: ['flipH', 'flipV', 'lockAspect', 'bold', 'italic', 'outline', 'bgEnabled', 'showDate',
-                    'showSeconds', 'showArtwork', 'tintEnabled', 'dimEnabled'],
+                    'showSeconds', 'showArtwork', 'tintEnabled', 'dimEnabled', 'lyricsCaps', 'lyricsGlow'],
             colors: ['color', 'outlineColor', 'bgColor', 'borderColor', 'tintColor', 'color1', 'color2', 'dimColor'],
             enums: {
                 align: ['left', 'center', 'right'],
                 fit: ['cover', 'contain'],
                 format: ['12h', '24h'],
                 shapeType: ['rectangle', 'circle', 'line'],
-                fontFamily: ['inherit', 'Poppins', 'Bebas Neue', 'Playfair Display', 'Space Mono']
+                fontFamily: ['inherit', 'Khula', 'Poppins', 'Montserrat', 'Oswald', 'Bebas Neue', 'Anton', 'Playfair Display', 'Roboto Slab', 'Pacifico', 'Lobster', 'Space Mono'],
+                lyricsLayout: ['single', 'context', 'upnext', 'karaoke'],
+                lyricsAnim: ['none', 'fade', 'rise', 'pop']
             },
             strings: { text: 500, title: 60, label: 60 }
         };
@@ -4592,6 +4606,28 @@
         // Shared HTML for a single layer's *content* - used both for the
         // live, draggable canvas and for the flattened static preview
         // shown back on the main Ambient Visuals editor.
+        // ---- Lyrics layer: one builder used by both the editor preview and the live display ----
+        // parts = { prev, cur, next, lit } (lit = how many words of cur to show already sung, Karaoke only)
+        function cvLyricsHtml(layer, parts) {
+            parts = parts || {};
+            const layout = ['single', 'context', 'upnext', 'karaoke'].includes(layer.lyricsLayout) ? layer.lyricsLayout : 'context';
+            const fam = (layer.fontFamily && layer.fontFamily !== 'inherit') ? `'${layer.fontFamily}', sans-serif` : 'inherit';
+            const align = layer.align || 'center';
+            const flexAlign = align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center';
+            const cur = layer.color || '#ffffff', dim = layer.color2 || '#b3b3b3', oc = layer.outlineColor || '#000000';
+            const karaoke = layout === 'karaoke';
+            const sh = [];
+            if (layer.outline) sh.push(`-1.5px -1.5px 0 ${oc}`, `1.5px -1.5px 0 ${oc}`, `-1.5px 1.5px 0 ${oc}`, `1.5px 1.5px 0 ${oc}`);
+            if (layer.lyricsGlow) sh.push(`0 0 12px ${cur}`, `0 0 28px ${cur}`);
+            const fx = karaoke ? `filter:drop-shadow(0 2px 4px ${layer.outline ? oc : 'rgba(0,0,0,0.7)'});` : (sh.length ? `text-shadow:${sh.join(',')};` : '');
+            const bgCss = layer.bgEnabled ? `background:${cvHexToRgba(layer.bgColor, layer.bgOpacity != null ? layer.bgOpacity : 60)};` : '';
+            const style = `align-items:${flexAlign}; text-align:${align}; font-family:${fam}; font-size:${layer.fontSize || 40}px; font-weight:${layer.bold ? 800 : 500}; font-style:${layer.italic ? 'italic' : 'normal'}; ${layer.lyricsCaps ? 'text-transform:uppercase;' : ''} --lyr-cur:${escapeHtml(cur)}; --lyr-dim:${escapeHtml(dim)}; ${fx} ${bgCss}`;
+            const anim = ['fade', 'rise', 'pop'].includes(layer.lyricsAnim) ? ' lyr-anim-' + layer.lyricsAnim : '';
+            const curHtml = karaoke
+                ? String(parts.cur || '').split(/\s+/).filter(Boolean).map((w, i) => `<span class="lyr-w"${i < (parts.lit || 0) ? ' style="--p:100%"' : ''}>${escapeHtml(w)}</span>`).join(' ')
+                : escapeHtml(parts.cur || '');
+            return `<div class="cv-lyr" style="${style}">${layout === 'context' ? `<div class="cv-lyr-prev">${escapeHtml(parts.prev || '')}</div>` : ''}<div class="cv-lyr-cur${anim}">${curHtml}</div>${layout !== 'single' ? `<div class="cv-lyr-next">${escapeHtml(parts.next || '')}</div>` : ''}</div>`;
+        }
         function cvLayerContentHtml(layer) {
             if (layer.type === 'photo' || layer.type === 'video') {
                 const media = cvMediaFor(layer.mediaId);
@@ -4639,6 +4675,9 @@
                 const title = escapeHtml(layer.title != null ? layer.title : 'Now Playing');
                 const art = layer.showArtwork === false ? '' : '<div class="cv-queue-art" style="width:3.6em; height:3.6em;"></div>';
                 return `<div class="cv-layer-widget" style="flex-direction:column; align-items:flex-start; justify-content:center; text-align:left; font-size:${layer.fontSize || 18}px; color:${escapeHtml(layer.color || '#ffffff')}; padding:8px 10px; box-sizing:border-box;"><div class="cv-queue-title">${title}</div><div style="display:flex; align-items:center; gap:0.6em; margin-top:0.5em; width:100%; min-width:0;">${art}<div style="min-width:0;"><div style="font-weight:700; font-size:0.9em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Song Title</div><div style="font-size:0.7em; color:#d0d0d0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Artist</div></div></div></div>`;
+            }
+            if (layer.type === 'lyrics') {
+                return cvLyricsHtml(layer, { prev: 'Last night I felt it in my bones', cur: 'We were dancing through the lights', next: 'Hold me closer till the sun comes up', lit: 3 });
             }
             if (layer.type === 'qr') {
                 return cvQrHtml();
@@ -4800,6 +4839,11 @@
             cvRenderAll();
         }
 
+        const CV_FONTS = ['Khula', 'Poppins', 'Montserrat', 'Oswald', 'Bebas Neue', 'Anton', 'Playfair Display', 'Roboto Slab', 'Pacifico', 'Lobster', 'Space Mono'];
+        function cvFontOptions(l) {
+            const cur = l.fontFamily || 'inherit';
+            return `<option value="inherit"${cur === 'inherit' ? ' selected' : ''}>System Default</option>` + CV_FONTS.map(f => `<option value="${f}"${cur === f ? ' selected' : ''}>${f}</option>`).join('');
+        }
         function cvLayerLabel(layer) {
             if (layer.type === 'photo') return cvMediaFor(layer.mediaId) ? cvMediaFor(layer.mediaId).filename : 'Photo';
             if (layer.type === 'video') return cvMediaFor(layer.mediaId) ? cvMediaFor(layer.mediaId).filename : 'Video';
@@ -4810,6 +4854,7 @@
             if (layer.type === 'qr') return 'Venue QR Code';
             if (layer.type === 'countdown') return layer.label ? layer.label.slice(0, 24) : 'Countdown';
             if (layer.type === 'shape') return 'Shape';
+            if (layer.type === 'lyrics') return 'Lyrics';
             return 'Layer';
         }
 
@@ -4898,11 +4943,7 @@
                         <div class="cv-settings-field">
                             <label>Font</label>
                             <select onchange="cvUpdateLayerField('fontFamily', this.value)">
-                                <option value="inherit" ${(!l.fontFamily || l.fontFamily === 'inherit') ? 'selected' : ''}>System Default</option>
-                                <option value="Poppins" ${l.fontFamily === 'Poppins' ? 'selected' : ''}>Poppins</option>
-                                <option value="Bebas Neue" ${l.fontFamily === 'Bebas Neue' ? 'selected' : ''}>Bebas Neue</option>
-                                <option value="Playfair Display" ${l.fontFamily === 'Playfair Display' ? 'selected' : ''}>Playfair Display</option>
-                                <option value="Space Mono" ${l.fontFamily === 'Space Mono' ? 'selected' : ''}>Space Mono</option>
+                                ${cvFontOptions(l)}
                             </select>
                         </div>
                         <div class="cv-settings-row">
@@ -5075,6 +5116,55 @@
                         <label class="cv-checkbox-field">
                             <input type="checkbox" ${l.showArtwork !== false ? 'checked' : ''} onchange="cvUpdateLayerField('showArtwork', this.checked)"> Show album artwork
                         </label>
+                    `;
+                } else if (l.type === 'lyrics') {
+                    const sel = (field, def, opts) => `<select onchange="cvUpdateLayerField('${field}', this.value)">${opts.map(([v, t]) => `<option value="${v}"${(l[field] || def) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+                    typeFields = `
+                        <div class="cv-settings-divider"></div>
+                        <div class="cv-settings-subhead">Lyrics</div>
+                        <div class="cv-settings-field"><label>Layout</label>
+                            ${sel('lyricsLayout', 'context', [['single', 'Current line only'], ['context', 'Previous / current / next'], ['upnext', 'Current + next'], ['karaoke', 'Karaoke (word by word)']])}
+                        </div>
+                        <div class="cv-settings-field"><label>Line animation</label>
+                            ${sel('lyricsAnim', 'none', [['none', 'None'], ['fade', 'Fade'], ['rise', 'Rise'], ['pop', 'Pop']])}
+                        </div>
+                        <div class="cv-settings-field"><label>Font</label>
+                            <select onchange="cvUpdateLayerField('fontFamily', this.value)">${cvFontOptions(l)}</select>
+                        </div>
+                        <div class="cv-settings-row">
+                            <div class="cv-settings-field"><label>Font size</label>
+                                <input type="number" min="8" max="200" value="${l.fontSize || 44}" onchange="cvUpdateLayerField('fontSize', parseInt(this.value,10))"></div>
+                            <div class="cv-settings-field"><label>Current line</label>
+                                <input type="color" value="${escapeHtml(l.color || '#ffffff')}" oninput="cvUpdateLayerField('color', this.value)"></div>
+                            <div class="cv-settings-field"><label>Other lines</label>
+                                <input type="color" value="${escapeHtml(l.color2 || '#b3b3b3')}" oninput="cvUpdateLayerField('color2', this.value)"></div>
+                        </div>
+                        <div class="cv-settings-field"><label>Style</label>
+                            <div class="cv-toggle-group">
+                                <button type="button" class="cv-toggle-btn${l.bold ? ' active' : ''}" onclick="cvUpdateLayerField('bold', ${!l.bold}); cvRenderRightPanel();"><b>B</b></button>
+                                <button type="button" class="cv-toggle-btn${l.italic ? ' active' : ''}" onclick="cvUpdateLayerField('italic', ${!l.italic}); cvRenderRightPanel();"><i>I</i></button>
+                                <button type="button" class="cv-toggle-btn${l.lyricsCaps ? ' active' : ''}" onclick="cvUpdateLayerField('lyricsCaps', ${!l.lyricsCaps}); cvRenderRightPanel();">AA</button>
+                            </div>
+                        </div>
+                        <div class="cv-settings-field"><label>Alignment</label>
+                            <div class="cv-toggle-group">
+                                <button type="button" class="cv-toggle-btn${(l.align || 'center') === 'left' ? ' active' : ''}" onclick="cvUpdateLayerField('align', 'left'); cvRenderRightPanel();">Left</button>
+                                <button type="button" class="cv-toggle-btn${(l.align || 'center') === 'center' ? ' active' : ''}" onclick="cvUpdateLayerField('align', 'center'); cvRenderRightPanel();">Center</button>
+                                <button type="button" class="cv-toggle-btn${(l.align || 'center') === 'right' ? ' active' : ''}" onclick="cvUpdateLayerField('align', 'right'); cvRenderRightPanel();">Right</button>
+                            </div>
+                        </div>
+                        <label class="cv-checkbox-field"><input type="checkbox" ${l.lyricsGlow ? 'checked' : ''} onchange="cvUpdateLayerField('lyricsGlow', this.checked)"> Glow</label>
+                        <label class="cv-checkbox-field"><input type="checkbox" ${l.outline ? 'checked' : ''} onchange="cvUpdateLayerField('outline', this.checked); cvRenderRightPanel();"> Outline</label>
+                        ${l.outline ? `<div class="cv-settings-field"><label>Outline color</label>
+                            <input type="color" value="${escapeHtml(l.outlineColor || '#000000')}" oninput="cvUpdateLayerField('outlineColor', this.value)"></div>` : ''}
+                        <label class="cv-checkbox-field"><input type="checkbox" ${l.bgEnabled ? 'checked' : ''} onchange="cvUpdateLayerField('bgEnabled', this.checked); cvRenderRightPanel();"> Background behind lyrics</label>
+                        ${l.bgEnabled ? `<div class="cv-settings-row">
+                            <div class="cv-settings-field"><label>Fill color</label>
+                                <input type="color" value="${escapeHtml(l.bgColor || '#000000')}" oninput="cvUpdateLayerField('bgColor', this.value)"></div>
+                            <div class="cv-settings-field"><label>Fill opacity</label>
+                                <input type="number" min="0" max="100" value="${l.bgOpacity != null ? l.bgOpacity : 60}" onchange="cvUpdateLayerField('bgOpacity', parseInt(this.value,10))"></div>
+                        </div>` : ''}
+                        <div class="cv-settings-hint" style="font-size:0.75rem;color:var(--text-dim);margin-top:6px;">Shows the synced lyrics of the song that's playing. The editor shows sample lines.</div>
                     `;
                 } else if (l.type === 'countdown') {
                     typeFields = `
@@ -5275,6 +5365,12 @@
             } else if (kind === 'nowplaying') {
                 layer.fontSize = 18; layer.color = '#ffffff'; layer.title = 'Now Playing'; layer.showArtwork = true;
                 layer.width = 34; layer.height = 22;
+            } else if (kind === 'lyrics') {
+                layer.x = 10; layer.y = 30; layer.width = 80; layer.height = 40;
+                layer.fontSize = 44; layer.color = '#ffffff'; layer.color2 = '#b3b3b3'; layer.fontFamily = 'inherit';
+                layer.bold = true; layer.italic = false; layer.align = 'center';
+                layer.lyricsLayout = 'context'; layer.lyricsAnim = 'rise'; layer.lyricsCaps = false; layer.lyricsGlow = false;
+                layer.outline = false; layer.outlineColor = '#000000'; layer.bgEnabled = false; layer.bgColor = '#000000'; layer.bgOpacity = 60;
             } else if (kind === 'qr') {
                 layer.width = 18; layer.height = 32; layer.lockAspect = true;
             } else if (kind === 'countdown') {
