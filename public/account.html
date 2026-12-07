@@ -630,8 +630,27 @@
         function leaveDashboard() { document.body.classList.remove('dash-mode'); window.scrollTo(0, 0); }
         function relabelSignedIn() {
             document.querySelectorAll('[data-signin],[data-signup]').forEach(function (el) {
+                el.setAttribute('data-was', el.hasAttribute('data-signup') ? 'signup' : 'signin');
+                el.setAttribute('data-was-text', el.textContent);
                 el.textContent = 'My events'; el.removeAttribute('data-signin'); el.removeAttribute('data-signup'); el.setAttribute('data-dash', '');
             });
+        }
+        // Undo relabelSignedIn: the home page buttons go back to Sign in / Sign up.
+        function relabelSignedOut() {
+            document.querySelectorAll('[data-dash][data-was]').forEach(function (el) {
+                el.textContent = el.getAttribute('data-was-text');
+                el.setAttribute('data-' + el.getAttribute('data-was'), '');
+                el.removeAttribute('data-dash'); el.removeAttribute('data-was'); el.removeAttribute('data-was-text');
+            });
+        }
+        // Signed out (log out, deleted account, expired session): stay on this page and show the
+        // home page - never navigate away to the guest page.
+        function showHome() {
+            relabelSignedOut();
+            evLoaded = false; $('dash-user').textContent = '';
+            $('evgrid').innerHTML = '';
+            dtab('events');
+            leaveDashboard();
         }
         function onAuthed(username) { $('dash-user').textContent = username; relabelSignedIn(); evLoaded = false; showDashboard(); }
         function dtab(name) {
@@ -643,7 +662,7 @@
         $('dash-home').addEventListener('click', function (e) { e.preventDefault(); leaveDashboard(); });
         $('dash-logout').addEventListener('click', async function () {
             try { await fetch('/api/account/logout', { method: 'POST' }); } catch (e) { /* log out on screen regardless */ }
-            location.href = '/';
+            showHome();
         });
 
         $('da-btn').addEventListener('click', async function () {
@@ -654,7 +673,7 @@
             try {
                 var r = await post('/api/account/delete', { password: pw });
                 if (!r.ok) { showMsg('da-err', r.data.error || 'Could not delete your account.'); }
-                else { location.href = '/'; return; }
+                else { $('da-pass').value = ''; showHome(); return; }
             } catch (err) { showMsg('da-err', 'Could not reach the server. Try again.'); }
             btn.disabled = false; btn.textContent = 'Delete my account';
         });
@@ -666,7 +685,7 @@
             if (!evLoaded) grid.innerHTML = '<div class="card empty"><p>Loading your events...</p></div>';
             try {
                 var res = await fetch('/api/account/my-events');
-                if (res.status === 401) { location.href = '/'; return; }
+                if (res.status === 401) { showHome(); return; }
                 var list = (await res.json()).events || [];
                 evLoaded = true;
                 if (!list.length) {
@@ -768,7 +787,6 @@
             }
             fetch('/api/account/me').then(function (r) { return r.json(); }).then(function (d) {
                 if (d && d.loggedIn) { $('dash-user').textContent = d.username; relabelSignedIn(); showDashboard(); }
-                else if (location.pathname === '/account') openModal(false);
             }).catch(function () { /* not signed in, or offline */ });
         })();
     </script>
