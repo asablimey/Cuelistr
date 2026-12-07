@@ -47,7 +47,9 @@
         }
         .ambient-layer.is-active { opacity: 1; }
         .ambient-layer.no-fade { transition: none; }
-        .ambient-layer img, .ambient-layer video {
+        /* Direct children only: the photo/video itself. (Nested images, like the Show Logo
+           logo or queue artwork, must keep their own sizes.) */
+        .ambient-layer > img, .ambient-layer > video {
             width: 100%; height: 100%; object-fit: cover;
         }
         .ambient-venue-tag {
@@ -1450,6 +1452,7 @@
             const live = [];
             layers.forEach((l, i) => { if (l.type === 'clock' || l.type === 'countdown' || l.type === 'queue' || l.type === 'nowplaying' || l.type === 'qr') live.push([i, l]); });
             const lastHtml = new Map();
+            live.forEach(([i, l]) => lastHtml.set(i, cvLayerContentHtml(l)));   // already on screen: don't rebuild (and re-load its images) a second later
             let timer = null;
             if (live.length) {
                 timer = setInterval(() => {
@@ -1466,13 +1469,15 @@
             layers.forEach((l, i) => { if (l.type === 'lyrics') lyrLayers.push([i, l, {}]); });
             let lyrTimer = null;
             if (lyrLayers.length) {
-                lyrTimer = setInterval(() => {
+                const lyrTick = () => {
                     cvLyrSync();
                     for (const [i, l, st] of lyrLayers) {
                         const inner = stage.querySelector(`.amb-cv-layer[data-i="${i}"] > .cv-layer-inner`);
                         if (inner) cvLyrPaint(inner, l, st);
                     }
-                }, 120);
+                };
+                lyrTick();
+                lyrTimer = setInterval(lyrTick, 120);
             }
             return () => { window.removeEventListener('resize', fit); if (timer) clearInterval(timer); if (lyrTimer) clearInterval(lyrTimer); };
         }
@@ -1507,7 +1512,7 @@
         function applyAmbientTransition(inEl, outEl, spec, forceCut) {
             // If an earlier transition is still running, settle it first so no layer is left half-way
             if (ambTransFinish) ambTransFinish();
-            const clean = el => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; };
+            const clean = el => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; el.style.zIndex = ''; };
             clean(inEl); clean(outEl);
             const flip = () => requestAnimationFrame(() => { inEl.classList.add('is-active'); outEl.classList.remove('is-active'); });
             if (forceCut || spec.type === 'cut' || spec.ms <= 0) {
@@ -1523,8 +1528,8 @@
             const finish = () => {
                 clearTimeout(timer);
                 if (ambTransFinish === finish) ambTransFinish = null;
-                if (spec.type === 'slide') {
-                    // the old layer is off-screen by now: hide it for good before its transform is reset
+                if (spec.type === 'slide' || spec.type === 'fade') {
+                    // the old layer is off-screen / fully covered by now: hide it for good before its transform is reset
                     outEl.classList.add('no-fade');
                     outEl.classList.remove('is-active');
                     inEl.classList.add('is-active');
@@ -1533,8 +1538,11 @@
             };
             ambTransFinish = finish;
             if (spec.type === 'fade') {
-                inEl.style.transition = outEl.style.transition = `opacity ${sec}s ease`;
-                flip();
+                // The new slide fades in ON TOP of the old one, which stays fully visible underneath
+                // until it is covered. (Fading both at once dips through black halfway.)
+                inEl.style.zIndex = '2'; outEl.style.zIndex = '1';
+                inEl.style.transition = `opacity ${sec}s ease`;
+                requestAnimationFrame(() => inEl.classList.add('is-active'));
             } else if (spec.type === 'fadeblack') {
                 // old one fades out to black first, then the new one fades in
                 outEl.style.transition = `opacity ${sec / 2}s ease`;
@@ -1552,6 +1560,59 @@
             }
             timer = setTimeout(finish, spec.ms + 80);
         }
+
+        // ---- No half-loaded slides ----
+        // A slide used to be switched in the instant its HTML was built, so images/videos/fonts
+        // then popped in late. Now the switch waits (briefly) for them, and the media of the
+        // slide that is coming up is fetched in advance so that wait is normally zero.
+        const AMB_VIDEO_RE = /\.(mp4|webm|mov|m4v)(\?|$)|\/video\/upload\//i;
+        const ambWarm = new Map();      // url -> Image (keeps the browser cache entry alive)
+        let ambWarmVideo = null;        // one hidden <video> warming the next video item
+        function ambItemUrls(item) {
+            const out = [];
+            if (!item) return out;
+            if (item.type === 'photo' || item.type === 'video') out.push(item.url);
+            if (item.type === 'ad' && item.adQrUrl) out.push(`https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(item.adQrUrl)}`);
+            if (item.type === 'customVisual') {
+                if (item.background && item.background.url) out.push(item.background.url);
+                (Array.isArray(item.layers) ? item.layers : []).forEach(l => { if (l && l.url) out.push(l.url); });
+            }
+            return out.filter(u => typeof u === 'string' && u);
+        }
+        function ambWarmItems(items) {
+            let nextVideo = null;
+            (items || []).forEach(item => {
+                ambItemUrls(item).forEach(u => {
+                    if (AMB_VIDEO_RE.test(u)) { if (!nextVideo) nextVideo = u; return; }
+                    if (ambWarm.has(u)) return;
+                    const im = new Image(); im.src = u; ambWarm.set(u, im);
+                    if (ambWarm.size > 80) ambWarm.delete(ambWarm.keys().next().value);
+                });
+            });
+            if (nextVideo && (!ambWarmVideo || ambWarmVideo.getAttribute('data-u') !== nextVideo)) {
+                try {
+                    if (!ambWarmVideo) { ambWarmVideo = document.createElement('video'); ambWarmVideo.muted = true; ambWarmVideo.preload = 'auto'; }
+                    ambWarmVideo.setAttribute('data-u', nextVideo);
+                    ambWarmVideo.src = nextVideo;
+                    ambWarmVideo.load();
+                } catch (e) { /* warming is best-effort */ }
+            }
+        }
+        function ambWaitAssets(el, maxMs) {
+            const jobs = [];
+            el.querySelectorAll('img').forEach(im => {
+                if (im.complete) return;
+                jobs.push(new Promise(r => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); }));
+            });
+            el.querySelectorAll('video').forEach(v => {
+                if (v.readyState >= 2) return;
+                jobs.push(new Promise(r => { v.addEventListener('loadeddata', r, { once: true }); v.addEventListener('error', r, { once: true }); }));
+            });
+            // web fonts used by text layers (requested once the slide is laid out)
+            if (document.fonts && document.fonts.ready) jobs.push(new Promise(r => requestAnimationFrame(() => document.fonts.ready.then(r, r))));
+            return Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, maxMs))]);
+        }
+        let ambRenderToken = 0;
 
         function renderAmbientSlide(forceCut) {
             if (ambientItems.length === 0) return;
@@ -1587,10 +1648,14 @@
                 incomingEl.innerHTML = `<div class="amb-custom" style="filter:brightness(${item.brightness || 100}%);"><div class="amb-custom-text">${escapeHtml(item.text || '')}</div></div>`;
             }
 
+            const myToken = ++ambRenderToken;
+            const commit = () => {
+            if (ambientItems.length === 0) return;   // the block ended / queue took over while media was loading
             // Crossfade: bring the new layer in, then drop the old one out.
             // A 'cut' transition skips the fade entirely for an instant swap.
             applyAmbientTransition(incomingEl, layerEl(outgoing), ambientTransitionOf(item), !!forceCut);
             activeLayer = incoming;
+            ambWarmItems([ambientItems[(ambientIndex + 1) % ambientItems.length]]);
 
             // With only one item there's nothing to advance to - scheduling
             // the usual timer just re-runs this same slide from scratch on
@@ -1614,6 +1679,10 @@
             } else {
                 ambientAdvanceTimer = setTimeout(advanceAmbientSlide, (item.durationSec || 8) * 1000);
             }
+            };
+            // The editor preview keeps the old instant behaviour; the real screen waits for the media.
+            if (PREVIEW_MODE) { commit(); return; }
+            ambWaitAssets(incomingEl, forceCut ? 800 : 2000).then(() => { if (myToken === ambRenderToken) commit(); });
         }
 
         function advanceAmbientSlide() {
@@ -1693,6 +1762,7 @@
                     return;
                 }
                 ambientPrefetch = { data, at: Date.now() };
+                if (data && data.active && Array.isArray(data.items)) ambWarmItems(data.items.slice(0, 2));
                 applyAmbientData(data, false);
             } catch (e) { /* keep showing whatever's already on screen */ }
         }
@@ -4174,7 +4244,7 @@
             pollMusicVideo().then(() => {
                 if (!musicVideoActive) pollAmbientVisuals();
             });
-            setInterval(pollAmbientVisuals, 2000);   // also keeps the hand-back answer fresh while a video plays, and starts a block within ~2s of its start time
+            setInterval(pollAmbientVisuals, 1000);   // also keeps the hand-back answer fresh while a video plays, and starts a block within ~2s of its start time
             setInterval(pollQueueBoard, 8000);
             setInterval(pollNowPlaying, 4000);
             setInterval(pollMusicVideo, 1000);
