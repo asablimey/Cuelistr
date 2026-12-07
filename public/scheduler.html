@@ -797,6 +797,36 @@
         .avm-settings-remove:hover { filter: brightness(1.15); }
         .avm-settings-empty { color: var(--text-dim); font-size: 0.82rem; text-align: center; padding: 30px 10px; }
 
+
+        /* ---------- Media picker (reuse already-uploaded media / curated visuals) ---------- */
+        #mp-modal-backdrop {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+            z-index: 10010; align-items: center; justify-content: center; padding: 20px;
+        }
+        #mp-modal-backdrop.show { display: flex; }
+        .mp-modal {
+            --panel-bg: var(--modal-panel-bg-light);
+            --card-bg: var(--modal-card-bg-light);
+            --border: var(--modal-border-light);
+            background: var(--panel-bg); border: 1px solid var(--border); border-radius: 14px;
+            width: 100%; max-width: 860px; height: 80vh; max-height: 760px; display: flex; flex-direction: column; overflow: hidden;
+            color: var(--text);
+        }
+        .mp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+        .mp-head h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+        .mp-close { background: none; border: none; color: var(--text-soft); font-size: 1.6rem; line-height: 1; cursor: pointer; padding: 0 4px; }
+        .mp-close:hover { color: var(--text); }
+        .mp-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 20px 0; flex-shrink: 0; }
+        .mp-tools .avm-lib-search { flex: 1 1 200px; }
+        .mp-tools .avm-lib-upload { width: auto; padding: 10px 16px; }
+        .mp-sources { display: flex; gap: 8px; padding: 14px 20px 0; flex-shrink: 0; }
+        .mp-body { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; }
+        .mp-body .avm-lib-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+        .mp-body .avm-lib-tile { cursor: pointer; }
+        .mp-body .avm-lib-tile.busy { opacity: 0.55; cursor: progress; }
+        .mp-sub { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 8px 6px; font-size: 0.68rem; font-weight: 600; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,0.78)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+        .avm-lib-sources { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+
         /* ---------- Custom Visual Editor ---------- */
         #cv-modal-backdrop {
             display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
@@ -1264,6 +1294,8 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
                     </div>
 
+                    <div class="avm-lib-sources" id="avm-lib-sources"></div>
+
                     <div class="avm-lib-filters">
                         <button type="button" class="avm-lib-pill active" data-filter="all" onclick="setAvmLibFilter('all')">All</button>
                         <button type="button" class="avm-lib-pill" data-filter="photo" onclick="setAvmLibFilter('photo')">Photos</button>
@@ -1421,6 +1453,28 @@
         </div>
     </div>
 
+    <div id="mp-modal-backdrop">
+        <div class="mp-modal">
+            <div class="mp-head">
+                <h3 id="mp-title">Choose Media</h3>
+                <button type="button" class="mp-close" onclick="closeMediaPicker()">&times;</button>
+            </div>
+            <input type="file" id="mp-file-input" style="display:none;" onchange="onMpFileChosen(event)">
+            <div class="mp-tools">
+                <div class="avm-lib-search">
+                    <input type="text" id="mp-search-input" placeholder="Search media..." autocomplete="off" aria-label="Search media" oninput="onMpSearch(this.value)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                </div>
+                <button type="button" class="avm-lib-upload" onclick="mpUploadNew()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 17.7 8.6 4.7 4.7 0 0 1 17 18"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>
+                    Upload New
+                </button>
+            </div>
+            <div class="mp-sources" id="mp-sources"></div>
+            <div class="mp-body"><div id="mp-grid" class="avm-lib-grid"></div></div>
+        </div>
+    </div>
+
     <div id="cv-modal-backdrop">
         <div class="cv-modal">
             <div class="cv-header">
@@ -1452,7 +1506,6 @@
                         <button type="button" class="avm-side-item" onclick="cvAddLayer('countdown')">Countdown Timer</button>
                         <button type="button" class="avm-side-item" onclick="cvAddLayer('shape')">Shape / Divider</button>
                     </div>
-                    <input type="file" id="cv-file-input" accept="image/*" style="display:none;" onchange="onCvFileChosen(event)">
                 </div>
 
                 <div class="cv-center">
@@ -1552,6 +1605,9 @@
         let rules = [];
         let ambientMedia = []; // { id, url, filename, type: 'photo'|'video', createdAt } - this event's Ambient Visuals library
         let avmLibFilter = 'all'; // Ambient Visuals modal library column: 'all' | 'photo' | 'video'
+        let avmLibSource = 'event'; // Ambient Visuals modal library column: 'event' | 'mine' | 'curated'
+        let myMedia = [];           // [{ url, filename, type, createdAt, eventName }] - media from this account's other events
+        let myMediaLoaded = false;
         let avmLibQuery = '';     // ...and its search text (lower-cased)
         let schedulerEnabled = false;
         // ---- Redesign state: which day the timeline shows, which lane tab the library shows ----
@@ -1805,6 +1861,7 @@
                     renderAll();
                     loadCuratedPlaylists();
                     loadCuratedVisuals();
+                    loadMyMedia();
                     refreshStatus();
                     if (!statusPollStarted) { statusPollStarted = true; setInterval(refreshStatus, 10000); }
                     document.getElementById('lock-screen').style.visibility = 'visible';
@@ -2496,9 +2553,11 @@
             return data.item;
         }
 
-        async function addCuratedVisual(id) {
+        // This event's library copy of a curated visual (made on first use, reused after).
+        // Returns null if it couldn't be prepared.
+        async function ensureCuratedLibraryItem(id) {
             const cur = curatedVisuals.find(c => c.id === id);
-            if (!cur || curatedVisBusy.has(id)) return;
+            if (!cur || curatedVisBusy.has(id)) return null;
             const qrUrl = guestQrUrl();
             const stamp = curatedStamp(cur, qrUrl);
             let item = ambientMedia.find(m => m.curatedId === id && m.curatedStamp === stamp);
@@ -2510,13 +2569,19 @@
                 } catch (e) {
                     curatedVisBusy.delete(id);
                     renderPlaylists();
-                    return showToast(e.message || 'Could not prepare that visual.', 'error');
+                    showToast(e.message || 'Could not prepare that visual.', 'error');
+                    return null;
                 }
                 curatedVisBusy.delete(id);
                 renderAvmLibraryList();
                 renderPlaylists();
             }
-            addFromLibrary('media', item.id);
+            return item;
+        }
+
+        async function addCuratedVisual(id) {
+            const item = await ensureCuratedLibraryItem(id);
+            if (item) addFromLibrary('media', item.id);
         }
 
         // Full-size copy with this event's QR code in it, saved to the computer for printing.
@@ -3992,19 +4057,66 @@
             input.click();
         }
 
+        function renderAvmSourcePills() {
+            const box = document.getElementById('avm-lib-sources');
+            if (!box) return;
+            box.innerHTML = [['event', 'This Event'], ['mine', 'My Uploads'], ['curated', 'Curated']]
+                .map(([k, label]) => `<button type="button" class="avm-lib-pill${avmLibSource === k ? ' active' : ''}" onclick="setAvmLibSource('${k}')">${label}</button>`).join('');
+        }
+        function setAvmLibSource(k) {
+            avmLibSource = k === 'mine' || k === 'curated' ? k : 'event';
+            if (avmLibSource === 'mine' && !myMediaLoaded) loadMyMedia();
+            renderAvmLibraryList();
+        }
+
+        function avmLibMatches(type, name) {
+            if (avmLibFilter === 'photo' && type === 'video') return false;
+            if (avmLibFilter === 'video' && type !== 'video') return false;
+            return !avmLibQuery || String(name || '').toLowerCase().includes(avmLibQuery);
+        }
+
         function renderAvmLibraryList() {
             const list = document.getElementById('avm-library-list');
             if (!list) return;
-            if (ambientMedia.length === 0) {
-                list.innerHTML = '<div class="avm-lib-msg">Nothing uploaded yet.<br>Use <strong>Upload Media</strong> to add photos or videos.</div>';
+            renderAvmSourcePills();
+            const badge = t => t === 'video' ? '<span class="avm-lib-badge" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1 0.5v9l8-4.5z"/></svg></span>' : '';
+            const plus = '<span class="avm-lib-add" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 1.5v9M1.5 6h9"/></svg></span>';
+
+            if (avmLibSource === 'mine') {
+                if (!myMediaLoaded) { list.innerHTML = '<div class="avm-lib-msg">Loading...</div>'; return; }
+                const shown = myMedia.filter(m => avmLibMatches(m.type, m.filename));
+                if (!shown.length) { list.innerHTML = '<div class="avm-lib-msg">No media.</div>'; return; }
+                list.innerHTML = shown.map(m => `
+                    <div class="avm-lib-tile" style="cursor:pointer;" onclick="addMyMediaToModalBlock('${escapeHtml(m.url)}')">
+                        <img src="${escapeHtml(avmLibThumb(m))}" alt="" draggable="false" loading="lazy" onerror="this.style.visibility='hidden'">
+                        ${badge(m.type)}${plus}
+                        <span class="avm-lib-name">${escapeHtml(m.filename)}</span>
+                    </div>`).join('');
                 return;
             }
-            const shown = ambientMedia.filter(m => {
-                const isVid = m.type === 'video';
-                if (avmLibFilter === 'photo' && isVid) return false;
-                if (avmLibFilter === 'video' && !isVid) return false;
-                return !avmLibQuery || String(m.filename || '').toLowerCase().includes(avmLibQuery);
-            });
+
+            if (avmLibSource === 'curated') {
+                if (!curatedVisLoaded) { list.innerHTML = '<div class="avm-lib-msg">Loading...</div>'; return; }
+                const shown = curatedVisuals.filter(c => avmLibMatches(c.type === 'video' ? 'video' : 'photo', c.label));
+                if (!shown.length) { list.innerHTML = '<div class="avm-lib-msg">No media.</div>'; return; }
+                list.innerHTML = shown.map(c => {
+                    const src = curatedPreviewSrc(c);
+                    const busy = curatedVisBusy.has(c.id);
+                    return `
+                    <div class="avm-lib-tile${busy ? ' busy' : ''}" style="cursor:${busy ? 'progress' : 'pointer'};" onclick="addCuratedToModalBlock('${escapeHtml(c.id)}')">
+                        ${src ? `<img src="${escapeHtml(src)}" alt="" draggable="false" loading="lazy" onerror="this.style.visibility='hidden'">` : ''}
+                        ${badge(c.type === 'video' ? 'video' : 'photo')}${plus}
+                        <span class="avm-lib-name">${escapeHtml(c.label)}</span>
+                    </div>`;
+                }).join('');
+                return;
+            }
+
+            if (ambientMedia.length === 0) {
+                list.innerHTML = '<div class="avm-lib-msg">Nothing uploaded yet.</div>';
+                return;
+            }
+            const shown = ambientMedia.filter(m => avmLibMatches(m.type, m.filename));
             if (shown.length === 0) {
                 list.innerHTML = '<div class="avm-lib-msg">No media matches.</div>';
                 return;
@@ -4012,11 +4124,45 @@
             list.innerHTML = shown.map(m => `
                 <div class="avm-lib-tile" draggable="true" ondragstart="avmLibDragStart(event, '${escapeHtml(m.id)}')" ondragend="avmLibDragEnd()" title="${escapeHtml(m.filename)} (drag onto the lineup, or press +)">
                     <img src="${escapeHtml(avmLibThumb(m))}" alt="" draggable="false" loading="lazy" onerror="this.style.visibility='hidden'">
-                    ${m.type === 'video' ? '<span class="avm-lib-badge" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1 0.5v9l8-4.5z"/></svg></span>' : ''}
+                    ${badge(m.type)}
                     <button type="button" class="avm-lib-add" onclick="addExistingMediaToModalBlock('${escapeHtml(m.id)}')" title="Add to the end of the lineup" aria-label="Add ${escapeHtml(m.filename)} to the lineup"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg></button>
                     <span class="avm-lib-name">${escapeHtml(m.filename)}</span>
                 </div>
             `).join('');
+        }
+
+        // ---- Reusing media that is not in this event's library yet (no upload, no duplicate) ----
+        async function loadMyMedia() {
+            try {
+                const res = await fetch(eventUrl('/api/admin/my-media'), { headers: adminHeaders() });
+                const data = await res.json();
+                myMedia = res.ok && Array.isArray(data.media) ? data.media : [];
+            } catch (e) { myMedia = []; }
+            myMediaLoaded = true;
+            renderAvmLibraryList();
+            mpRender();
+        }
+        // Gives back a record in THIS event's library for a file from another event: reuses an
+        // entry with the same URL, otherwise just registers the URL (the file stays where it is).
+        async function ensureMyMediaItem(url) {
+            const existing = ambientMedia.find(x => x.url === url);
+            if (existing) return existing;
+            const m = myMedia.find(x => x.url === url);
+            if (!m) return null;
+            try {
+                return await registerAmbientMediaUrl(m.url, m.filename, m.type);
+            } catch (e) {
+                showToast(e.message || 'Could not add that file.', 'error');
+                return null;
+            }
+        }
+        async function addMyMediaToModalBlock(url) {
+            const item = await ensureMyMediaItem(url);
+            if (item) addExistingMediaToModalBlock(item.id);
+        }
+        async function addCuratedToModalBlock(id) {
+            const item = await ensureCuratedLibraryItem(id);
+            if (item) addExistingMediaToModalBlock(item.id);
         }
 
         // ---- Dragging a library tile onto the lineup ----
@@ -4516,7 +4662,6 @@
         // until Save Visual is clicked.
         let cvWorking = null;
         let cvSelectedLayerIndex = -1; // -1 = background is selected
-        let cvPendingFileTarget = null; // 'bg-photo' | 'bg-video' | 'ov-photo' | 'ov-video'
         let cvDrag = null; // { idx, startX, startY, origX, origY, canvasRect }
 
         function openCustomVisualEditor(existingItem) {
@@ -5397,39 +5542,130 @@
             cvRenderAll();
         }
         function cvPickBackgroundFile(type) {
-            cvPendingFileTarget = type === 'video' ? 'bg-video' : 'bg-photo';
-            const input = document.getElementById('cv-file-input');
-            input.accept = type === 'video' ? 'video/*' : 'image/*';
-            input.click();
+            const target = type === 'video' ? 'bg-video' : 'bg-photo';
+            openMediaPicker({ type: type === 'video' ? 'video' : 'photo', title: type === 'video' ? 'Background Video' : 'Background Photo', onPick: media => cvApplyMedia(target, media) });
         }
         function cvPickOverlayFile(type) {
-            cvPendingFileTarget = type === 'video' ? 'ov-video' : 'ov-photo';
-            const input = document.getElementById('cv-file-input');
-            input.accept = type === 'video' ? 'video/*' : 'image/*';
+            const target = type === 'video' ? 'ov-video' : 'ov-photo';
+            openMediaPicker({ type: type === 'video' ? 'video' : 'photo', title: type === 'video' ? 'Overlay Video' : 'Overlay Image', onPick: media => cvApplyMedia(target, media) });
+        }
+        function cvApplyMedia(target, media) {
+            if (!cvWorking || !media) return;
+            if (target === 'bg-photo' || target === 'bg-video') {
+                cvWorking.background = { type: media.type === 'video' ? 'video' : 'photo', mediaId: media.id, fit: 'cover' };
+                cvSelectedLayerIndex = -1;
+            } else {
+                cvWorking.layers.push({
+                    id: genId(), type: media.type === 'video' ? 'video' : 'photo', mediaId: media.id,
+                    x: 30, y: 40, width: 35, height: 25, opacity: 100, fit: 'cover', rotation: 0,
+                    borderRadius: 0, borderWidth: 0, borderColor: '#ffffff',
+                    tintEnabled: false, tintColor: '#000000', tintOpacity: 40
+                });
+                cvSelectedLayerIndex = cvWorking.layers.length - 1;
+            }
+            cvRenderAll();
+        }
+
+        // ==========================================================
+        // MEDIA PICKER: choose from this event's uploads, the account's uploads from other
+        // events, or the curated visuals; or upload something new.
+        // ==========================================================
+        let mpState = null; // { type: 'photo'|'video', source, query, onPick }
+        function openMediaPicker(opts) {
+            mpState = { type: opts.type === 'video' ? 'video' : 'photo', source: 'event', query: '', onPick: opts.onPick, busy: false };
+            document.getElementById('mp-title').textContent = opts.title || 'Choose Media';
+            document.getElementById('mp-search-input').value = '';
+            document.getElementById('mp-modal-backdrop').classList.add('show');
+            window.addEventListener('keydown', mpOnKeyDown, true);
+            const same = t => (t === 'video' ? 'video' : 'photo') === mpState.type;
+            if (!ambientMedia.some(m => same(m.type))) mpState.source = myMedia.some(m => same(m.type)) ? 'mine' : 'curated';
+            if (!myMediaLoaded) loadMyMedia();
+            mpRender();
+        }
+        function closeMediaPicker() {
+            document.getElementById('mp-modal-backdrop').classList.remove('show');
+            window.removeEventListener('keydown', mpOnKeyDown, true);
+            mpState = null;
+        }
+        function mpOnKeyDown(e) {
+            if (e.key !== 'Escape') return;
+            e.preventDefault();
+            e.stopPropagation();
+            closeMediaPicker();
+        }
+        function mpSetSource(k) { if (!mpState) return; mpState.source = k; mpRender(); }
+        function onMpSearch(v) { if (!mpState) return; mpState.query = String(v || '').trim().toLowerCase(); mpRender(); }
+        function mpRender() {
+            if (!mpState) return;
+            const st = mpState;
+            document.getElementById('mp-sources').innerHTML = [['event', 'This Event'], ['mine', 'My Uploads'], ['curated', 'Curated']]
+                .map(([k, label]) => `<button type="button" class="avm-lib-pill${st.source === k ? ' active' : ''}" onclick="mpSetSource('${k}')">${label}</button>`).join('');
+            const grid = document.getElementById('mp-grid');
+            const q = st.query;
+            const okType = t => (t === 'video' ? 'video' : 'photo') === st.type;
+            const okText = n => !q || String(n || '').toLowerCase().includes(q);
+            const badge = t => t === 'video' ? '<span class="avm-lib-badge" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1 0.5v9l8-4.5z"/></svg></span>' : '';
+            let tiles = [];
+            if (st.source === 'event') {
+                tiles = ambientMedia.filter(m => okType(m.type) && okText(m.filename)).map(m => `
+                    <div class="avm-lib-tile" onclick="mpPickEvent('${escapeHtml(m.id)}')">
+                        <img src="${escapeHtml(avmLibThumb(m))}" alt="" draggable="false" loading="lazy" onerror="this.style.visibility='hidden'">
+                        ${badge(m.type)}<span class="mp-sub">${escapeHtml(m.filename)}</span>
+                    </div>`);
+            } else if (st.source === 'mine') {
+                if (!myMediaLoaded) { grid.innerHTML = '<div class="avm-lib-msg">Loading...</div>'; return; }
+                tiles = myMedia.filter(m => okType(m.type) && okText(m.filename)).map(m => `
+                    <div class="avm-lib-tile" onclick="mpPickMine('${escapeHtml(m.url)}')">
+                        <img src="${escapeHtml(avmLibThumb(m))}" alt="" draggable="false" loading="lazy" onerror="this.style.visibility='hidden'">
+                        ${badge(m.type)}<span class="mp-sub">${escapeHtml(m.filename)}</span>
+                    </div>`);
+            } else {
+                if (!curatedVisLoaded) { grid.innerHTML = '<div class="avm-lib-msg">Loading...</div>'; return; }
+                tiles = curatedVisuals.filter(c => okType(c.type) && okText(c.label)).map(c => {
+                    const src = curatedPreviewSrc(c);
+                    return `
+                    <div class="avm-lib-tile${curatedVisBusy.has(c.id) ? ' busy' : ''}" onclick="mpPickCurated('${escapeHtml(c.id)}')">
+                        ${src ? `<img src="${escapeHtml(src)}" alt="" draggable="false" loading="lazy" onerror="this.style.visibility='hidden'">` : ''}
+                        ${badge(c.type)}<span class="mp-sub">${escapeHtml(c.label)}</span>
+                    </div>`;
+                });
+            }
+            grid.innerHTML = tiles.length ? tiles.join('') : '<div class="avm-lib-msg">No media.</div>';
+        }
+        function mpFinish(media) {
+            if (!media || !mpState) return;
+            const cb = mpState.onPick;
+            closeMediaPicker();
+            if (cb) cb(media);
+        }
+        function mpPickEvent(id) { mpFinish(ambientMedia.find(m => m.id === id)); }
+        async function mpPickMine(url) {
+            if (!mpState || mpState.busy) return;
+            mpState.busy = true;
+            const item = await ensureMyMediaItem(url);
+            if (mpState) mpState.busy = false;
+            mpFinish(item);
+        }
+        async function mpPickCurated(id) {
+            if (!mpState || mpState.busy) return;
+            mpState.busy = true;
+            const item = await ensureCuratedLibraryItem(id);
+            if (mpState) mpState.busy = false;
+            mpFinish(item);
+        }
+        function mpUploadNew() {
+            if (!mpState) return;
+            const input = document.getElementById('mp-file-input');
+            input.accept = mpState.type === 'video' ? 'video/*' : 'image/*';
             input.click();
         }
-        async function onCvFileChosen(e) {
+        async function onMpFileChosen(e) {
             const file = e.target.files[0];
             e.target.value = '';
-            if (!file) return;
-            const target = cvPendingFileTarget;
-            cvPendingFileTarget = null;
+            if (!file || !mpState) return;
             showToast('Uploading...');
             try {
-                const media = await uploadOneAmbientFile(file);
-                if (target === 'bg-photo' || target === 'bg-video') {
-                    cvWorking.background = { type: media.type === 'video' ? 'video' : 'photo', mediaId: media.id, fit: 'cover' };
-                    cvSelectedLayerIndex = -1;
-                } else {
-                    cvWorking.layers.push({
-                        id: genId(), type: media.type === 'video' ? 'video' : 'photo', mediaId: media.id,
-                        x: 30, y: 40, width: 35, height: 25, opacity: 100, fit: 'cover', rotation: 0,
-                        borderRadius: 0, borderWidth: 0, borderColor: '#ffffff',
-                        tintEnabled: false, tintColor: '#000000', tintOpacity: 40
-                    });
-                    cvSelectedLayerIndex = cvWorking.layers.length - 1;
-                }
-                cvRenderAll();
+                mpFinish(await uploadOneAmbientFile(file));
             } catch (err) {
                 console.error('Custom Visual upload failed:', err);
                 showToast('Could not upload that file. Try again.', 'error');
