@@ -1873,18 +1873,25 @@ body.has-player { overflow: hidden; }
             const inputField = $('password-input');
             const errorMsg = $('lock-error-msg');
             const attempt = inputField.value;
+            // Only a 401 means the password was wrong (429 / 5xx / network used to all say "Incorrect").
+            let res = null;
+            let msg = 'Incorrect password. Access denied.';
             try {
-                const res = await fetch(eventUrl('/api/admin/data'), { headers: { 'x-admin-password': attempt } });
-                if (res.ok) {
-                    adminPassword = attempt;
-                    if (await startAdminSession(attempt)) adminPassword = '';
-                    isAuthorized = true;
-                    $('admin-lock-screen').style.display = 'none';
-                    updateDashboard();
-                    return;
-                }
-            } catch (e) { /* fall through */ }
-            errorMsg.textContent = 'Incorrect password. Access denied.';
+                res = await fetch(eventUrl('/api/admin/data'), { headers: { 'x-admin-password': attempt } });
+            } catch (e) {
+                msg = 'Could not reach the server. Your password was not checked - try again.';
+            }
+            if (res && res.ok) {
+                adminPassword = attempt;
+                if (await startAdminSession(attempt)) adminPassword = '';
+                isAuthorized = true;
+                $('admin-lock-screen').style.display = 'none';
+                updateDashboard();
+                return;
+            }
+            if (res && res.status === 429) msg = 'Too many attempts from this network. Wait a few minutes, or use the master password.';
+            else if (res && res.status !== 401) msg = 'The server had a problem (' + res.status + '). Your password was not rejected - try again.';
+            errorMsg.textContent = msg;
             errorMsg.style.display = 'block';
             inputField.value = '';
             inputField.focus();
