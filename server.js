@@ -5834,11 +5834,14 @@ const AMBIENT_FIELDS = {
         x: [0, 100], y: [0, 100], width: [1, 100], height: [1, 100], opacity: [0, 100],
         rotation: [-360, 360], fontSize: [4, 400], bgOpacity: [0, 100], maxItems: [1, 10],
         borderRadius: [0, 100], borderWidth: [0, 50], thickness: [1, 100], tintOpacity: [0, 100],
-        angle: [0, 360], dimOpacity: [0, 100]
+        angle: [0, 360], dimOpacity: [0, 100],
+        adjBrightness: [0, 200], adjContrast: [0, 200], adjSaturation: [0, 200], adjBlur: [0, 40],
+        shadowBlur: [0, 100], shadowDistance: [0, 60], letterSpacing: [-10, 60], lineHeight: [60, 300]
     },
     bools: ['flipH', 'flipV', 'lockAspect', 'bold', 'italic', 'outline', 'bgEnabled', 'showDate',
-            'showSeconds', 'showArtwork', 'tintEnabled', 'dimEnabled', 'lyricsCaps', 'lyricsGlow'],
-    colors: ['color', 'outlineColor', 'bgColor', 'borderColor', 'tintColor', 'color1', 'color2', 'dimColor'],
+            'showSeconds', 'showArtwork', 'tintEnabled', 'dimEnabled', 'lyricsCaps', 'lyricsGlow',
+            'shadowEnabled', 'textCaps'],
+    colors: ['color', 'outlineColor', 'bgColor', 'borderColor', 'tintColor', 'color1', 'color2', 'dimColor', 'shadowColor'],
     enums: {
         align: ['left', 'center', 'right'],
         fit: ['cover', 'contain'],
@@ -5879,6 +5882,7 @@ function sanitizeAmbientBackground(raw, ambientMediaIds) {
     }
     if ((raw.type === 'photo' || raw.type === 'video') && typeof raw.mediaId === 'string' && ambientMediaIds.has(raw.mediaId)) {
         const bg = { type: raw.type, mediaId: raw.mediaId, fit: f.fit || 'cover' };
+        for (const k of ['adjBrightness', 'adjContrast', 'adjSaturation', 'adjBlur']) if (f[k] != null) bg[k] = f[k];
         if (f.dimEnabled) {
             bg.dimEnabled = true;
             bg.dimColor = f.dimColor || '#000000';
@@ -5909,6 +5913,28 @@ function sanitizeAmbientLayer(raw, ambientMediaIds) {
 // coming IN. An item without one fades in over 1.2s, as it always has.
 const AMBIENT_TRANSITION_TYPES = ['cut', 'fade', 'fadeblack', 'slide'];
 
+// Display options for a photo/video item: fit, focus point, slow zoom, colour adjustments and an
+// optional caption. Only values that differ from the defaults are kept.
+const AMBIENT_FX_POSITIONS = ['center', 'top', 'bottom', 'left', 'right'];
+const AMBIENT_FX_MOTIONS = ['zoomIn', 'zoomOut'];
+function sanitizeMediaFx(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    if (raw.fit === 'contain') out.fit = 'contain';
+    if (AMBIENT_FX_POSITIONS.includes(raw.position) && raw.position !== 'center') out.position = raw.position;
+    if (AMBIENT_FX_MOTIONS.includes(raw.motion)) out.motion = raw.motion;
+    for (const [k, lo, hi] of [['brightness', 50, 150], ['contrast', 50, 150], ['saturation', 0, 200]]) {
+        if (typeof raw[k] === 'number' && Number.isFinite(raw[k])) {
+            const v = Math.round(Math.max(lo, Math.min(hi, raw[k])));
+            if (v !== 100) out[k] = v;
+        }
+    }
+    for (const k of ['captionTitle', 'captionSubtitle']) {
+        if (typeof raw[k] === 'string' && raw[k].trim()) out[k] = raw[k].trim().slice(0, 80);
+    }
+    return out;
+}
+
 // Validates one item in an ambient block's sequence - the same shape
 // scheduler.html keeps in modalAmbientItems. Returns null for anything
 // that doesn't hold up (unknown type, deleted/missing media, an empty
@@ -5928,6 +5954,7 @@ function sanitizeAmbientItem(raw, ambientMediaIds) {
     if (raw.type === 'photo' || raw.type === 'video') {
         if (typeof raw.mediaId !== 'string' || !ambientMediaIds.has(raw.mediaId)) return null;
         item.mediaId = raw.mediaId;
+        Object.assign(item, sanitizeMediaFx(raw));
     } else if (raw.type === 'ad') {
         item.adText = typeof raw.adText === 'string' ? raw.adText.trim().slice(0, 200) : '';
         const qr = typeof raw.adQrUrl === 'string' ? raw.adQrUrl.trim().slice(0, 500) : '';
@@ -7579,7 +7606,7 @@ app.get('/e/:slug/api/ambient-visuals', publicReadLimiter, (req, res) => {
         if (it.type === 'photo' || it.type === 'video') {
             const media = byId.get(it.mediaId);
             if (!media) return null;
-            return { type: it.type, url: media.url, durationSec: it.durationSec, ...(it.transition ? { transition: it.transition } : {}) };
+            return { type: it.type, url: media.url, durationSec: it.durationSec, ...sanitizeMediaFx(it), ...(it.transition ? { transition: it.transition } : {}) };
         }
         if (it.type === 'queue' || it.type === 'clock' || it.type === 'ad') {
             return { ...it };
