@@ -154,6 +154,24 @@
         .cv-card input { background: var(--card-bg); border: 1px solid #333; color: white; border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; outline: none; min-width: 0; width: 100%; }
         .cv-card input:focus { border-color: var(--spotify-green); }
         .cv-card .cv-del { color: #ff6b6b; }
+        .cv-card select { background: var(--card-bg); border: 1px solid #333; color: white; border-radius: 8px; padding: 7px 8px; font-size: 0.8rem; outline: none; width: 100%; }
+        .cv-thumb[draggable="true"] { cursor: grab; }
+        .cv-thumb img { -webkit-user-drag: none; }
+        .cv-card.dragging { opacity: 0.4; }
+        .cv-sec { margin-bottom: 14px; padding: 10px; border: 1px solid #282828; border-radius: 12px; background: rgba(255,255,255,0.015); }
+        .cv-sec.over { border-color: var(--spotify-green); background: rgba(29,185,84,0.07); }
+        .cv-sec-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .cv-sec.collapsed .cv-sec-head { margin-bottom: 0; }
+        .cv-sec.collapsed .cv-grid { display: none; }
+        .cv-twirl { background: none; border: none; color: #a7a7a7; font-size: 1rem; cursor: pointer; padding: 4px 6px; transition: transform .15s; }
+        .cv-sec.collapsed .cv-twirl { transform: rotate(-90deg); }
+        .cv-folder-name { flex: 1 1 auto; min-width: 0; background: transparent; border: 1px solid transparent; color: white; font-weight: 700; font-size: 1rem; border-radius: 8px; padding: 6px 8px; outline: none; }
+        .cv-folder-name:hover { border-color: #333; }
+        .cv-folder-name:focus { border-color: var(--spotify-green); background: var(--card-bg); }
+        .cv-sec-title { flex: 1 1 auto; font-weight: 700; font-size: 1rem; padding: 6px 8px; color: #d0d0d0; }
+        .cv-sec-count { color: #a7a7a7; font-size: 0.8rem; }
+        .cv-sec .cv-del { color: #ff6b6b; }
+        .cv-folder-empty { grid-column: 1 / -1; padding: 18px; text-align: center; color: #777; font-size: 0.85rem; border: 1px dashed #333; border-radius: 10px; }
 
         /* ---- Tabs + Videos catalog ---- */
         .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
@@ -1766,6 +1784,9 @@
         const CV_UPLOAD_PRESET = 'dylhzuki';
         let cvRows = [];
         let cvLoaded = false;
+        let cvFolders = [];
+        const cvCollapsed = new Set();
+        let cvDragId = null;
 
         function cvEsc(v) { return cpEsc(v); }
         async function cvApi(method, path, body) {
@@ -1945,35 +1966,132 @@
                     <div class="cv-hint">Drop images or videos here</div>
                     <input type="file" id="cv-file" accept="image/*,video/*" multiple style="display:none" onchange="cvHandleFiles(this.files); this.value='';">
                     <button class="btn btn-admin" onclick="document.getElementById('cv-file').click()">+ Upload images / videos</button>
+                    <button class="btn btn-admin" onclick="cvNewFolder()">+ New folder</button>
                 </div>
                 <div class="cv-progress" id="cv-progress"></div>
-                <div class="cv-grid" id="cv-grid"></div>`;
+                <div id="cv-sections"></div>`;
             const drop = document.getElementById('cv-drop');
             ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
             ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
             drop.addEventListener('drop', e => cvHandleFiles(e.dataTransfer.files));
+
+            // Dragging a visual card onto a folder (or Unfiled) section moves it there.
+            const secs = document.getElementById('cv-sections');
+            const secOf = e => e.target.closest ? e.target.closest('.cv-sec') : null;
+            const clearOver = () => secs.querySelectorAll('.cv-sec.over').forEach(x => x.classList.remove('over'));
+            secs.addEventListener('dragover', e => {
+                if (!cvDragId) return;
+                const sec = secOf(e); if (!sec) return;
+                e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+                if (!sec.classList.contains('over')) { clearOver(); sec.classList.add('over'); }
+            });
+            secs.addEventListener('dragleave', e => {
+                const sec = secOf(e);
+                if (sec && !sec.contains(e.relatedTarget)) sec.classList.remove('over');
+            });
+            secs.addEventListener('drop', e => {
+                if (!cvDragId) return;
+                const sec = secOf(e); if (!sec) return;
+                e.preventDefault(); clearOver();
+                const id = cvDragId; cvDragId = null;
+                cvMove(id, sec.dataset.folder || null);
+            });
+        }
+        function cvDragStart(e, id) {
+            cvDragId = id;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', id);
+            const card = e.target.closest('.cv-card');
+            if (card) { e.dataTransfer.setDragImage(card, 24, 24); setTimeout(() => card.classList.add('dragging'), 0); }
+        }
+        function cvDragEnd() {
+            cvDragId = null;
+            document.querySelectorAll('#cv-sections .over, #cv-sections .dragging').forEach(x => x.classList.remove('over', 'dragging'));
+        }
+
+        function cvCardHtml(r) {
+            const q = r.qr, isVid = r.type === 'video', id = cvEsc(r.id);
+            const moveSel = cvFolders.length ? `<select title="Move to folder" onchange="cvMove('${id}', this.value || null)">
+                        <option value=""${r.folderId ? '' : ' selected'}>Unfiled</option>
+                        ${cvFolders.map(f => `<option value="${cvEsc(f.id)}"${r.folderId === f.id ? ' selected' : ''}>${cvEsc(f.name)}</option>`).join('')}
+                    </select>` : '';
+            return `<div class="cv-card">
+                    <div class="cv-thumb" draggable="true" title="Drag to a folder" ondragstart="cvDragStart(event, '${id}')" ondragend="cvDragEnd()"><img src="${cvEsc(isVid ? cvVideoThumb(r.url) : cvThumb(r.url))}" alt="" draggable="false" loading="lazy" onerror="this.remove()"></div>
+                    <span class="cv-badge ${q || isVid ? 'on' : 'off'}">${isVid ? 'Video' : (q ? 'QR square found' : 'Plain visual (no QR)')}</span>
+                    <input type="text" value="${cvEsc(r.label)}" maxlength="60" onchange="cvEdit('${id}', { label: this.value })">
+                    <input type="text" value="${cvEsc(r.description || '')}" maxlength="120" placeholder="Description (optional)" onchange="cvEdit('${id}', { description: this.value })">
+                    ${moveSel}
+                    <button class="btn btn-admin cv-del" onclick="cvDelete('${id}')">Delete</button>
+                </div>`;
         }
 
         function cvRender() {
-            document.getElementById('cv-count').textContent = cvRows.length ? `${cvRows.length} ${cvRows.length === 1 ? 'visual' : 'visuals'}.` : '';
-            const grid = document.getElementById('cv-grid');
-            if (!cvRows.length) { grid.innerHTML = '<div class="cp-empty" style="grid-column:1/-1">No visuals yet.</div>'; return; }
-            grid.innerHTML = cvRows.map(r => {
-                const q = r.qr, isVid = r.type === 'video';
-                return `<div class="cv-card">
-                    <div class="cv-thumb"><img src="${cvEsc(isVid ? cvVideoThumb(r.url) : cvThumb(r.url))}" alt="" loading="lazy" onerror="this.remove()"></div>
-                    <span class="cv-badge ${q || isVid ? 'on' : 'off'}">${isVid ? 'Video' : (q ? 'QR square found' : 'Plain visual (no QR)')}</span>
-                    <input type="text" value="${cvEsc(r.label)}" maxlength="60" onchange="cvEdit('${cvEsc(r.id)}', { label: this.value })">
-                    <input type="text" value="${cvEsc(r.description || '')}" maxlength="120" placeholder="Description (optional)" onchange="cvEdit('${cvEsc(r.id)}', { description: this.value })">
-                    <button class="btn btn-admin cv-del" onclick="cvDelete('${cvEsc(r.id)}')">Delete</button>
+            document.getElementById('cv-count').textContent = cvRows.length ? `${cvRows.length} ${cvRows.length === 1 ? 'visual' : 'visuals'}${cvFolders.length ? ` in ${cvFolders.length} ${cvFolders.length === 1 ? 'folder' : 'folders'}` : ''}.` : '';
+            const box = document.getElementById('cv-sections');
+            const known = new Set(cvFolders.map(f => f.id));
+            const inFolder = id => cvRows.filter(r => r.folderId === id);
+            const unfiled = cvRows.filter(r => !r.folderId || !known.has(r.folderId));
+            const grid = (rows, emptyMsg) => `<div class="cv-grid">${rows.length ? rows.map(cvCardHtml).join('') : `<div class="${cvFolders.length ? 'cv-folder-empty' : 'cp-empty'}" style="grid-column:1/-1">${emptyMsg}</div>`}</div>`;
+            let html = cvFolders.map(f => {
+                const rows = inFolder(f.id), fid = cvEsc(f.id), collapsed = cvCollapsed.has(f.id);
+                return `<div class="cv-sec${collapsed ? ' collapsed' : ''}" data-folder="${fid}">
+                    <div class="cv-sec-head">
+                        <button class="cv-twirl" title="Collapse / expand" onclick="cvToggle('${fid}')">▾</button>
+                        <input class="cv-folder-name" type="text" value="${cvEsc(f.name)}" maxlength="40" title="Rename folder" onchange="cvRenameFolder('${fid}', this.value)">
+                        <span class="cv-sec-count">${rows.length}</span>
+                        <button class="btn btn-admin cv-del" onclick="cvDeleteFolder('${fid}')">Delete folder</button>
+                    </div>
+                    ${grid(rows, 'Drag visuals here')}
                 </div>`;
             }).join('');
+            if (cvFolders.length) {
+                html += `<div class="cv-sec" data-folder="">
+                    <div class="cv-sec-head"><span class="cv-sec-title">Unfiled</span><span class="cv-sec-count">${unfiled.length}</span></div>
+                    ${grid(unfiled, 'Everything is in a folder. Drag a visual here to take it out.')}
+                </div>`;
+            } else {
+                html = grid(unfiled, 'No visuals yet.');
+            }
+            box.innerHTML = html;
+        }
+
+        function cvToggle(id) { if (cvCollapsed.has(id)) cvCollapsed.delete(id); else cvCollapsed.add(id); cvRender(); }
+        async function cvNewFolder() {
+            const name = (prompt('Folder name?') || '').trim();
+            if (!name) return;
+            const r = await cvApi('POST', '/folders', { name });
+            if (!r.ok) { showToast(r.data.error || 'Could not create the folder.', 'error'); return; }
+            await cvLoad();
+        }
+        async function cvRenameFolder(id, name) {
+            const r = await cvApi('POST', '/folders', { id, name });
+            if (!r.ok) showToast(r.data.error || 'Could not rename the folder.', 'error');
+            await cvLoad();
+        }
+        async function cvDeleteFolder(id) {
+            const f = cvFolders.find(x => x.id === id); if (!f) return;
+            const n = cvRows.filter(r => r.folderId === id).length;
+            if (!confirm(`Delete folder "${f.name}"?${n ? ` Its ${n} ${n === 1 ? 'visual moves' : 'visuals move'} back to Unfiled (nothing is deleted).` : ''}`)) return;
+            const r = await cvApi('DELETE', '/folders/' + encodeURIComponent(id));
+            if (!r.ok) { showToast(r.data.error || 'Could not delete the folder.', 'error'); return; }
+            cvCollapsed.delete(id);
+            await cvLoad();
+        }
+        // Move a visual into a folder (null = Unfiled). Updates the screen first, then saves.
+        async function cvMove(id, folderId) {
+            const row = cvRows.find(x => x.id === id);
+            if (!row || (row.folderId || null) === (folderId || null)) return;
+            row.folderId = folderId || null;
+            cvRender();
+            const r = await cvApi('POST', '', { id, folderId: folderId || null });
+            if (!r.ok) { showToast(r.data.error || 'Could not move it.', 'error'); await cvLoad(); }
         }
 
         async function cvLoad() {
             const r = await cvApi('GET', '');
             if (!r.ok) { showToast(r.data.error || 'Could not load visuals.', 'error'); return; }
             cvRows = r.data.visuals || [];
+            cvFolders = r.data.folders || [];
             cvLoaded = true;
             cvRender();
         }
