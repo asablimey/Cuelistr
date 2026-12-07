@@ -454,7 +454,7 @@
                 <button type="button" class="forgot" id="go-forgot">Forgot password?</button>
             </form>
             <form id="form-signup" class="hidden">
-                <p style="margin:0 0 16px;font-size:.92rem;line-height:1.45;opacity:.85">New accounts are approved by hand. We’ll email you as soon as yours is ready.</p>
+                <p style="margin:0 0 16px;font-size:.92rem;line-height:1.45;opacity:.85">Please wait for us to approve your account. You'll recieve an email once we've done so.</p>
                 <div class="field"><label for="su-user">Username</label><input id="su-user" autocomplete="username" autocapitalize="off" autocorrect="off" placeholder="3-30 characters, no spaces"></div>
                 <div class="field"><label for="su-mail">Email</label><input id="su-mail" type="email" autocomplete="email" autocapitalize="off" autocorrect="off"></div>
                 <div class="field"><label for="su-pass">Password</label><input id="su-pass" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>
@@ -528,8 +528,8 @@
     <script>
         // ---------- Host sign in / sign up / forgot password: the account API ----------
         var backdrop = document.getElementById('signin-backdrop');
-        var TITLES = { login: 'Host sign in', signup: 'Create your host account', forgot: 'Reset your password', reset: 'Set a new password' };
-        var SUBS = { login: 'Please sign in to continue', signup: 'Set up your venue in minutes', forgot: 'We\u2019ll email you a reset link', reset: 'Choose a new password' };
+        var TITLES = { login: 'Host sign in', signup: 'Create an account', forgot: 'Reset your password', reset: 'Set a new password' };
+        var SUBS = { login: 'Please sign in to continue', signup: 'Get your venue running today', forgot: 'We\u2019ll email you a reset link', reset: 'Choose a new password' };
         function showView(name) {
             ['login', 'signup', 'forgot', 'reset'].forEach(function (n) { document.getElementById('form-' + n).classList.toggle('hidden', n !== name); });
             document.getElementById('tab-login').classList.toggle('active', name === 'login');
