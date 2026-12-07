@@ -1140,7 +1140,7 @@
             <div class="panel library-panel">
                 <div class="lib-head">
                     <div class="lib-tabs" id="lib-tabs"></div>
-                    <button type="button" class="btn btn-ghost btn-small" id="lib-curated-btn" onclick="toggleCurated()">Curated Playlists</button>
+                    <button type="button" class="btn btn-ghost btn-small" id="lib-curated-btn" onclick="toggleCurated()">My Playlists</button>
                     <button type="button" class="btn btn-ghost btn-small" id="lib-add-btn" onclick="onLibraryAdd()">+ Add</button>
                 </div>
                 <div class="add-playlist-form" id="add-playlist-form">
@@ -1539,10 +1539,10 @@
         let schedulerEnabled = false;
         // ---- Redesign state: which day the timeline shows, which lane tab the library shows ----
         let selectedDay = null;      // 0=Sun..6=Sat; null until first render (then today in the event's timezone)
-        let curatedOpen = false;     // library shows the curated catalogue instead of "my playlists"
+        let curatedOpen = true;      // library shows the curated catalogue (default); false = "My Playlists"
         let curatedPlaylists = [];   // [{ id, label, uri, type: 'crowddj'|'karaoke', description? }] - premade, read-only here
         let curatedLoaded = false;
-        let curatedVisOpen = false;  // ambient tab shows Curated Visuals instead of "my visuals"
+        let curatedVisOpen = true;   // ambient tab shows Curated Visuals (default); false = "My Visuals"
         let curatedVisuals = [];     // [{ id, label, url, description, qr: null|{x,y,w,h}, updatedAt }] - premade, read-only here
         let curatedVisLoaded = false;
         const curatedVisBusy = new Set(); // curated visual ids being prepared right now
@@ -2129,9 +2129,9 @@
 
         function renderLibraryTabs() {
             const counts = {
-                crowddj: playlists.filter(p => p.type !== 'karaoke' && !isCuratedId(p.id)).length,
-                karaoke: playlists.filter(p => p.type === 'karaoke' && !isCuratedId(p.id)).length,
-                ambient: ambientMedia.length,
+                crowddj: curatedOpen ? curatedPlaylists.filter(c => c.type === 'crowddj').length : playlists.filter(p => p.type !== 'karaoke' && !isCuratedId(p.id)).length,
+                karaoke: curatedOpen ? curatedPlaylists.filter(c => c.type === 'karaoke').length : playlists.filter(p => p.type === 'karaoke' && !isCuratedId(p.id)).length,
+                ambient: curatedVisOpen ? curatedVisuals.length : ambientMedia.length,
                 musicvideo: rules.filter(r => r.laneType === 'musicvideo').length
             };
             document.getElementById('lib-tabs').innerHTML = LANE_ORDER.map(t => `
@@ -2143,10 +2143,11 @@
             const isAmbientTab = libraryTab === 'ambient';
             const curOn = isAmbientTab ? curatedVisOpen : curatedOpen;
             curBtn.style.display = (isMusicTab || isAmbientTab) ? '' : 'none';
-            curBtn.classList.toggle('cur-on', (isMusicTab || isAmbientTab) && curOn);
+            // Curated is the default view; this button flips to the event's own items and back.
+            curBtn.classList.toggle('cur-on', (isMusicTab || isAmbientTab) && !curOn);
             curBtn.innerHTML = curOn
-                ? (isAmbientTab ? '&larr; My Visuals' : '&larr; My Playlists')
-                : (isAmbientTab ? 'Curated Visuals' : 'Curated Playlists');
+                ? (isAmbientTab ? 'My Visuals' : 'My Playlists')
+                : (isAmbientTab ? '&larr; Curated Visuals' : '&larr; Curated Playlists');
             addBtn.textContent = libraryTab === 'ambient' ? '+ Add Visual' : libraryTab === 'musicvideo' ? '+ Add Block' : '+ Add Playlist';
         }
         function setLibraryTab(t) {
@@ -2156,10 +2157,7 @@
         }
         function onLibraryAdd() {
             if (libraryTab === 'ambient') {
-                if (curatedVisOpen) { curatedVisOpen = false; renderPlaylists(); }
-                // Same two entry points the old form had: a fresh block, or import from file.
-                const choice = confirm('OK = create a new visual block.\nCancel = import from a file instead.');
-                return choice ? startNewAmbientBlock() : importVisualsAsNewBlock();
+                return startNewAmbientBlock();
             }
             if (libraryTab === 'musicvideo') return startNewMusicVideoBlock();
             if (curatedOpen) { curatedOpen = false; renderPlaylists(); }
@@ -2192,7 +2190,7 @@
                         <button class="chip-remove" onclick="event.stopPropagation(); removePlaylist('${escapeHtml(p.id)}')" title="Remove">&times;</button>
                     </div>
                 `));
-                if (!rows.length) rows.push(`<div class="lib-empty">No ${escapeHtml(LANE_TYPES[libraryTab].label)} playlists yet. Use <strong>+ Add</strong>, or browse <strong>Curated Playlists</strong>, then drag one onto the timeline.</div>`);
+                if (!rows.length) rows.push(`<div class="lib-empty">No ${escapeHtml(LANE_TYPES[libraryTab].label)} playlists yet. Use <strong>+ Add Playlist</strong>, or go back to the curated list, then drag one onto the timeline.</div>`);
             } else if (libraryTab === 'ambient' && curatedVisOpen) {
                 const qrUrl = guestQrUrl();
                 curatedVisuals.forEach(c => {
