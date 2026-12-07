@@ -58,7 +58,13 @@
     .btn-ghost { background: rgba(8,55,26,0.55); color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.7); backdrop-filter: blur(6px); }
     .btn-ghost:hover { background: rgba(8,55,26,0.72); }
 
-    /* ---------- phone mockup ---------- */
+    /* ---------- hero photo (right side) ---------- */
+    .hero-photo { display: flex; flex-direction: column; align-items: center; }
+    .hero-photo img { display: block; width: 100%; max-width: 520px; height: auto; border-radius: 28px;
+        box-shadow: 0 4vmin 9vmin rgba(0,45,18,0.5), 0 1.2vmin 2.4vmin rgba(0,30,12,0.3); }
+    .hero-photo p { margin: 20px 0 0; text-align: center; font-weight: 600; color: rgba(255,255,255,.88); }
+
+    /* ---------- phone mockup (no longer used in the hero) ---------- */
     .phone-wrap { display: flex; justify-content: center; perspective: 1500px; }
     .phone { position: relative; width: min(340px, 78vw); aspect-ratio: 9 / 19; border-radius: 56px; padding: 3px;
         background: linear-gradient(145deg, #8b9098 0%, #2b2d31 22%, #b4b8bf 48%, #2b2d31 74%, #7d828a 100%);   /* brushed-metal frame */
@@ -228,6 +234,37 @@
     .sent strong { display: block; font-size: 1.3rem; margin-bottom: 8px; }
     .sent span { color: #a7a7a7; line-height: 1.5; }
     @media (max-width: 560px) { .modal { padding: 32px 22px 26px; } }
+
+    /* ---------- full-page sign in: photo on the left, form on the right ---------- */
+    #signin-backdrop { padding: 0; background: #161616; backdrop-filter: none; align-items: stretch; justify-content: stretch; overflow-y: auto; }
+    #signin-backdrop.open { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+    .auth-art { position: relative; min-height: 100vh; background: #0b3d1d url(/assets/hero-mockup.webp) 30% 60% / cover no-repeat; }
+    .auth-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.2) 55%, rgba(0,0,0,0.35) 100%); }
+    .auth-art-text { position: absolute; z-index: 1; left: clamp(28px, 4vw, 56px); right: clamp(28px, 4vw, 56px); bottom: clamp(28px, 5vh, 56px); color: #fff; }
+    .auth-art-text h2 { margin: 0 0 10px; font-size: clamp(1.9rem, 3.2vw, 2.9rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+    .auth-art-text p { margin: 0; max-width: 34em; font-size: 1.02rem; line-height: 1.45; color: rgba(255,255,255,0.88); }
+    .auth-panel { position: relative; display: flex; flex-direction: column; align-items: center; padding: clamp(32px, 10vh, 100px) 28px 40px; }
+    .auth-logo { margin-bottom: 36px; font-size: 1.9rem; font-weight: 800; color: #fff; }
+    .auth-logo img { display: block; height: 54px; width: auto; max-width: 70vw; }
+    .auth-card { width: 100%; max-width: 440px; background: #202020; border: 1px solid #2e2e2e; border-radius: 22px; padding: 36px 34px 30px; box-shadow: 0 24px 60px rgba(0,0,0,0.4); }
+    .auth-card h2 { margin: 0 0 6px; font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; }
+    .auth-sub { margin: 0 0 26px; color: #a7a7a7; font-size: 1.02rem; }
+    #signin-backdrop .tabs { display: none; }
+    .auth-card .field input { background: #2c2c2c; border-radius: 12px; }
+    .auth-card .submit { background: #1DB954; color: #fff; border-radius: 999px; }
+    .auth-card .submit:hover { background: #22d160; color: #fff; }
+    .auth-switch { width: 100%; max-width: 440px; margin-top: 22px; padding: 0 6px; color: #a7a7a7; font-size: 0.98rem; }
+    .auth-switch button { background: none; border: 0; padding: 0; margin-left: 4px; font: inherit; font-weight: 700; color: #1DB954; cursor: pointer; }
+    .auth-switch button:hover { text-decoration: underline; }
+    #signin-backdrop .x { top: 18px; right: 18px; z-index: 2; }
+    @media (max-width: 860px) {
+        #signin-backdrop.open { grid-template-columns: 1fr; grid-template-rows: 200px auto; }
+        .auth-art { min-height: 200px; background-position: 30% 38%; }
+        .auth-art-text { display: none; }
+        .auth-panel { padding-top: 26px; }
+        .auth-logo { margin-bottom: 22px; }
+        .auth-card { padding: 28px 22px 24px; }
+    }
     .hidden { display: none; }
     .modal.wide { max-width: 720px; }
     .privacy-body h4 { margin: 24px 0 8px; font-size: 1.02rem; color: #1DB954; }
@@ -277,38 +314,9 @@
                 </div>
             </section>
 
-            <section class="phone-wrap" style="flex-direction:column;align-items:center" aria-label="What your guests see">
-                <div class="phone">
-                    <i class="sb a"></i><i class="sb b"></i><i class="sb c"></i><i class="sb p"></i>
-                    <div class="bezel"><div class="screen">
-                        <div class="island"></div>
-                        <div class="status"><span>9:41</span><span class="ico">
-                            <svg viewBox="0 0 18 11"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg>
-                            <svg viewBox="0 0 16 11"><path d="M8 2.2c2.2 0 4.2.9 5.7 2.3l1.1-1.2C12.9 1.5 10.6.4 8 .4S3.1 1.5 1.2 3.3l1.1 1.2C3.8 3.1 5.8 2.2 8 2.2zm0 3.6c1.3 0 2.4.5 3.3 1.3l1.1-1.2C11.2 4.8 9.7 4.1 8 4.1s-3.2.7-4.4 1.8l1.1 1.2c.9-.8 2-1.3 3.3-1.3zM8 9.4l1.7-1.8a2.4 2.4 0 0 0-3.4 0L8 9.4z"/></svg>
-                            <svg viewBox="0 0 26 12"><rect x="0.5" y="0.5" width="22" height="11" rx="3.2" fill="none" stroke="#fff" stroke-opacity=".55"/><rect x="2" y="2" width="17" height="8" rx="2"/><rect x="23.5" y="4" width="2" height="4" rx="1" fill-opacity=".55"/></svg>
-                        </span></div>
-                        <div class="ga" id="ga">
-                            <div class="g-container">
-                                <div class="g-header">
-                                    <div class="g-menu"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></div>
-                                    <h3>Cuelistr</h3>
-                                    <div class="g-badge"><b>3</b><span>Credits</span></div>
-                                </div>
-                                <div class="g-search">Search for songs or artists...</div>
-                                <div class="g-title">Up Next</div>
-                                <div id="queue"></div>
-                            </div>
-                            <div class="g-np">
-                                <div class="g-track"><i></i></div>
-                                <div class="g-art" style="background:linear-gradient(135deg,#ff8a00,#e52e71)"></div>
-                                <div class="g-txt"><div class="g-song">Dancing Queen</div><div class="g-artist">ABBA</div></div>
-                                <div class="g-dot"></div>
-                            </div>
-                        </div>
-                        <div class="home-ind"></div>
-                    </div></div>
-                </div>
-                <p style="margin:20px 0 0;text-align:center;font-weight:600;color:rgba(255,255,255,.88)">What your guests see</p>
+            <section class="hero-photo" aria-label="What your guests see">
+                <img src="/assets/hero-mockup.webp" width="1440" height="1988" alt="A guest browsing the Up Next queue on their phone">
+                <p>What your guests see</p>
             </section>
         </main>
     </div>
@@ -422,14 +430,23 @@
 
     <!-- Host sign in / sign up / forgot password / reset password (these call the real account API) -->
     <div class="backdrop" id="signin-backdrop" role="dialog" aria-modal="true" aria-labelledby="signin-title">
-        <div class="modal">
-            <button type="button" class="x" id="close-signin" aria-label="Close">&times;</button>
-            <h2 id="signin-title">Host sign in</h2>
-            <div class="tabs">
-                <button type="button" class="tab active" id="tab-login">Log in</button>
-                <button type="button" class="tab" id="tab-signup">Sign up</button>
+        <div class="auth-art" aria-hidden="true">
+            <div class="auth-art-text">
+                <h2>Pick the music. Control the vibe.</h2>
+                <p>Guests request songs from their phones while you stay in control of the queue, the screens and the room.</p>
             </div>
-            <form id="form-login">
+        </div>
+        <div class="auth-panel">
+            <button type="button" class="x" id="close-signin" aria-label="Close">&times;</button>
+            <div class="auth-logo"><img src="/assets/cuelistr-logo-dark.svg" alt="Cuelistr" onerror="this.replaceWith(document.createTextNode('Cuelistr'))"></div>
+            <div class="auth-card">
+                <h2 id="signin-title">Host sign in</h2>
+                <p class="auth-sub" id="signin-sub">Please sign in to continue</p>
+                <div class="tabs">
+                    <button type="button" class="tab active" id="tab-login">Log in</button>
+                    <button type="button" class="tab" id="tab-signup">Sign up</button>
+                </div>
+                <form id="form-login">
                 <div class="field"><label for="li-user">Username</label><input id="li-user" autocomplete="username" autocapitalize="off" autocorrect="off"></div>
                 <div class="field"><label for="li-pass">Password</label><input id="li-pass" type="password" autocomplete="current-password"></div>
                 <div class="err" id="li-err"></div>
@@ -456,6 +473,8 @@
                 <button type="submit" class="btn submit">Send reset link</button>
                 <button type="button" class="forgot" id="back-login">Back to log in</button>
             </form>
+            </div>
+            <div class="auth-switch" id="auth-switch"></div>
         </div>
     </div>
 
@@ -507,48 +526,20 @@
     </div>
 
     <script>
-        // Stock queue for the phone mockup
-        const SONGS = [
-            ['Mr. Brightside', 'The Killers', 24, 1],
-            ['Blinding Lights', 'The Weeknd', 19, 1],
-            ['September', 'Earth, Wind & Fire', 15, 0],
-            ['Levitating', 'Dua Lipa', 12, 1],
-            ['Valerie', 'Amy Winehouse', 9, 0],
-            ['Don’t Stop Me Now', 'Queen', 8, 0],
-            ['Sweet Child O’ Mine', 'Guns N’ Roses', 6, 0],
-            ['Uptown Funk', 'Mark Ronson, Bruno Mars', 4, 0]
-        ];
-        const HEART = '<svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z"/></svg>';
-        const THUMB = '<svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>';
-        document.getElementById('queue').innerHTML = SONGS.map(function (s, i) {
-            var hue = (i * 47 + 150) % 360;
-            return '<div class="g-row"><div class="g-det"><div class="g-art" style="background:linear-gradient(135deg,hsl(' + hue + ',70%,52%),hsl(' + ((hue + 50) % 360) + ',65%,32%))"></div>' +
-                '<div class="g-txt"><div class="g-song">' + s[0] + '</div><div class="g-artist">' + s[1] + '</div></div></div>' +
-                '<div class="g-vote' + (s[3] ? ' on' : '') + '">' + THUMB + '<i>' + s[2] + '</i></div></div>';
-        }).join('');
-
-        // The page is laid out at a true 390px phone width, then scaled to whatever size the phone is shown at.
-        (function () {
-            var screen = document.querySelector('.screen'), ga = document.getElementById('ga');
-            function fit() {
-                var k = screen.clientWidth / 390;
-                ga.style.transform = 'scale(' + k + ')';
-                ga.style.height = (screen.clientHeight / k) + 'px';
-            }
-            fit();
-            window.addEventListener('resize', fit);
-            if (window.ResizeObserver) new ResizeObserver(fit).observe(screen);
-        })();
-
         // ---------- Host sign in / sign up / forgot password: the account API ----------
         var backdrop = document.getElementById('signin-backdrop');
         var TITLES = { login: 'Host sign in', signup: 'Create your host account', forgot: 'Reset your password', reset: 'Set a new password' };
+        var SUBS = { login: 'Please sign in to continue', signup: 'Set up your venue in minutes', forgot: 'We\u2019ll email you a reset link', reset: 'Choose a new password' };
         function showView(name) {
             ['login', 'signup', 'forgot', 'reset'].forEach(function (n) { document.getElementById('form-' + n).classList.toggle('hidden', n !== name); });
             document.getElementById('tab-login').classList.toggle('active', name === 'login');
             document.getElementById('tab-signup').classList.toggle('active', name === 'signup');
             document.querySelector('.tabs').classList.toggle('hidden', name === 'forgot' || name === 'reset');
             document.getElementById('signin-title').textContent = TITLES[name];
+            document.getElementById('signin-sub').textContent = SUBS[name];
+            document.getElementById('auth-switch').innerHTML =
+                name === 'login' ? 'New to Cuelistr?<button type="button" onclick="showView(\'signup\')">Sign up</button>' :
+                name === 'signup' ? 'Already have an account?<button type="button" onclick="showView(\'login\')">Log in</button>' : '';
             document.querySelectorAll('.err, .okmsg').forEach(function (e) { e.style.display = 'none'; });
         }
         function openModal(signup) {
