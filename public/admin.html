@@ -2037,20 +2037,29 @@ async function verifyPassword() {
 
             // Verified against the server now, not a hardcoded value in this file -
             // that hardcoded value used to be visible to anyone via "View Source".
+            // Only a 401 means the password was actually wrong. A 429 (too many
+            // attempts), 5xx (server restarting) or a network failure used to ALL
+            // show "Incorrect password", which made a correct password look rejected.
+            let res = null;
+            let msg = 'Incorrect password. Access denied.';
             try {
-                const res = await fetch(eventUrl('/api/admin/data'), { headers: { 'x-admin-password': attempt } });
-                if (res.ok) {
-                    adminPassword = attempt;
-                    if (await startAdminSession(attempt)) adminPassword = ''; // keep the password only if a session couldn't be started
-                    isAuthorized = true;
-                    document.getElementById('admin-lock-screen').style.display = 'none';
-                    updateDashboard();
-                    renderGuestQR();
-                    return;
-                }
-            } catch (e) { /* fall through to error state below */ }
+                res = await fetch(eventUrl('/api/admin/data'), { headers: { 'x-admin-password': attempt } });
+            } catch (e) {
+                msg = 'Could not reach the server. Your password was not checked - check your connection and try again.';
+            }
+            if (res && res.ok) {
+                adminPassword = attempt;
+                if (await startAdminSession(attempt)) adminPassword = ''; // keep the password only if a session couldn't be started
+                isAuthorized = true;
+                document.getElementById('admin-lock-screen').style.display = 'none';
+                updateDashboard();
+                renderGuestQR();
+                return;
+            }
+            if (res && res.status === 429) msg = 'Too many attempts from this network. Wait a few minutes and try again, or use the master password.';
+            else if (res && res.status !== 401) msg = 'The server had a problem (' + res.status + '). Your password was not rejected - try again in a moment.';
 
-            errorMsg.textContent = 'Incorrect password. Access denied.';
+            errorMsg.textContent = msg;
             errorMsg.style.display = 'block';
             inputField.value = '';
             inputField.focus();
