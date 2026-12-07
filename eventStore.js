@@ -1172,6 +1172,36 @@ async function getUserOwnedEventsSummary(username) {
     return summaries;
 }
 
+// Every photo/video the account has put in ANY of its events' Ambient Visuals libraries,
+// so the scheduler can offer them again instead of making the DJ upload the same file per
+// event. Deduped by URL; posters made from Curated Visuals (they carry one event's QR code)
+// are left out. Returns newest first.
+async function getUserAmbientMedia(username, excludeSlug) {
+    const slugs = await getUserEventSlugs(username);
+    const byUrl = new Map();
+    await Promise.all(slugs.map(async (slug) => {
+        try {
+            let data = cache.has(slug) ? cache.get(slug) : null;
+            if (!data) {
+                const raw = await redisGet(eventKey(slug));
+                if (raw == null) return;
+                data = JSON.parse(raw);
+            }
+            const eventName = (data.systemConfigs && data.systemConfigs.eventName) || data.slug || slug;
+            (Array.isArray(data.ambientMedia) ? data.ambientMedia : []).forEach(m => {
+                if (!m || typeof m.url !== 'string' || !m.url || m.curatedId) return;
+                if (m.type !== 'photo' && m.type !== 'video') return;
+                const prev = byUrl.get(m.url);
+                if (prev && (prev.createdAt || 0) >= (m.createdAt || 0)) return;
+                byUrl.set(m.url, { url: m.url, filename: m.filename || '', type: m.type, createdAt: m.createdAt || 0, eventName, fromSlug: slug });
+            });
+        } catch (err) {
+            console.error(`[USERS] Skipping unreadable event "${slug}" for "${username}":`, err.message);
+        }
+    }));
+    return [...byUrl.values()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
 // Permanently removes an event: cancels any pending debounced write (so it
 // can't resurrect the entry a moment later), deletes it from Redis, removes
 // it from the slug index, and drops it from the in-memory cache. The slug
@@ -1306,5 +1336,6 @@ module.exports = {
     resetUserPasswordByMaster,
     createPasswordResetToken,
     verifyAndConsumeResetToken,
-    getUserOwnedEventsSummary
+    getUserOwnedEventsSummary,
+    getUserAmbientMedia
 };
