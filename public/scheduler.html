@@ -1504,6 +1504,7 @@
             const tok = adminToken;
             adminToken = '';
             adminPassword = '';
+            autosaveOn = false; // a locked page must stop auto-saving (it would send an empty password and burn the login attempt limit)
             clearAdminSession();
             if (tok) { try { _origFetch(eventUrl('/api/admin/session-end'), { method: 'POST', headers: { 'x-admin-token': tok } }).catch(() => {}); } catch (e) { /* ignore */ } }
             const lock = document.getElementById('lock-screen');
@@ -1749,8 +1750,14 @@
             const errorMsg = document.getElementById('lock-error-msg');
             const attempt = input.value;
             const viaToken = typeof storedToken === 'string' && storedToken;
+            let failMsg = 'Incorrect password.';
             try {
                 const res = await fetch(eventUrl('/api/admin/scheduler'), { headers: viaToken ? { 'x-admin-token': viaToken } : { 'x-admin-password': attempt } });
+                if (!res.ok && !viaToken) {
+                    // Only a 401 means the password was wrong.
+                    if (res.status === 429) failMsg = 'Too many attempts from this network. Wait a few minutes, or use the master password.';
+                    else if (res.status !== 401) failMsg = 'The server had a problem (' + res.status + '). Your password was not rejected - try again.';
+                }
                 if (res.ok) {
                     if (viaToken) {
                         adminToken = viaToken;
@@ -1787,10 +1794,10 @@
                     return;
                 }
                 if (viaToken) clearAdminSession();
-            } catch (e) { /* fall through */ }
+            } catch (e) { failMsg = 'Could not reach the server. Your password was not checked - try again.'; }
             document.getElementById('lock-screen').style.visibility = 'visible';
             if (viaToken) return; // silent: just show the normal lock screen
-            errorMsg.textContent = 'Incorrect password.';
+            errorMsg.textContent = failMsg;
             errorMsg.style.display = 'block';
             input.value = '';
             input.focus();
@@ -1821,6 +1828,7 @@
         });
 
         async function refreshStatus() {
+            if (!adminToken && !adminPassword) return; // locked: don't poll with an empty password (each one counted as a failed login attempt)
             try {
                 const res = await fetch(eventUrl('/api/admin/scheduler'), { headers: adminHeaders() });
                 if (!res.ok) return;
@@ -5789,6 +5797,7 @@
         }
 
         async function saveSchedule(opts) {
+            if (!adminToken && !adminPassword) return false; // locked
             const keepalive = !!(opts && opts.keepalive);
             if (saveInFlight && !keepalive) return false;
             if (findConflictingRuleIds().size > 0) return false;
