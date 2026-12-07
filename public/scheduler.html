@@ -385,10 +385,8 @@
             --card-bg: var(--modal-card-bg-light);
             --border: var(--modal-border-light);
             background: var(--panel-bg); border: 1px solid var(--border); border-radius: 14px;
-            padding: 32px; max-width: 640px; width: 100%; height: min(90vh, 780px); overflow-y: auto;
-            display: flex; flex-direction: column;
+            padding: 28px; max-width: 420px; width: 100%; max-height: 90vh; overflow-y: auto;
         }
-        .modal > * { flex-shrink: 0; }
         .modal h3 { margin: 0 0 18px; font-size: 1.15rem; }
         .field-group { margin-bottom: 18px; }
         .field-group label { display: block; font-size: 0.78rem; color: var(--text-dim); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.3px; }
@@ -405,7 +403,7 @@
         }
         .day-toggle.active { background: var(--spotify-green); color: white; border-color: var(--spotify-green); }
         .checkbox-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.85rem; }
-        .modal-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 20px; }
+        .modal-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 20px; }
         .field-group input[type="number"] {
             width: 100%; background: var(--card-bg); border: 1px solid var(--border-strong); color: var(--text);
             padding: 9px 10px; border-radius: 6px; font-size: 0.9rem; outline: none;
@@ -433,7 +431,7 @@
             --card-bg: var(--modal-card-bg-light);
             --border: var(--modal-border-light);
             background: var(--panel-bg); border: 1px solid var(--border); border-radius: 16px;
-            width: 100%; max-width: 1360px; height: 96vh; max-height: none;
+            width: 100%; max-width: 1360px; height: 92vh; max-height: 920px;
             display: flex; flex-direction: column; overflow: hidden;
             box-shadow: 0 20px 60px rgba(0,0,0,0.6);
         }
@@ -506,8 +504,7 @@
         /* --- Ambient Visuals: Media Library column (left side of the modal) ---
            New .avm-lib-* classes on purpose: the shared .avm-side-* classes are also used by
            the Custom Visual editor's sidebar, so this column doesn't touch them. */
-        #ambient-modal-backdrop { padding: 2vh 20px; }
-        #ambient-modal-backdrop .avm { max-width: 1760px; }
+        #ambient-modal-backdrop .avm { max-width: 1680px; }
         .avm-sidebar.avm-lib-sidebar {
             flex: 0 0 clamp(360px, 31vw, 460px); display: flex; flex-direction: column;
             gap: 14px; padding: 20px 18px 18px; overflow: hidden;
@@ -593,32 +590,6 @@
         .avm-lib-widget:hover { border-color: var(--spotify-green); background: var(--hover-bg); }
         .avm-lib-widget svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--text-soft); }
         .avm-lib-widget:hover svg { color: var(--spotify-green); }
-        .avm-lib-busy {
-            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-            background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 0.74rem; font-weight: 700; pointer-events: none;
-        }
-        /* --- Picker for the Custom Visual editor (my media / curated visuals) --- */
-        #cv-pick-backdrop {
-            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
-            z-index: 10003; align-items: center; justify-content: center; padding: 20px;
-        }
-        #cv-pick-backdrop.show { display: flex; }
-        .cvp {
-            --panel-bg: var(--modal-panel-bg-light);
-            --card-bg: var(--modal-card-bg-light);
-            --border: var(--modal-border-light);
-            background: var(--panel-bg); border: 1px solid var(--border); border-radius: 14px;
-            width: 100%; max-width: 900px; height: min(86vh, 760px); display: flex; flex-direction: column; overflow: hidden;
-        }
-        .cvp-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
-        .cvp-header h3 { margin: 0; font-size: 1.05rem; }
-        .cvp-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px 22px 0; flex-shrink: 0; }
-        .cvp-toolbar .avm-lib-search { flex: 1 1 180px; }
-        .cvp-toolbar .avm-lib-upload { width: auto; padding: 10px 16px; }
-        .cvp-scroll { flex: 1 1 auto; min-height: 220px; overflow-y: auto; padding: 14px 22px 22px; }
-        .cvp-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-        .cvp-tile { cursor: pointer; }
-        .cvp-tile:active { cursor: pointer; }
         /* Drop target: the whole lineup area (rows, gaps and the blank space under them) */
         .avm-seq-zone { flex: 1 0 auto; min-height: 160px; border-radius: 10px; }
         .avm-seq-zone.drop-active { outline: 2px dashed var(--spotify-green); outline-offset: 6px; background: rgba(29, 185, 84, 0.05); }
@@ -829,7 +800,7 @@
         /* ---------- Custom Visual Editor ---------- */
         #cv-modal-backdrop {
             display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
-            z-index: 10002; align-items: center; justify-content: center; padding: 2vh 20px;
+            z-index: 10002; align-items: center; justify-content: center; padding: 20px;
         }
         #cv-modal-backdrop.show { display: flex; }
         .cv-modal {
@@ -837,7 +808,7 @@
             --card-bg: var(--modal-card-bg-light);
             --border: var(--modal-border-light);
             background: var(--panel-bg); border: 1px solid var(--border); border-radius: 14px;
-            width: 100%; max-width: 1640px; height: 96vh; display: flex; flex-direction: column; overflow: hidden;
+            width: 100%; max-width: 1240px; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden;
         }
         .cv-header {
             display: flex; justify-content: space-between; align-items: center;
@@ -847,9 +818,9 @@
         .cv-header-sub { font-size: 0.78rem; color: var(--text-dim); margin-top: 3px; }
         .cv-close { background: none; border: none; color: white; font-size: 1.4rem; cursor: pointer; line-height: 1; }
         .cv-body { display: flex; flex: 1; min-height: 0; }
-        .cv-sidebar { width: 240px; flex-shrink: 0; border-right: 1px solid var(--border); padding: 20px 16px; overflow-y: auto; }
+        .cv-sidebar { width: 220px; flex-shrink: 0; border-right: 1px solid var(--border); padding: 20px 16px; overflow-y: auto; }
         .cv-center { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px; background: #0a0a0a; }
-        .cv-canvas-wrap { position: relative; width: 100%; max-width: min(1080px, calc((96vh - 220px) * 16 / 9)); }
+        .cv-canvas-wrap { position: relative; width: 100%; max-width: 760px; }
         .cv-stage { position: absolute; left: 0; top: 0; width: 760px; height: 427.5px; transform-origin: 0 0; }
         .cv-layer { cursor: grab; }
         .cv-canvas {
@@ -905,7 +876,7 @@
             width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
             background: rgba(0,0,0,0.55); color: white; font-size: 0.75rem; gap: 4px; text-align: center; box-sizing: border-box;
         }
-        .cv-right { width: 340px; flex-shrink: 0; border-left: 1px solid var(--border); padding: 20px; overflow-y: auto; }
+        .cv-right { width: 300px; flex-shrink: 0; border-left: 1px solid var(--border); padding: 20px; overflow-y: auto; }
         .cv-right-section-label {
             font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-dim);
             margin: 0 0 10px; font-weight: 700;
@@ -973,7 +944,7 @@
             padding: 16px 26px; border-top: 1px solid var(--border); flex-shrink: 0;
         }
 
-        .avm-footer { border-top: 1px solid var(--border); flex-shrink: 0; position: relative; }
+        .avm-footer { border-top: 1px solid var(--border); flex-shrink: 0; }
         .avm-schedule-toggle { display: flex; align-items: center; gap: 10px; padding: 16px 24px; cursor: pointer; }
         .avm-schedule-icon { color: var(--text-dim); font-size: 0.95rem; }
         .avm-schedule-text { flex: 1; min-width: 0; }
@@ -981,11 +952,7 @@
         .avm-schedule-text .t2 { font-size: 0.74rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .avm-schedule-chevron { color: var(--text-dim); transition: transform 0.15s; display: inline-block; }
         .avm-schedule-chevron.open { transform: rotate(90deg); }
-        .avm-schedule-panel {
-            display: none; position: absolute; left: 0; right: 0; bottom: 100%; z-index: 30;
-            padding: 20px 24px; background: var(--panel-bg); border-top: 1px solid var(--border);
-            box-shadow: 0 -12px 28px rgba(0,0,0,0.45);
-        }
+        .avm-schedule-panel { display: none; padding: 0 24px 20px; }
         .avm-schedule-panel.open { display: block; }
         .avm-footer-actions {
             display: flex; justify-content: space-between; align-items: center; padding: 16px 24px;
@@ -996,7 +963,6 @@
 
         @media (max-width: 860px) {
             .avm { height: 96vh; max-height: none; }
-            .avm-schedule-panel { max-height: 60vh; overflow-y: auto; }
             .avm-body { flex-direction: column; overflow-y: auto; }
             .avm-sidebar { flex: 0 0 auto; border-right: none; border-bottom: 1px solid var(--border); max-height: 200px; }
             .avm-right { flex: 0 0 auto; border-left: none; border-top: 1px solid var(--border); }
@@ -1276,11 +1242,6 @@
 
                     <h4 class="avm-lib-title">Media Library</h4>
 
-                    <div class="avm-lib-filters">
-                        <button type="button" class="avm-lib-pill active" data-source="mine" onclick="setAvmLibSource('mine')">My Media</button>
-                        <button type="button" class="avm-lib-pill" data-source="curated" onclick="setAvmLibSource('curated')">Curated</button>
-                    </div>
-
                     <div class="avm-lib-search">
                         <input type="text" id="avm-lib-search-input" placeholder="Search media..." autocomplete="off" aria-label="Search media" oninput="onAvmLibSearch(this.value)">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -1495,32 +1456,6 @@
         </div>
     </div>
 
-    <div id="cv-pick-backdrop">
-        <div class="cvp">
-            <div class="cvp-header">
-                <h3 id="cvp-title">Choose a Photo</h3>
-                <button type="button" class="cv-close" onclick="closeCvPicker()">&times;</button>
-            </div>
-            <div class="cvp-toolbar">
-                <div class="avm-lib-filters">
-                    <button type="button" class="avm-lib-pill active" data-cvp-source="mine" onclick="setCvPickSource('mine')">My Media</button>
-                    <button type="button" class="avm-lib-pill" data-cvp-source="curated" onclick="setCvPickSource('curated')">Curated</button>
-                </div>
-                <div class="avm-lib-search">
-                    <input type="text" id="cvp-search-input" placeholder="Search..." autocomplete="off" aria-label="Search" oninput="onCvPickSearch(this.value)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-                </div>
-                <button type="button" class="avm-lib-upload" onclick="cvPickerUpload()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 17.7 8.6 4.7 4.7 0 0 1 17 18"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>
-                    Upload New
-                </button>
-            </div>
-            <div class="cvp-scroll">
-                <div id="cvp-grid" class="avm-lib-grid cvp-grid"></div>
-            </div>
-        </div>
-    </div>
-
     <input type="file" id="visuals-import-input" accept=".json,application/json" style="display:none;" onchange="onVisualsImportFileChosen(event)">
     <div class="toast" id="toast"></div>
 
@@ -1600,7 +1535,6 @@
         let rules = [];
         let ambientMedia = []; // { id, url, filename, type: 'photo'|'video', createdAt } - this event's Ambient Visuals library
         let avmLibFilter = 'all'; // Ambient Visuals modal library column: 'all' | 'photo' | 'video'
-        let avmLibSource = 'mine'; // Ambient Visuals modal library column: 'mine' | 'curated'
         let avmLibQuery = '';     // ...and its search text (lower-cased)
         let schedulerEnabled = false;
         // ---- Redesign state: which day the timeline shows, which lane tab the library shows ----
@@ -1677,7 +1611,7 @@
         // undo/copy/paste alone - editing a text field inside one shouldn't
         // rewrite the block list underneath it.
         function anyModalOpen() {
-            return ['modal-backdrop', 'ambient-modal-backdrop', 'music-video-modal-backdrop', 'cv-modal-backdrop', 'cv-pick-backdrop'].some(id => {
+            return ['modal-backdrop', 'ambient-modal-backdrop', 'music-video-modal-backdrop', 'cv-modal-backdrop'].some(id => {
                 const el = document.getElementById(id);
                 return el && el.classList.contains('show');
             });
@@ -2415,8 +2349,6 @@
             } catch (e) { curatedVisuals = []; }
             curatedVisLoaded = true;
             renderPlaylists();
-            renderAvmLibraryList();
-            renderCvPicker();
             buildCuratedPreviews();
         }
 
@@ -2443,8 +2375,6 @@
                     if (curatedPreviews[c.id] && curatedPreviews[c.id].url) URL.revokeObjectURL(curatedPreviews[c.id].url);
                     curatedPreviews[c.id] = { stamp, url };
                     renderPlaylists();
-                    renderAvmLibraryList();
-                    renderCvPicker();
                 }
             };
             await Promise.all([worker(), worker(), worker()]);
@@ -2551,40 +2481,27 @@
             return data.item;
         }
 
-        // Finds this event's library copy of a curated visual, making it first if there
-        // isn't an up-to-date one yet (so picking the same visual twice never uploads twice).
-        async function ensureCuratedLibraryItem(id) {
+        async function addCuratedVisual(id) {
             const cur = curatedVisuals.find(c => c.id === id);
-            if (!cur || curatedVisBusy.has(id)) return null;
+            if (!cur || curatedVisBusy.has(id)) return;
             const qrUrl = guestQrUrl();
             const stamp = curatedStamp(cur, qrUrl);
             let item = ambientMedia.find(m => m.curatedId === id && m.curatedStamp === stamp);
-            if (item) return item;
-            curatedVisBusy.add(id);
-            renderPlaylists();
-            renderAvmLibraryList();
-            renderCvPicker();
-            try {
-                item = await makeCuratedLibraryItem(cur, qrUrl, stamp);
-            } catch (e) {
-                item = null;
-                showToast(e.message || 'Could not prepare that visual.', 'error');
+            if (!item) {
+                curatedVisBusy.add(id);
+                renderPlaylists();
+                try {
+                    item = await makeCuratedLibraryItem(cur, qrUrl, stamp);
+                } catch (e) {
+                    curatedVisBusy.delete(id);
+                    renderPlaylists();
+                    return showToast(e.message || 'Could not prepare that visual.', 'error');
+                }
+                curatedVisBusy.delete(id);
+                renderAvmLibraryList();
+                renderPlaylists();
             }
-            curatedVisBusy.delete(id);
-            renderPlaylists();
-            renderAvmLibraryList();
-            renderCvPicker();
-            return item;
-        }
-
-        async function addCuratedVisual(id) {
-            const item = await ensureCuratedLibraryItem(id);
-            if (item) addFromLibrary('media', item.id);
-        }
-
-        async function addCuratedToModalBlock(id) {
-            const item = await ensureCuratedLibraryItem(id);
-            if (item) addExistingMediaToModalBlock(item.id);
+            addFromLibrary('media', item.id);
         }
 
         // Full-size copy with this event's QR code in it, saved to the computer for printing.
@@ -3626,7 +3543,7 @@
             if (item.type === 'photo' || item.type === 'video') {
                 const url = item.mediaId ? urlOf(item.mediaId) : '';
                 if (!url) return { missing: 'This file is missing, so it will be skipped on the venue screen.' };
-                return { item: { type: item.type, url, durationSec: item.durationSec, transition: item.transition, ...avmSanitizeFx(item) } };
+                return { item: { type: item.type, url, durationSec: item.durationSec, transition: item.transition } };
             }
             if (item.type === 'ad') {
                 const adText = (item.adText || '').trim();
@@ -3827,7 +3744,6 @@
                     </div>
                 `;
             }
-            if (item.type === 'photo' || item.type === 'video') fieldsHtml += avmMediaFxFieldsHtml(idx, item);
             if (item.type === 'customVisual') {
                 fieldsHtml += `
                     <div style="display:flex; gap:8px; margin-bottom:12px;">
@@ -3868,76 +3784,6 @@
                 ${fieldsHtml}
                 <button type="button" class="avm-settings-remove" onclick="removeFileFromModalBlock(${idx})">Remove from sequence</button>
             `;
-        }
-
-        // ---------- Photo / video display options ----------
-        const AVM_ADJ_KEYS = ['adjBrightness', 'adjContrast', 'adjSaturation', 'adjBlur'];
-        const AVM_FX_DEFAULTS = { fit: 'cover', position: 'center', motion: 'none', brightness: 100, contrast: 100, saturation: 100 };
-        // Mirrors the server: keeps only the display options that differ from the defaults.
-        function avmSanitizeFx(src) {
-            const out = {};
-            if (!src || typeof src !== 'object') return out;
-            if (src.fit === 'contain') out.fit = 'contain';
-            if (['top', 'bottom', 'left', 'right'].includes(src.position)) out.position = src.position;
-            if (src.motion === 'zoomIn' || src.motion === 'zoomOut') out.motion = src.motion;
-            for (const [k, lo, hi] of [['brightness', 50, 150], ['contrast', 50, 150], ['saturation', 0, 200]]) {
-                if (typeof src[k] === 'number' && Number.isFinite(src[k])) {
-                    const v = Math.round(Math.max(lo, Math.min(hi, src[k])));
-                    if (v !== 100) out[k] = v;
-                }
-            }
-            for (const k of ['captionTitle', 'captionSubtitle']) {
-                if (typeof src[k] === 'string' && src[k].trim()) out[k] = src[k].trim().slice(0, 80);
-            }
-            return out;
-        }
-        function avmMediaFxFieldsHtml(idx, item) {
-            const sel = (field, opts) => `<select onchange="avmSetItemField(${idx}, '${field}', this.value)">${opts.map(([v, t]) => `<option value="${v}"${(item[field] || AVM_FX_DEFAULTS[field]) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
-            const slider = (field, label, min, max) => {
-                const v = item[field] != null ? item[field] : 100;
-                return `<div class="cv-settings-field"><label>${label} ${v}%</label><input type="range" min="${min}" max="${max}" value="${v}" oninput="avmSetItemField(${idx}, '${field}', parseInt(this.value, 10)); this.previousElementSibling.textContent = '${label} ' + this.value + '%';"></div>`;
-            };
-            return `
-                <div class="cv-settings-divider"></div>
-                <div class="cv-settings-subhead">Display</div>
-                <div class="cv-settings-row">
-                    <div class="cv-settings-field"><label>Fit</label>${sel('fit', [['cover', 'Fill screen'], ['contain', 'Show whole']])}</div>
-                    <div class="cv-settings-field"><label>Focus</label>${sel('position', [['center', 'Center'], ['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']])}</div>
-                </div>
-                ${item.type === 'photo' ? `<div class="cv-settings-field"><label>Motion</label>${sel('motion', [['none', 'None'], ['zoomIn', 'Slow zoom in'], ['zoomOut', 'Slow zoom out']])}</div>` : ''}
-                <div class="cv-settings-divider"></div>
-                <div class="cv-settings-subhead">Adjust</div>
-                ${slider('brightness', 'Brightness', 50, 150)}
-                ${slider('contrast', 'Contrast', 50, 150)}
-                ${slider('saturation', 'Saturation', 0, 200)}
-                <button type="button" class="btn btn-ghost btn-small" style="width:100%; margin-bottom:14px;" onclick="avmResetItemFx(${idx})">Reset adjustments</button>
-                <div class="cv-settings-divider"></div>
-                <div class="cv-settings-subhead">Caption</div>
-                <div class="cv-settings-field"><label>Title</label><input type="text" maxlength="80" value="${escapeHtml(item.captionTitle || '')}" oninput="avmSetItemField(${idx}, 'captionTitle', this.value)"></div>
-                <div class="cv-settings-field"><label>Subtitle</label><input type="text" maxlength="80" value="${escapeHtml(item.captionSubtitle || '')}" oninput="avmSetItemField(${idx}, 'captionSubtitle', this.value)"></div>
-            `;
-        }
-        let avmFxTimer = null;
-        function avmSetItemField(idx, field, val) {
-            const item = modalAmbientItems[idx];
-            if (!item) return;
-            if (field === 'captionTitle' || field === 'captionSubtitle') {
-                const v = String(val || '').trim().slice(0, 80);
-                if (v) item[field] = v; else delete item[field];
-            } else if (val === AVM_FX_DEFAULTS[field]) {
-                delete item[field];
-            } else {
-                item[field] = val;
-            }
-            clearTimeout(avmFxTimer);
-            avmFxTimer = setTimeout(renderAvmPreview, 150);
-        }
-        function avmResetItemFx(idx) {
-            const item = modalAmbientItems[idx];
-            if (!item) return;
-            delete item.brightness; delete item.contrast; delete item.saturation;
-            renderAvmSettingsPanel();
-            renderAvmPreview();
         }
 
         // ---------- Rename ----------
@@ -4115,7 +3961,7 @@
 
         function setAvmLibFilter(f) {
             avmLibFilter = f === 'photo' || f === 'video' ? f : 'all';
-            document.querySelectorAll('.avm-lib-pill[data-filter]').forEach(btn => btn.classList.toggle('active', btn.dataset.filter === avmLibFilter));
+            document.querySelectorAll('.avm-lib-pill').forEach(btn => btn.classList.toggle('active', btn.dataset.filter === avmLibFilter));
             renderAvmLibraryList();
         }
 
@@ -4131,43 +3977,9 @@
             input.click();
         }
 
-        function setAvmLibSource(src) {
-            avmLibSource = src === 'curated' ? 'curated' : 'mine';
-            document.querySelectorAll('.avm-lib-pill[data-source]').forEach(btn => btn.classList.toggle('active', btn.dataset.source === avmLibSource));
-            renderAvmLibraryList();
-        }
-
         function renderAvmLibraryList() {
             const list = document.getElementById('avm-library-list');
             if (!list) return;
-            if (avmLibSource === 'curated') {
-                if (!curatedVisLoaded) { list.innerHTML = '<div class="avm-lib-msg">Loading...</div>'; return; }
-                const qrUrl = guestQrUrl();
-                const shownCur = curatedVisuals.filter(c => {
-                    const isVid = c.type === 'video';
-                    if (avmLibFilter === 'photo' && isVid) return false;
-                    if (avmLibFilter === 'video' && !isVid) return false;
-                    return !avmLibQuery || String(c.label || '').toLowerCase().includes(avmLibQuery);
-                });
-                if (shownCur.length === 0) {
-                    list.innerHTML = `<div class="avm-lib-msg">${curatedVisuals.length ? 'No visuals match.' : 'No curated visuals yet.'}</div>`;
-                    return;
-                }
-                list.innerHTML = shownCur.map(c => {
-                    const busy = curatedVisBusy.has(c.id);
-                    const ready = ambientMedia.find(m => m.curatedId === c.id && m.curatedStamp === curatedStamp(c, qrUrl));
-                    const src = curatedPreviewSrc(c);
-                    return `
-                <div class="avm-lib-tile" ${ready ? `draggable="true" ondragstart="avmLibDragStart(event, '${escapeHtml(ready.id)}')" ondragend="avmLibDragEnd()"` : 'draggable="false"'}>
-                    ${src ? `<img src="${escapeHtml(src)}" alt="" draggable="false" loading="lazy" onerror="this.style.visibility='hidden'">` : ''}
-                    ${c.type === 'video' ? '<span class="avm-lib-badge" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1 0.5v9l8-4.5z"/></svg></span>' : ''}
-                    <button type="button" class="avm-lib-add" onclick="addCuratedToModalBlock('${escapeHtml(c.id)}')" aria-label="Add ${escapeHtml(c.label)} to the lineup"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg></button>
-                    <span class="avm-lib-name">${escapeHtml(c.label)}</span>
-                    ${busy ? '<span class="avm-lib-busy">Preparing...</span>' : ''}
-                </div>`;
-                }).join('');
-                return;
-            }
             if (ambientMedia.length === 0) {
                 list.innerHTML = '<div class="avm-lib-msg">Nothing uploaded yet.<br>Use <strong>Upload Media</strong> to add photos or videos.</div>';
                 return;
@@ -4343,14 +4155,11 @@
                 x: [0, 100], y: [0, 100], width: [1, 100], height: [1, 100], opacity: [0, 100],
                 rotation: [-360, 360], fontSize: [4, 400], bgOpacity: [0, 100], maxItems: [1, 10],
                 borderRadius: [0, 100], borderWidth: [0, 50], thickness: [1, 100], tintOpacity: [0, 100],
-                angle: [0, 360], dimOpacity: [0, 100],
-                adjBrightness: [0, 200], adjContrast: [0, 200], adjSaturation: [0, 200], adjBlur: [0, 40],
-                shadowBlur: [0, 100], shadowDistance: [0, 60], letterSpacing: [-10, 60], lineHeight: [60, 300]
+                angle: [0, 360], dimOpacity: [0, 100]
             },
             bools: ['flipH', 'flipV', 'lockAspect', 'bold', 'italic', 'outline', 'bgEnabled', 'showDate',
-                    'showSeconds', 'showArtwork', 'tintEnabled', 'dimEnabled', 'lyricsCaps', 'lyricsGlow',
-                    'shadowEnabled', 'textCaps'],
-            colors: ['color', 'outlineColor', 'bgColor', 'borderColor', 'tintColor', 'color1', 'color2', 'dimColor', 'shadowColor'],
+                    'showSeconds', 'showArtwork', 'tintEnabled', 'dimEnabled', 'lyricsCaps', 'lyricsGlow'],
+            colors: ['color', 'outlineColor', 'bgColor', 'borderColor', 'tintColor', 'color1', 'color2', 'dimColor'],
             enums: {
                 align: ['left', 'center', 'right'],
                 fit: ['cover', 'contain'],
@@ -4372,7 +4181,7 @@
             if (it.type === 'photo' || it.type === 'video') {
                 const ref = refFor(it.mediaId);
                 if (!ref) return null;
-                const out = { type: it.type, mediaRef: ref, ...avmSanitizeFx(it) };
+                const out = { type: it.type, mediaRef: ref };
                 if (it.type === 'photo') out.durationSec = it.durationSec || 8;
                 return out;
             }
@@ -4537,7 +4346,6 @@
                 const media = resolve(raw.mediaRef);
                 if (!media || media.type !== raw.type) return black;
                 const bg = { type: raw.type, mediaId: media.id, fit: f.fit || 'cover' };
-                for (const k of AVM_ADJ_KEYS) if (f[k] != null) bg[k] = f[k];
                 if (f.dimEnabled) {
                     bg.dimEnabled = true;
                     bg.dimColor = f.dimColor || '#000000';
@@ -4581,7 +4389,6 @@
                 const media = resolve(raw.mediaRef);
                 if (!media || media.type !== raw.type) return null;
                 item.mediaId = media.id;
-                Object.assign(item, avmSanitizeFx(raw));
             } else if (raw.type === 'ad') {
                 item.adText = typeof raw.adText === 'string' ? raw.adText.trim().slice(0, 200) : '';
                 const qr = typeof raw.adQrUrl === 'string' ? raw.adQrUrl.trim().slice(0, 500) : '';
@@ -4722,7 +4529,6 @@
         }
         function closeCustomVisualEditor() {
             document.getElementById('cv-modal-backdrop').classList.remove('show');
-            closeCvPicker();
             document.removeEventListener('keydown', cvOnKeyDown);
             cvWorking = null;
             cvSelectedLayerIndex = -1;
@@ -4732,10 +4538,6 @@
         // straight back to the Ambient Visuals modal underneath, since
         // that modal was never actually closed while this one was open.
         function cvOnKeyDown(e) {
-            if (cvPickerOpen()) {
-                if (e.key === 'Escape') { e.preventDefault(); closeCvPicker(); }
-                return;
-            }
             const tag = (e.target.tagName || '').toLowerCase();
             if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
             if (e.key === 'Escape') {
@@ -4793,44 +4595,13 @@
         // Outer wrapper - position, size, opacity, rotation. No clipping
         // here so resize handles (added in cvRenderCanvas, just outside
         // this box) aren't cut off.
-
-        // ---- Layer effects shared by the editor and the display ----
-        // Drop shadow that always falls straight down on screen, even when the layer is rotated or flipped.
-        function cvShadowCss(l) {
-            if (!l || !l.shadowEnabled) return '';
-            const d = l.shadowDistance != null ? l.shadowDistance : 6;
-            const blur = l.shadowBlur != null ? l.shadowBlur : 12;
-            const r = (l.rotation || 0) * Math.PI / 180;
-            const ox = ((l.flipH ? -1 : 1) * d * Math.sin(r)).toFixed(2);
-            const oy = ((l.flipV ? -1 : 1) * d * Math.cos(r)).toFixed(2);
-            return ` filter:drop-shadow(${ox}px ${oy}px ${blur}px ${escapeHtml(l.shadowColor || '#000000')});`;
-        }
-        // Brightness / contrast / saturation / blur for a photo or video (a layer or the background)
-        function cvAdjustCss(o) {
-            if (!o) return '';
-            const f = [];
-            if (o.adjBrightness != null && o.adjBrightness !== 100) f.push(`brightness(${o.adjBrightness}%)`);
-            if (o.adjContrast != null && o.adjContrast !== 100) f.push(`contrast(${o.adjContrast}%)`);
-            if (o.adjSaturation != null && o.adjSaturation !== 100) f.push(`saturate(${o.adjSaturation}%)`);
-            if (o.adjBlur) f.push(`blur(${o.adjBlur}px)`);
-            if (!f.length) return '';
-            return ` filter:${f.join(' ')};` + (o.adjBlur ? ' transform:scale(1.06);' : '');
-        }
-        function cvTextSpacingCss(l) {
-            let css = '';
-            if (l.letterSpacing) css += ` letter-spacing:${l.letterSpacing}px;`;
-            if (l.lineHeight) css += ` line-height:${l.lineHeight / 100};`;
-            if (l.textCaps) css += ' text-transform:uppercase;';
-            return css;
-        }
-
         function cvLayerOuterStyle(l) {
             const transforms = [];
             if (l.rotation) transforms.push(`rotate(${l.rotation}deg)`);
             if (l.flipH) transforms.push('scaleX(-1)');
             if (l.flipV) transforms.push('scaleY(-1)');
             const transform = transforms.length ? transforms.join(' ') : 'none';
-            return `left:${l.x}%; top:${l.y}%; width:${l.width}%; height:${l.height}%; opacity:${(l.opacity != null ? l.opacity : 100) / 100}; transform:${transform};${cvShadowCss(l)}`;
+            return `left:${l.x}%; top:${l.y}%; width:${l.width}%; height:${l.height}%; opacity:${(l.opacity != null ? l.opacity : 100) / 100}; transform:${transform};`;
         }
         // Inner content wrapper - rounded corners / border / clipping for
         // the types that support it. Used by both the live draggable
@@ -4896,8 +4667,8 @@
                 if (!media) return `<div class="cv-layer-widget">Missing file</div>`;
                 const fit = layer.fit || 'cover';
                 const mediaTag = layer.type === 'video'
-                    ? `<video src="${escapeHtml(media.url)}" muted loop autoplay playsinline draggable="false" ondragstart="return false;" style="width:100%; height:100%; object-fit:${fit}; display:block;${cvAdjustCss(layer)}"></video>`
-                    : `<img src="${escapeHtml(media.url)}" alt="" draggable="false" ondragstart="return false;" style="width:100%; height:100%; object-fit:${fit}; display:block;${cvAdjustCss(layer)}">`;
+                    ? `<video src="${escapeHtml(media.url)}" muted loop autoplay playsinline draggable="false" ondragstart="return false;" style="width:100%; height:100%; object-fit:${fit}; display:block;"></video>`
+                    : `<img src="${escapeHtml(media.url)}" alt="" draggable="false" ondragstart="return false;" style="width:100%; height:100%; object-fit:${fit}; display:block;">`;
                 const tint = layer.tintEnabled
                     ? `<div style="position:absolute; inset:0; background:${escapeHtml(layer.tintColor || '#000000')}; opacity:${(layer.tintOpacity != null ? layer.tintOpacity : 40) / 100};"></div>`
                     : '';
@@ -4914,7 +4685,7 @@
                     ? `-1.5px -1.5px 0 ${oc}, 1.5px -1.5px 0 ${oc}, -1.5px 1.5px 0 ${oc}, 1.5px 1.5px 0 ${oc}`
                     : 'none';
                 const bgCss = layer.bgEnabled ? cvHexToRgba(layer.bgColor, layer.bgOpacity != null ? layer.bgOpacity : 60) : 'transparent';
-                return `<div class="cv-layer-text" style="justify-content:${align}; text-align:${textAlign}; font-size:${layer.fontSize || 28}px; font-weight:${weight}; font-style:${fontStyle}; font-family:${fontFamily}; color:${escapeHtml(layer.color || '#ffffff')}; text-shadow:${outlineShadow}; background:${bgCss};${cvTextSpacingCss(layer)}">${escapeHtml(layer.text || '')}</div>`;
+                return `<div class="cv-layer-text" style="justify-content:${align}; text-align:${textAlign}; font-size:${layer.fontSize || 28}px; font-weight:${weight}; font-style:${fontStyle}; font-family:${fontFamily}; color:${escapeHtml(layer.color || '#ffffff')}; text-shadow:${outlineShadow}; background:${bgCss};">${escapeHtml(layer.text || '')}</div>`;
             }
             if (layer.type === 'clock') {
                 const now = new Date();
@@ -5001,8 +4772,8 @@
             const media = cvMediaFor(bg.mediaId);
             if (!media) return `<div style="position:absolute; inset:0; background:#000;"></div>`;
             const mediaTag = bg.type === 'video'
-                ? `<video src="${escapeHtml(media.url)}" muted loop autoplay playsinline draggable="false" ondragstart="return false;" style="position:absolute; inset:0; width:100%; height:100%; object-fit:${bg.fit || 'cover'};${cvAdjustCss(bg)}"></video>`
-                : `<img src="${escapeHtml(media.url)}" alt="" draggable="false" ondragstart="return false;" style="position:absolute; inset:0; width:100%; height:100%; object-fit:${bg.fit || 'cover'};${cvAdjustCss(bg)}">`;
+                ? `<video src="${escapeHtml(media.url)}" muted loop autoplay playsinline draggable="false" ondragstart="return false;" style="position:absolute; inset:0; width:100%; height:100%; object-fit:${bg.fit || 'cover'};"></video>`
+                : `<img src="${escapeHtml(media.url)}" alt="" draggable="false" ondragstart="return false;" style="position:absolute; inset:0; width:100%; height:100%; object-fit:${bg.fit || 'cover'};">`;
             const dim = bg.dimEnabled
                 ? `<div style="position:absolute; inset:0; background:${escapeHtml(bg.dimColor || '#000000')}; opacity:${(bg.dimOpacity != null ? bg.dimOpacity : 40) / 100};"></div>`
                 : '';
@@ -5229,7 +5000,7 @@
                         </div>` : ''}
                     `;
                 }
-                settingsHtml = `<div class="cv-right-section-label">Background Settings</div>${bgFields}${(bg.type === 'photo' || bg.type === 'video') ? cvAdjustFieldsHtml(bg, 'cvUpdateBackgroundField', true) : ''}`;
+                settingsHtml = `<div class="cv-right-section-label">Background Settings</div>${bgFields}`;
             } else {
                 const l = cvWorking.layers[cvSelectedLayerIndex];
                 let typeFields = '';
@@ -5565,7 +5336,7 @@
                         <button type="button" onclick="cvSendLayer(${cvSelectedLayerIndex}, 'front')" title="Bring to front">Front</button>
                         <button type="button" onclick="cvSendLayer(${cvSelectedLayerIndex}, 'back')" title="Send to back">Back</button>
                     </div>
-                    ${typeFields}${cvLayerExtraFieldsHtml(l)}
+                    ${typeFields}
                 `;
             }
 
@@ -5580,76 +5351,6 @@
                 </div>
                 ${settingsHtml}
             `;
-        }
-
-        // Brightness / contrast / saturation / blur sliders for a photo or video (layer or background)
-        function cvAdjustFieldsHtml(o, updateFn, isBg) {
-            const slider = (field, label, min, max, def, unit) => {
-                const v = o[field] != null ? o[field] : def;
-                return `<div class="cv-settings-field"><label>${label} ${v}${unit}</label><input type="range" min="${min}" max="${max}" value="${v}" oninput="${updateFn}('${field}', parseInt(this.value, 10)); this.previousElementSibling.textContent = '${label} ' + this.value + '${unit}';"></div>`;
-            };
-            return `
-                <div class="cv-settings-divider"></div>
-                <div class="cv-settings-subhead">Adjust</div>
-                ${slider('adjBrightness', 'Brightness', 0, 200, 100, '%')}
-                ${slider('adjContrast', 'Contrast', 0, 200, 100, '%')}
-                ${slider('adjSaturation', 'Saturation', 0, 200, 100, '%')}
-                ${slider('adjBlur', 'Blur', 0, 40, 0, 'px')}
-                <button type="button" class="btn btn-ghost btn-small" style="width:100%; margin-bottom:14px;" onclick="cvResetAdjust(${isBg ? 'true' : 'false'})">Reset adjustments</button>
-            `;
-        }
-        function cvResetAdjust(isBg) {
-            const o = isBg ? cvWorking.background : cvWorking.layers[cvSelectedLayerIndex];
-            if (!o) return;
-            AVM_ADJ_KEYS.forEach(k => delete o[k]);
-            cvRenderAll();
-        }
-        // Extra groups shown under a layer's own settings: text spacing, photo/video adjustments, drop shadow
-        function cvLayerExtraFieldsHtml(l) {
-            let html = '';
-            if (l.type === 'text') {
-                html += `
-                    <div class="cv-settings-divider"></div>
-                    <div class="cv-settings-subhead">Spacing</div>
-                    <div class="cv-settings-row">
-                        <div class="cv-settings-field">
-                            <label>Letter spacing</label>
-                            <input type="number" min="-10" max="60" step="0.5" value="${l.letterSpacing || 0}" onchange="cvUpdateLayerField('letterSpacing', parseFloat(this.value) || 0)">
-                        </div>
-                        <div class="cv-settings-field">
-                            <label>Line height %</label>
-                            <input type="number" min="60" max="300" value="${l.lineHeight || 120}" onchange="cvUpdateLayerField('lineHeight', parseInt(this.value, 10) || 120)">
-                        </div>
-                    </div>
-                    <label class="cv-checkbox-field">
-                        <input type="checkbox" ${l.textCaps ? 'checked' : ''} onchange="cvUpdateLayerField('textCaps', this.checked)"> Uppercase
-                    </label>
-                `;
-            }
-            if (l.type === 'photo' || l.type === 'video') html += cvAdjustFieldsHtml(l, 'cvUpdateLayerField', false);
-            html += `
-                <div class="cv-settings-divider"></div>
-                <div class="cv-settings-subhead">Shadow</div>
-                <label class="cv-checkbox-field">
-                    <input type="checkbox" ${l.shadowEnabled ? 'checked' : ''} onchange="cvUpdateLayerField('shadowEnabled', this.checked); cvRenderRightPanel();"> Drop shadow
-                </label>
-                ${l.shadowEnabled ? `
-                <div class="cv-settings-row">
-                    <div class="cv-settings-field">
-                        <label>Color</label>
-                        <input type="color" value="${escapeHtml(l.shadowColor || '#000000')}" oninput="cvUpdateLayerField('shadowColor', this.value)">
-                    </div>
-                    <div class="cv-settings-field">
-                        <label>Distance</label>
-                        <input type="number" min="0" max="60" value="${l.shadowDistance != null ? l.shadowDistance : 6}" onchange="cvUpdateLayerField('shadowDistance', parseInt(this.value, 10) || 0)">
-                    </div>
-                    <div class="cv-settings-field">
-                        <label>Blur</label>
-                        <input type="number" min="0" max="100" value="${l.shadowBlur != null ? l.shadowBlur : 12}" onchange="cvUpdateLayerField('shadowBlur', parseInt(this.value, 10) || 0)">
-                    </div>
-                </div>` : ''}
-            `;
-            return html;
         }
 
         function cvSetBackgroundGradient() {
@@ -5681,130 +5382,43 @@
             cvRenderAll();
         }
         function cvPickBackgroundFile(type) {
-            openCvPicker(type === 'video' ? 'bg-video' : 'bg-photo');
+            cvPendingFileTarget = type === 'video' ? 'bg-video' : 'bg-photo';
+            const input = document.getElementById('cv-file-input');
+            input.accept = type === 'video' ? 'video/*' : 'image/*';
+            input.click();
         }
         function cvPickOverlayFile(type) {
-            openCvPicker(type === 'video' ? 'ov-video' : 'ov-photo');
+            cvPendingFileTarget = type === 'video' ? 'ov-video' : 'ov-photo';
+            const input = document.getElementById('cv-file-input');
+            input.accept = type === 'video' ? 'video/*' : 'image/*';
+            input.click();
         }
-
-        // Puts a library item into the Custom Visual being edited, as its background or as a new overlay layer.
-        function cvApplyMedia(target, media) {
-            if (target === 'bg-photo' || target === 'bg-video') {
-                cvWorking.background = { type: media.type === 'video' ? 'video' : 'photo', mediaId: media.id, fit: 'cover' };
-                cvSelectedLayerIndex = -1;
-            } else {
-                cvWorking.layers.push({
-                    id: genId(), type: media.type === 'video' ? 'video' : 'photo', mediaId: media.id,
-                    x: 30, y: 40, width: 35, height: 25, opacity: 100, fit: 'cover', rotation: 0,
-                    borderRadius: 0, borderWidth: 0, borderColor: '#ffffff',
-                    tintEnabled: false, tintColor: '#000000', tintOpacity: 40
-                });
-                cvSelectedLayerIndex = cvWorking.layers.length - 1;
-            }
-            cvRenderAll();
-        }
-
         async function onCvFileChosen(e) {
             const file = e.target.files[0];
             e.target.value = '';
             if (!file) return;
             const target = cvPendingFileTarget;
             cvPendingFileTarget = null;
-            closeCvPicker();
             showToast('Uploading...');
             try {
                 const media = await uploadOneAmbientFile(file);
-                cvApplyMedia(target, media);
+                if (target === 'bg-photo' || target === 'bg-video') {
+                    cvWorking.background = { type: media.type === 'video' ? 'video' : 'photo', mediaId: media.id, fit: 'cover' };
+                    cvSelectedLayerIndex = -1;
+                } else {
+                    cvWorking.layers.push({
+                        id: genId(), type: media.type === 'video' ? 'video' : 'photo', mediaId: media.id,
+                        x: 30, y: 40, width: 35, height: 25, opacity: 100, fit: 'cover', rotation: 0,
+                        borderRadius: 0, borderWidth: 0, borderColor: '#ffffff',
+                        tintEnabled: false, tintColor: '#000000', tintOpacity: 40
+                    });
+                    cvSelectedLayerIndex = cvWorking.layers.length - 1;
+                }
+                cvRenderAll();
             } catch (err) {
                 console.error('Custom Visual upload failed:', err);
                 showToast('Could not upload that file. Try again.', 'error');
             }
-        }
-
-        // ---- Library picker for the Custom Visual editor ----
-        let cvPickTarget = null;     // 'bg-photo' | 'bg-video' | 'ov-photo' | 'ov-video'
-        let cvPickSource = 'mine';   // 'mine' | 'curated'
-        let cvPickQuery = '';
-        function cvPickKind() { return cvPickTarget && cvPickTarget.endsWith('video') ? 'video' : 'photo'; }
-        function cvPickerOpen() {
-            const el = document.getElementById('cv-pick-backdrop');
-            return !!el && el.classList.contains('show');
-        }
-        function openCvPicker(target) {
-            cvPickTarget = target;
-            cvPickSource = 'mine';
-            cvPickQuery = '';
-            document.getElementById('cvp-search-input').value = '';
-            document.getElementById('cvp-title').textContent = cvPickKind() === 'video' ? 'Choose a Video' : 'Choose a Photo';
-            document.querySelectorAll('.avm-lib-pill[data-cvp-source]').forEach(btn => btn.classList.toggle('active', btn.dataset.cvpSource === cvPickSource));
-            document.getElementById('cv-pick-backdrop').classList.add('show');
-            renderCvPicker();
-        }
-        function closeCvPicker() {
-            const el = document.getElementById('cv-pick-backdrop');
-            if (el) el.classList.remove('show');
-            cvPickTarget = null;
-        }
-        function setCvPickSource(src) {
-            cvPickSource = src === 'curated' ? 'curated' : 'mine';
-            document.querySelectorAll('.avm-lib-pill[data-cvp-source]').forEach(btn => btn.classList.toggle('active', btn.dataset.cvpSource === cvPickSource));
-            renderCvPicker();
-        }
-        function onCvPickSearch(value) {
-            cvPickQuery = String(value || '').trim().toLowerCase();
-            renderCvPicker();
-        }
-        function cvPickerUpload() {
-            if (!cvPickTarget) return;
-            cvPendingFileTarget = cvPickTarget;
-            const input = document.getElementById('cv-file-input');
-            input.accept = cvPickKind() === 'video' ? 'video/*' : 'image/*';
-            input.click();
-        }
-        function renderCvPicker() {
-            if (!cvPickerOpen()) return;
-            const grid = document.getElementById('cvp-grid');
-            const kind = cvPickKind();
-            if (cvPickSource === 'curated') {
-                if (!curatedVisLoaded) { grid.innerHTML = '<div class="avm-lib-msg">Loading...</div>'; return; }
-                const shown = curatedVisuals.filter(c => c.type === (kind === 'video' ? 'video' : 'photo') && (!cvPickQuery || String(c.label || '').toLowerCase().includes(cvPickQuery)));
-                if (!shown.length) { grid.innerHTML = '<div class="avm-lib-msg">Nothing here.</div>'; return; }
-                grid.innerHTML = shown.map(c => {
-                    const src = curatedPreviewSrc(c);
-                    return `
-                <div class="avm-lib-tile cvp-tile" onclick="cvPickCurated('${escapeHtml(c.id)}')">
-                    ${src ? `<img src="${escapeHtml(src)}" alt="" draggable="false" loading="lazy" onerror="this.style.visibility='hidden'">` : ''}
-                    ${kind === 'video' ? '<span class="avm-lib-badge" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1 0.5v9l8-4.5z"/></svg></span>' : ''}
-                    <span class="avm-lib-name">${escapeHtml(c.label)}</span>
-                    ${curatedVisBusy.has(c.id) ? '<span class="avm-lib-busy">Preparing...</span>' : ''}
-                </div>`;
-                }).join('');
-                return;
-            }
-            const shown = ambientMedia.filter(m => (m.type === 'video' ? 'video' : 'photo') === kind && (!cvPickQuery || String(m.filename || '').toLowerCase().includes(cvPickQuery)));
-            if (!shown.length) { grid.innerHTML = '<div class="avm-lib-msg">Nothing here.</div>'; return; }
-            grid.innerHTML = shown.map(m => `
-                <div class="avm-lib-tile cvp-tile" onclick="cvPickMine('${escapeHtml(m.id)}')">
-                    <img src="${escapeHtml(avmLibThumb(m))}" alt="" draggable="false" loading="lazy" onerror="this.style.visibility='hidden'">
-                    ${kind === 'video' ? '<span class="avm-lib-badge" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1 0.5v9l8-4.5z"/></svg></span>' : ''}
-                    <span class="avm-lib-name">${escapeHtml(m.filename)}</span>
-                </div>
-            `).join('');
-        }
-        function cvPickMine(mediaId) {
-            const media = ambientMedia.find(m => m.id === mediaId);
-            const target = cvPickTarget;
-            if (!media || !target || !cvWorking) return;
-            closeCvPicker();
-            cvApplyMedia(target, media);
-        }
-        async function cvPickCurated(id) {
-            const target = cvPickTarget;
-            if (!target || !cvWorking) return;
-            const item = await ensureCuratedLibraryItem(id);
-            if (!item || !cvWorking || cvPickTarget !== target) return;
-            closeCvPicker();
-            cvApplyMedia(target, item);
         }
         function cvAddLayer(kind) {
             const layer = { id: genId(), type: kind, x: 30, y: 40, width: 35, height: 20, opacity: 100, rotation: 0 };
