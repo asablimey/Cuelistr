@@ -6250,6 +6250,20 @@ app.post('/e/:slug/api/admin/ambient-media', (req, res) => {
     res.json({ success: true, item });
 });
 
+// Media this account already uploaded to its other events, so the scheduler can reuse a
+// file instead of uploading it again. Files already in this event's own library are left out.
+app.get('/e/:slug/api/admin/my-media', async (req, res) => {
+    try {
+        const event = req.event;
+        if (!event.ownerUsername) return res.json({ media: [] });
+        const all = await events.getUserAmbientMedia(event.ownerUsername, event.slug);
+        const have = new Set((event.ambientMedia || []).map(m => m.url));
+        res.json({ media: all.filter(m => !have.has(m.url)).slice(0, 600) });
+    } catch (e) {
+        res.status(500).json({ error: 'Could not load your uploaded media.' });
+    }
+});
+
 // Removes a file from the library and strips it out of every block that
 // referenced it, rather than leaving a dangling id sitting in a block's items -
 // the next schedule save would drop it anyway (see sanitizeAmbientItem in
