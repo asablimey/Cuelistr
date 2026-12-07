@@ -235,35 +235,43 @@
     .sent span { color: #a7a7a7; line-height: 1.5; }
     @media (max-width: 560px) { .modal { padding: 32px 22px 26px; } }
 
-    /* ---------- full-page sign in: photo on the left, form on the right ---------- */
+    /* ---------- full-page sign in: form on the left, photo on the right ---------- */
     #signin-backdrop { padding: 0; background: #161616; backdrop-filter: none; align-items: stretch; justify-content: stretch; overflow-y: auto; }
-    #signin-backdrop.open { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-    .auth-art { position: relative; min-height: 100vh; background: #0b3d1d url(/assets/hero-mockup.webp) 30% 60% / cover no-repeat; }
-    .auth-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.2) 55%, rgba(0,0,0,0.35) 100%); }
-    .auth-art-text { position: absolute; z-index: 1; left: clamp(28px, 4vw, 56px); right: clamp(28px, 4vw, 56px); bottom: clamp(28px, 5vh, 56px); color: #fff; }
-    .auth-art-text h2 { margin: 0 0 10px; font-size: clamp(1.9rem, 3.2vw, 2.9rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
-    .auth-art-text p { margin: 0; max-width: 34em; font-size: 1.02rem; line-height: 1.45; color: rgba(255,255,255,0.88); }
-    .auth-panel { position: relative; display: flex; flex-direction: column; align-items: center; padding: clamp(32px, 10vh, 100px) 28px 40px; }
-    .auth-logo { margin-bottom: 36px; font-size: 1.9rem; font-weight: 800; color: #fff; }
-    .auth-logo img { display: block; height: 54px; width: auto; max-width: 70vw; }
-    .auth-card { width: 100%; max-width: 440px; background: #202020; border: 1px solid #2e2e2e; border-radius: 22px; padding: 36px 34px 30px; box-shadow: 0 24px 60px rgba(0,0,0,0.4); }
-    .auth-card h2 { margin: 0 0 6px; font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; }
-    .auth-sub { margin: 0 0 26px; color: #a7a7a7; font-size: 1.02rem; }
+    #signin-backdrop.open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
+    /* Right side: the photo fills the space above, the text sits in its own band underneath, so the two never overlap at any size. */
+    .auth-art { order: 2; display: flex; flex-direction: column; min-height: 100vh; background: #101010; }
+    .auth-art-img { position: relative; flex: 1 1 0; min-height: 0; background: #0b3d1d url(/assets/hero-mockup.webp) 10% 40% / cover no-repeat; }
+    .auth-art-img::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(to bottom, rgba(16,16,16,0), #101010); }
+    .auth-art-text { position: relative; flex: 0 0 auto; color: #fff; padding: clamp(14px, 2vh, 28px) clamp(28px, 4vw, 64px) clamp(28px, 5vh, 56px); }
+    .auth-art-text h2 { margin: 0 0 12px; font-size: clamp(1.7rem, 2.7vw, 3.1rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.08; text-wrap: balance; }
+    .auth-art-text p { margin: 0; max-width: 34em; font-size: clamp(0.98rem, 1.2vw, 1.25rem); line-height: 1.45; color: rgba(255,255,255,0.88); text-wrap: pretty; }
+    .auth-panel { order: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: clamp(24px, 4vh, 40px) clamp(24px, 4vw, 72px); }
+    .auth-logo { margin-bottom: clamp(16px, 4vh, 52px); font-size: 2.6rem; font-weight: 800; color: #fff; }
+    .auth-logo img { display: block; height: clamp(52px, min(7.5vw, 11vh), 100px); width: auto; max-width: 80vw; }
+    .auth-card { width: 100%; max-width: clamp(440px, 38vw, 640px); background: #202020; border: 1px solid #2e2e2e; border-radius: 26px; padding: clamp(22px, min(3.2vw, 4.6vh), 56px); box-shadow: 0 24px 60px rgba(0,0,0,0.4); }
+    .auth-card h2 { margin: 0 0 8px; font-size: clamp(1.8rem, min(3.1vw, 5.4vh), 3.1rem); font-weight: 800; letter-spacing: -0.02em; padding-right: 0; }
+    .auth-sub { margin: 0 0 clamp(16px, 3.4vh, 38px); color: #a7a7a7; font-size: clamp(1rem, min(1.4vw, 2.4vh), 1.35rem); }
     #signin-backdrop .tabs { display: none; }
-    .auth-card .field input { background: #2c2c2c; border-radius: 12px; }
-    .auth-card .submit { background: #1DB954; color: #fff; border-radius: 999px; }
+    .auth-card .field { gap: 10px; margin-bottom: clamp(12px, 2.4vh, 22px); }
+    .auth-card .field label { font-size: clamp(0.95rem, 1.15vw, 1.15rem); }
+    .auth-card .field input { background: #2c2c2c; border-radius: 14px; padding: clamp(11px, min(1.7vw, 2.2vh), 20px) 20px; font-size: clamp(1rem, min(1.3vw, 2.4vh), 1.3rem); }
+    .auth-card .submit { background: #1DB954; color: #fff; border-radius: 999px; padding: clamp(13px, min(1.9vw, 2.5vh), 22px); font-size: clamp(1.05rem, min(1.4vw, 2.5vh), 1.35rem); margin-top: 8px; }
     .auth-card .submit:hover { background: #22d160; color: #fff; }
-    .auth-switch { width: 100%; max-width: 440px; margin-top: 22px; padding: 0 6px; color: #a7a7a7; font-size: 0.98rem; }
-    .auth-switch button { background: none; border: 0; padding: 0; margin-left: 4px; font: inherit; font-weight: 700; color: #1DB954; cursor: pointer; }
+    #form-signup > p { font-size: clamp(0.98rem, 1.2vw, 1.15rem) !important; }
+    .auth-card .forgot, .auth-card .err, .auth-card .okmsg { font-size: clamp(0.98rem, 1.2vw, 1.15rem); }
+    .auth-switch { width: 100%; max-width: clamp(440px, 38vw, 640px); margin-top: clamp(14px, 2.6vh, 26px); padding: 0 6px; color: #a7a7a7; font-size: clamp(1rem, 1.3vw, 1.25rem); }
+    .auth-switch button { background: none; border: 0; padding: 0; margin-left: 6px; font: inherit; font-weight: 700; color: #1DB954; cursor: pointer; }
     .auth-switch button:hover { text-decoration: underline; }
-    #signin-backdrop .x { top: 18px; right: 18px; z-index: 2; }
+    #signin-backdrop .x { top: 18px; left: 18px; right: auto; z-index: 2; }
     @media (max-width: 860px) {
-        #signin-backdrop.open { grid-template-columns: 1fr; grid-template-rows: 200px auto; }
-        .auth-art { min-height: 200px; background-position: 30% 38%; }
+        #signin-backdrop.open { grid-template-columns: 1fr; grid-template-rows: auto auto; }
+        .auth-art { order: 0; min-height: 0; height: clamp(230px, 62vw, 440px); }
+        .auth-art-img::after { height: 25%; }
         .auth-art-text { display: none; }
-        .auth-panel { padding-top: 26px; }
+        .auth-panel { order: 1; min-height: 0; justify-content: flex-start; padding-top: 26px; }
         .auth-logo { margin-bottom: 22px; }
         .auth-card { padding: 28px 22px 24px; }
+        #signin-backdrop .x { left: auto; right: 18px; }
     }
     .hidden { display: none; }
     .modal.wide { max-width: 720px; }
@@ -431,6 +439,7 @@
     <!-- Host sign in / sign up / forgot password / reset password (these call the real account API) -->
     <div class="backdrop" id="signin-backdrop" role="dialog" aria-modal="true" aria-labelledby="signin-title">
         <div class="auth-art" aria-hidden="true">
+            <div class="auth-art-img"></div>
             <div class="auth-art-text">
                 <h2>Pick the music. Control the vibe.</h2>
                 <p>Guests request songs from their phones while you stay in control of the queue, the screens and the room.</p>
