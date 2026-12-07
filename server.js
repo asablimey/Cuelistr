@@ -4566,6 +4566,20 @@ app.get('/e/:slug/api/admin/curated-playlists', async (req, res) => {
 // isCloudinaryUrl) - this server only ever stores the URL and the box.
 const CURATED_VISUALS_KEY = 'curated-visuals:rows';
 const CURATED_VISUALS_MAX = 200;
+// Folders only organise the Visuals tab on /master. Each visual stores an optional
+// folderId; the scheduler's list is unaffected.
+const CURATED_FOLDERS_KEY = 'curated-visuals:folders';
+const CURATED_FOLDERS_MAX = 50;
+
+async function curatedFoldersList() {
+    const flat = await events.redis(['HGETALL', CURATED_FOLDERS_KEY]);
+    const rows = [];
+    const take = (v) => { try { const r = JSON.parse(v); if (r && r.id && r.name) rows.push(r); } catch (e) { /* skip a corrupt row */ } };
+    if (Array.isArray(flat)) { for (let i = 0; i + 1 < flat.length; i += 2) take(flat[i + 1]); }
+    else if (flat && typeof flat === 'object') { Object.values(flat).forEach(take); }
+    rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    return rows;
+}
 
 // =========================================================
 // CURATED VISUALS CATALOGUE
@@ -4598,7 +4612,7 @@ const curatedVisualsApi = express.Router();
 app.use('/api/master/curated-visuals', catalogAuthLimiter, requireMaster, curatedVisualsApi);
 
 curatedVisualsApi.get('/', async (req, res) => {
-    try { res.json({ visuals: await curatedVisualsList() }); }
+    try { res.json({ visuals: await curatedVisualsList(), folders: await curatedFoldersList() }); }
     catch (e) { res.status(500).json({ error: 'Could not load curated visuals: ' + e.message }); }
 });
 
@@ -4625,10 +4639,21 @@ curatedVisualsApi.post('/', async (req, res) => {
         const type = existing ? (existing.type === 'video' ? 'video' : 'photo') : (body.type === 'video' ? 'video' : 'photo');
         const qr = type === 'video' ? null : (Object.prototype.hasOwnProperty.call(body, 'qr') ? cleanCuratedQr(body.qr) : (existing ? (existing.qr || null) : null));
 
+        // Folder (master organising only). Key absent = unchanged; null/'' = Unfiled.
+        let folderId = existing ? (existing.folderId || null) : null;
+        if (Object.prototype.hasOwnProperty.call(body, 'folderId')) {
+            if (body.folderId === null || body.folderId === '') folderId = null;
+            else {
+                const fid = String(body.folderId);
+                if (!(await curatedFoldersList()).some(f => f.id === fid)) return res.status(404).json({ error: 'That folder no longer exists.' });
+                folderId = fid;
+            }
+        }
+
         const now = Date.now();
         const row = {
             id: existing ? existing.id : crypto.randomBytes(6).toString('hex'),
-            label, url, description, qr, type,
+            label, url, description, qr, type, folderId,
             createdAt: existing ? (existing.createdAt || now) : now,
             updatedAt: now
         };
@@ -4636,6 +4661,42 @@ curatedVisualsApi.post('/', async (req, res) => {
         res.json({ success: true, visual: row, created: !existing });
     } catch (e) {
         res.status(500).json({ error: 'Could not save: ' + e.message });
+    }
+});
+
+// Create (no id) or rename (id) a folder. Body: { id?, name }.
+curatedVisualsApi.post('/folders', async (req, res) => {
+    try {
+        const body = req.body || {};
+        const name = typeof body.name === 'string' ? body.name.trim().slice(0, 40) : '';
+        if (!name) return res.status(400).json({ error: 'Give the folder a name.' });
+        const all = await curatedFoldersList();
+        const existing = body.id ? all.find(f => f.id === String(body.id)) : null;
+        if (body.id && !existing) return res.status(404).json({ error: 'That folder no longer exists.' });
+        if (!existing && all.length >= CURATED_FOLDERS_MAX) return res.status(400).json({ error: `Limit of ${CURATED_FOLDERS_MAX} folders reached.` });
+        if (all.some(f => (!existing || f.id !== existing.id) && f.name.toLowerCase() === name.toLowerCase())) {
+            return res.status(400).json({ error: 'A folder with that name already exists.' });
+        }
+        const row = { id: existing ? existing.id : crypto.randomBytes(4).toString('hex'), name, createdAt: existing ? (existing.createdAt || Date.now()) : Date.now() };
+        await events.redis(['HSET', CURATED_FOLDERS_KEY, row.id, JSON.stringify(row)]);
+        res.json({ success: true, folder: row, created: !existing });
+    } catch (e) {
+        res.status(500).json({ error: 'Could not save folder: ' + e.message });
+    }
+});
+
+// Delete a folder; its visuals go back to Unfiled (they are never deleted).
+curatedVisualsApi.delete('/folders/:id', async (req, res) => {
+    try {
+        const id = String(req.params.id);
+        const rows = await curatedVisualsList();
+        for (const r of rows) {
+            if (r.folderId === id) { r.folderId = null; await events.redis(['HSET', CURATED_VISUALS_KEY, r.id, JSON.stringify(r)]); }
+        }
+        await events.redis(['HDEL', CURATED_FOLDERS_KEY, id]);
+        res.json({ success: true });
+    } catch (e) {
+        res.status(500).json({ error: 'Could not delete folder: ' + e.message });
     }
 });
 
