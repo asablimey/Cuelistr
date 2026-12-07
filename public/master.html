@@ -475,19 +475,26 @@
             const errorMsg = document.getElementById('lock-error-msg');
             const attempt = input.value;
 
+            let res = null;
+            let msg = 'Incorrect password.';
             try {
-                const res = await fetch('/api/master/events', { headers: { 'x-admin-password': attempt } });
-                if (res.ok) {
-                    masterPassword = attempt;
-                    document.getElementById('lock-screen').style.display = 'none';
-                    document.getElementById('dashboard').style.display = 'block';
-                    const data = await res.json();
-                    renderEvents(data.events || []);
-                    loadPending();
-                    return;
-                }
-            } catch (e) { /* fall through to error state below */ }
+                res = await fetch('/api/master/events', { headers: { 'x-admin-password': attempt } });
+            } catch (e) {
+                msg = 'Could not reach the server. Your password was not checked - try again.';
+            }
+            if (res && res.ok) {
+                masterPassword = attempt;
+                document.getElementById('lock-screen').style.display = 'none';
+                document.getElementById('dashboard').style.display = 'block';
+                const data = await res.json();
+                renderEvents(data.events || []);
+                loadPending();
+                return;
+            }
+            if (res && res.status === 429) msg = 'Too many attempts from this network. Wait a few minutes and try again.';
+            else if (res && res.status !== 401) msg = 'The server had a problem (' + res.status + '). Your password was not rejected - try again.';
 
+            errorMsg.textContent = msg;
             errorMsg.style.display = 'block';
             input.value = '';
             input.focus();
