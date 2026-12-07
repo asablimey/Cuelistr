@@ -42,7 +42,7 @@
         }
         #ambient-view.is-visible { display: block; }
         .ambient-layer {
-            position: absolute; inset: 0;
+            position: absolute; inset: 0; overflow: hidden;
             opacity: 0; transition: opacity 1.2s ease;
         }
         .ambient-layer.is-active { opacity: 1; }
@@ -55,6 +55,8 @@
             color: rgba(255,255,255,0.55); font-size: 0.95rem; font-weight: 600;
             font-family: 'Khula', sans-serif; text-shadow: 0 1px 4px rgba(0,0,0,0.6);
         }
+        @keyframes ambKbIn { from { transform: scale(1); } to { transform: scale(1.12); } }
+        @keyframes ambKbOut { from { transform: scale(1.12); } to { transform: scale(1); } }
         .amb-caption {
             position: absolute; left: 0; right: 0; bottom: 0; padding: 48px 56px 40px;
             background: linear-gradient(to top, rgba(0,0,0,0.75), transparent); color: white;
@@ -1144,13 +1146,44 @@
             const pad = n => String(n).padStart(2, '0');
             return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
         }
+
+        // ---- Layer effects shared by the editor and the display ----
+        // Drop shadow that always falls straight down on screen, even when the layer is rotated or flipped.
+        function cvShadowCss(l) {
+            if (!l || !l.shadowEnabled) return '';
+            const d = l.shadowDistance != null ? l.shadowDistance : 6;
+            const blur = l.shadowBlur != null ? l.shadowBlur : 12;
+            const r = (l.rotation || 0) * Math.PI / 180;
+            const ox = ((l.flipH ? -1 : 1) * d * Math.sin(r)).toFixed(2);
+            const oy = ((l.flipV ? -1 : 1) * d * Math.cos(r)).toFixed(2);
+            return ` filter:drop-shadow(${ox}px ${oy}px ${blur}px ${escapeHtml(l.shadowColor || '#000000')});`;
+        }
+        // Brightness / contrast / saturation / blur for a photo or video (a layer or the background)
+        function cvAdjustCss(o) {
+            if (!o) return '';
+            const f = [];
+            if (o.adjBrightness != null && o.adjBrightness !== 100) f.push(`brightness(${o.adjBrightness}%)`);
+            if (o.adjContrast != null && o.adjContrast !== 100) f.push(`contrast(${o.adjContrast}%)`);
+            if (o.adjSaturation != null && o.adjSaturation !== 100) f.push(`saturate(${o.adjSaturation}%)`);
+            if (o.adjBlur) f.push(`blur(${o.adjBlur}px)`);
+            if (!f.length) return '';
+            return ` filter:${f.join(' ')};` + (o.adjBlur ? ' transform:scale(1.06);' : '');
+        }
+        function cvTextSpacingCss(l) {
+            let css = '';
+            if (l.letterSpacing) css += ` letter-spacing:${l.letterSpacing}px;`;
+            if (l.lineHeight) css += ` line-height:${l.lineHeight / 100};`;
+            if (l.textCaps) css += ' text-transform:uppercase;';
+            return css;
+        }
+
         function cvLayerOuterStyle(l) {
             const transforms = [];
             if (l.rotation) transforms.push(`rotate(${l.rotation}deg)`);
             if (l.flipH) transforms.push('scaleX(-1)');
             if (l.flipV) transforms.push('scaleY(-1)');
             const transform = transforms.length ? transforms.join(' ') : 'none';
-            return `left:${l.x}%; top:${l.y}%; width:${l.width}%; height:${l.height}%; opacity:${(l.opacity != null ? l.opacity : 100) / 100}; transform:${transform};`;
+            return `left:${l.x}%; top:${l.y}%; width:${l.width}%; height:${l.height}%; opacity:${(l.opacity != null ? l.opacity : 100) / 100}; transform:${transform};${cvShadowCss(l)}`;
         }
         function cvLayerInnerStyle(l) {
             let radius = '0';
@@ -1197,8 +1230,8 @@
                 if (!layer.url) return `<div class="cv-layer-widget">Missing file</div>`;
                 const fit = layer.fit || 'cover';
                 const mediaTag = layer.type === 'video'
-                    ? `<video src="${escapeHtml(layer.url)}" muted loop autoplay playsinline style="width:100%; height:100%; object-fit:${fit}; display:block;"></video>`
-                    : `<img src="${escapeHtml(layer.url)}" alt="" style="width:100%; height:100%; object-fit:${fit}; display:block;">`;
+                    ? `<video src="${escapeHtml(layer.url)}" muted loop autoplay playsinline style="width:100%; height:100%; object-fit:${fit}; display:block;${cvAdjustCss(layer)}"></video>`
+                    : `<img src="${escapeHtml(layer.url)}" alt="" style="width:100%; height:100%; object-fit:${fit}; display:block;${cvAdjustCss(layer)}">`;
                 const tint = layer.tintEnabled
                     ? `<div style="position:absolute; inset:0; background:${escapeHtml(layer.tintColor || '#000000')}; opacity:${(layer.tintOpacity != null ? layer.tintOpacity : 40) / 100};"></div>`
                     : '';
@@ -1215,7 +1248,7 @@
                     ? `-1.5px -1.5px 0 ${oc}, 1.5px -1.5px 0 ${oc}, -1.5px 1.5px 0 ${oc}, 1.5px 1.5px 0 ${oc}`
                     : 'none';
                 const bgCss = layer.bgEnabled ? cvHexToRgba(layer.bgColor, layer.bgOpacity != null ? layer.bgOpacity : 60) : 'transparent';
-                return `<div class="cv-layer-text" style="justify-content:${align}; text-align:${textAlign}; font-size:${layer.fontSize || 28}px; font-weight:${weight}; font-style:${fontStyle}; font-family:${fontFamily}; color:${escapeHtml(layer.color || '#ffffff')}; text-shadow:${outlineShadow}; background:${bgCss};">${escapeHtml(layer.text || '')}</div>`;
+                return `<div class="cv-layer-text" style="justify-content:${align}; text-align:${textAlign}; font-size:${layer.fontSize || 28}px; font-weight:${weight}; font-style:${fontStyle}; font-family:${fontFamily}; color:${escapeHtml(layer.color || '#ffffff')}; text-shadow:${outlineShadow}; background:${bgCss};${cvTextSpacingCss(layer)}">${escapeHtml(layer.text || '')}</div>`;
             }
             if (layer.type === 'clock') {
                 const now = new Date();
@@ -1320,8 +1353,8 @@
             }
             if (!bg.url) return `<div style="position:absolute; inset:0; background:#000;"></div>`;
             const mediaTag = bg.type === 'video'
-                ? `<video src="${escapeHtml(bg.url)}" muted loop autoplay playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:${bg.fit || 'cover'};"></video>`
-                : `<img src="${escapeHtml(bg.url)}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:${bg.fit || 'cover'};">`;
+                ? `<video src="${escapeHtml(bg.url)}" muted loop autoplay playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:${bg.fit || 'cover'};${cvAdjustCss(bg)}"></video>`
+                : `<img src="${escapeHtml(bg.url)}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:${bg.fit || 'cover'};${cvAdjustCss(bg)}">`;
             const dim = bg.dimEnabled
                 ? `<div style="position:absolute; inset:0; background:${escapeHtml(bg.dimColor || '#000000')}; opacity:${(bg.dimOpacity != null ? bg.dimOpacity : 40) / 100};"></div>`
                 : '';
@@ -1533,7 +1566,10 @@
             const caption = (item.captionTitle || '').trim() || (item.captionSubtitle || '').trim()
                 ? `<div class="amb-caption">${item.captionTitle ? `<div class="t1">${escapeHtml(item.captionTitle)}</div>` : ''}${item.captionSubtitle ? `<div class="t2">${escapeHtml(item.captionSubtitle)}</div>` : ''}</div>`
                 : '';
-            const mediaStyle = `object-fit:${item.fit || 'cover'}; object-position:${item.position || 'center'}; filter:brightness(${item.brightness || 100}%);`;
+            const kbDur = (item.durationSec || 8) + 1.5;
+            const kb = item.type === 'photo' && (item.motion === 'zoomIn' || item.motion === 'zoomOut')
+                ? ` animation:${item.motion === 'zoomIn' ? 'ambKbIn' : 'ambKbOut'} ${kbDur}s ease-in-out forwards;` : '';
+            const mediaStyle = `object-fit:${item.fit || 'cover'}; object-position:${item.position || 'center'}; filter:brightness(${item.brightness || 100}%) contrast(${item.contrast || 100}%) saturate(${item.saturation != null ? item.saturation : 100}%);${kb}`;
 
             if (item.type === 'video') {
                 incomingEl.innerHTML = `<video src="${escapeHtml(item.url)}" autoplay muted playsinline style="${mediaStyle}"></video>${caption}`;
