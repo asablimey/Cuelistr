@@ -168,6 +168,20 @@ const adminAuthLimiter = rateLimit({
     legacyHeaders: false,
     skipSuccessfulRequests: true,
     keyGenerator: (req) => `${ipKeyGenerator(req)}:${req.params.slug}`,
+    // Only a real, failed password GUESS should count toward the lockout.
+    // Requests that carry no password at all (a stale/expired session token
+    // after a server restart, or a page that auto-polls after it has locked
+    // itself and so sends an empty password) are 401s too, but they aren't
+    // guesses. Counting them used to let a single forgotten tab lock the DJ
+    // out of the event - even with the right password - until it was closed.
+    requestWasSuccessful: (req, res) => {
+        if (res.statusCode < 400) return true;
+        const pw = req.headers['x-admin-password'];
+        return typeof pw !== 'string' || pw === '';
+    },
+    // Safety valve: someone who actually knows the master password is never
+    // throttled (a constant-time sha256 compare, so it costs nothing to check).
+    skip: (req) => verifyMasterPassword(req.headers['x-admin-password']),
     message: { error: 'Too many failed admin attempts. Try again later.' }
 });
 
@@ -196,6 +210,10 @@ const forgotPasswordLimiter = rateLimit({
 // Render (and most hosts) terminate HTTPS at a proxy in front of your app -
 // needed so secure cookies and req.protocol behave correctly.
 app.set('trust proxy', 1);
+
+// Tiny health check for uptime monitors (UptimeRobot etc.): touches no event,
+// no Redis and no Spotify, so pinging it keeps Render awake at zero cost.
+app.get('/healthz', (req, res) => res.type('text/plain').send('ok'));
 
 // =========================================================
 // MIDDLEWARE
@@ -3210,6 +3228,75 @@ async function getArtistGenres(artistIds) {
 // nothing per-event about it.
 let spotifyAccessToken = "";
 
+// ---- Spotify rate-limit backoff (shared by search and the background poller) ----
+// Every event and every guest shares ONE Spotify app quota. When Spotify answers
+// 429 it says how long to wait (Retry-After); the old code ignored that and kept
+// polling every few seconds, which keeps the throttle going. Now every Spotify
+// caller backs off together until the window Spotify asked for has passed.
+let spotifyBackoffUntil = 0;
+function spotifyInBackoff() { return Date.now() < spotifyBackoffUntil; }
+function spotifyNoteRateLimited(res) {
+    const ra = Number(res && res.headers && res.headers.get ? res.headers.get('retry-after') : NaN);
+    const secs = Number.isFinite(ra) && ra > 0 ? ra : 30;
+    const until = Date.now() + Math.min(Math.max(secs * 1000, 5000), 30 * 60 * 1000); // 5s .. 30min
+    if (until > spotifyBackoffUntil) {
+        spotifyBackoffUntil = until;
+        console.error(`[SPOTIFY] Rate limited (retry-after ${Number.isFinite(ra) ? ra + 's' : 'not given'}) - pausing all Spotify calls for ${Math.round((until - Date.now()) / 1000)}s.`);
+    }
+}
+
+// Guest search cache + de-duplication. Each search used to cost 3 Spotify requests
+// every time, even for the same song 2 seconds later. Results are cached by query
+// (the per-event filters are applied afterwards, so one cached copy serves every event).
+const SPOTIFY_SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+const SPOTIFY_SEARCH_STALE_OK_MS = 6 * 60 * 60 * 1000; // during a backoff, even old results beat an error
+const SPOTIFY_SEARCH_CACHE_MAX = 500;
+const spotifySearchCache = new Map();    // query -> { items, at }
+const spotifySearchInFlight = new Map(); // query -> Promise<items>
+async function spotifySearchItems(query, pageSize, total) {
+    const key = query.trim().toLowerCase() + '|' + total;
+    const hit = spotifySearchCache.get(key);
+    const now = Date.now();
+    if (hit && now - hit.at < SPOTIFY_SEARCH_CACHE_TTL_MS) return hit.items;
+    if (spotifyInBackoff()) {
+        if (hit && now - hit.at < SPOTIFY_SEARCH_STALE_OK_MS) return hit.items;
+        const e = new Error('Spotify is rate limiting this app'); e.spotifyBusy = true; throw e;
+    }
+    if (spotifySearchInFlight.has(key)) return spotifySearchInFlight.get(key);
+    const p = (async () => {
+        if (!spotifyAccessToken) await getSpotifyToken();
+        const offsets = [];
+        for (let offset = 0; offset < total; offset += pageSize) offsets.push(offset);
+        const doFetch = () => Promise.all(offsets.map(offset =>
+            fetch(`https://api.spotify.com/v1/search?q=${encodeURIComponent(query)}&type=track&limit=${pageSize}&offset=${offset}`, {
+                headers: { 'Authorization': `Bearer ${spotifyAccessToken}` }
+            })
+        ));
+        let responses = await doFetch();
+        if (responses.some(r => r.status === 401)) { await getSpotifyToken(); responses = await doFetch(); } // expired token only
+        const limited = responses.find(r => r.status === 429);
+        if (limited) {
+            spotifyNoteRateLimited(limited);
+            if (hit && Date.now() - hit.at < SPOTIFY_SEARCH_STALE_OK_MS) return hit.items;
+            const e = new Error('Spotify is rate limiting this app'); e.spotifyBusy = true; throw e;
+        }
+        const failed = responses.find(r => !r.ok);
+        if (failed) {
+            const errBody = await failed.json().catch(() => ({}));
+            console.error('[SEARCH] Spotify rejected the request:', failed.status, JSON.stringify(errBody));
+            if (hit && Date.now() - hit.at < SPOTIFY_SEARCH_STALE_OK_MS) return hit.items;
+            const e = new Error('Spotify search failed (' + failed.status + ')'); e.spotifyFailed = true; throw e;
+        }
+        const pages = await Promise.all(responses.map(r => r.json()));
+        const items = pages.flatMap(page => page.tracks?.items || []).slice(0, total);
+        if (spotifySearchCache.size >= SPOTIFY_SEARCH_CACHE_MAX) spotifySearchCache.delete(spotifySearchCache.keys().next().value);
+        spotifySearchCache.set(key, { items, at: Date.now() });
+        return items;
+    })();
+    spotifySearchInFlight.set(key, p);
+    try { return await p; } finally { spotifySearchInFlight.delete(key); }
+}
+
 // --- Abuse/spam control ---
 const MIN_VOTE_INTERVAL_MS = 400;
 const MIN_REQUEST_INTERVAL_MS = 1500;
@@ -3984,6 +4071,11 @@ app.param('slug', async (req, res, next, slug) => {
         const event = await events.getEvent(slug);
         if (!event) return res.status(404).send('Event not found. Double check the link, or create a new one at /account.');
         req.event = event;
+        // Someone is actually looking at this event (guest, kiosk, admin or visuals page).
+        // The background Spotify poller uses this to poll quickly only when it matters.
+        const prevViewerAt = eventLastViewerAt.get(slug) || 0;
+        eventLastViewerAt.set(slug, Date.now());
+        if (Date.now() - prevViewerAt > VIEWER_ACTIVE_MS) nowPlayingLastSyncedAt.delete(slug); // first viewer after idle: refresh now-playing on the next tick
         next();
     } catch (err) {
         next(err);
@@ -4152,6 +4244,7 @@ const masterAuthLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     skipSuccessfulRequests: true,
+    skip: (req) => verifyMasterPassword(req.headers['x-admin-password']), // correct master password is never throttled
     message: { error: 'Too many failed attempts. Try again later.' }
 });
 
@@ -4270,6 +4363,7 @@ const catalogAuthLimiter = rateLimit({
     legacyHeaders: false,
     skipSuccessfulRequests: true,
     requestWasSuccessful: (req, res) => res.statusCode !== 401,
+    skip: (req) => verifyMasterPassword(req.headers['x-admin-password']), // correct master password is never throttled
     message: { error: 'Too many failed attempts. Try again later.' }
 });
 function requireMaster(req, res, next) {
@@ -4776,25 +4870,15 @@ app.get('/e/:slug/api/search', publicActionLimiter, async (req, res) => {
         // parallel requests instead of one bigger one.
         const PAGE_SIZE = 10;
         const TOTAL_RESULTS = 25;
-        const offsets = [];
-        for (let offset = 0; offset < TOTAL_RESULTS; offset += PAGE_SIZE) offsets.push(offset);
-
-        const responses = await Promise.all(offsets.map(offset =>
-            fetch(`https://api.spotify.com/v1/search?q=${encodeURIComponent(spotifyQuery)}&type=track&limit=${PAGE_SIZE}&offset=${offset}`, {
-                headers: { 'Authorization': `Bearer ${spotifyAccessToken}` }
-            })
-        ));
-
-        const failed = responses.find(r => !r.ok);
-        if (failed) {
-            const errBody = await failed.json().catch(() => ({}));
-            console.error('[SEARCH] Spotify rejected the request:', failed.status, JSON.stringify(errBody));
-            spotifyAccessToken = null;
-            return res.status(502).json({ error: "Spotify search temporarily unavailable." });
+        // Cached, de-duplicated and rate-limit aware (see spotifySearchItems).
+        let trackItems;
+        try {
+            trackItems = await spotifySearchItems(spotifyQuery, PAGE_SIZE, TOTAL_RESULTS);
+        } catch (e) {
+            if (e.spotifyBusy) return res.status(502).json({ error: "Search is busy for a moment - try again in a few seconds." });
+            if (e.spotifyFailed) return res.status(502).json({ error: "Spotify search temporarily unavailable." });
+            throw e;
         }
-
-        const pages = await Promise.all(responses.map(r => r.json()));
-        const trackItems = pages.flatMap(page => page.tracks?.items || []).slice(0, TOTAL_RESULTS);
 
         let tracks = trackItems.map(track => {
             const releaseYear = parseInt((track.album?.release_date || '').slice(0, 4), 10) || null;
@@ -7181,6 +7265,7 @@ async function syncNowPlayingForEvent(event) {
             let errText = '';
             try { errText = (await res.text()).slice(0, 200); } catch (e) { /* ignore */ }
             const retryAfter = res.headers && res.headers.get ? res.headers.get('retry-after') : null;
+            if (res.status === 429) spotifyNoteRateLimited(res);
             const prevNp = event.cachedNowPlaying || {};
             event.cachedNowPlaying = { ...prevNp, spotifyStatus: res.status, spotifyError: errText || null, retryAfterSec: retryAfter ? Number(retryAfter) : null, spotifyErrorAt: Date.now() };
             if (Date.now() - (spotifyErrLoggedAt.get(event.slug) || 0) > 60000) {
@@ -7207,6 +7292,7 @@ async function syncNowPlayingForEvent(event) {
             let qErr = '';
             if (queueRes) { try { qErr = (await queueRes.text()).slice(0, 200); } catch (e) { /* ignore */ } }
             const qStatus = queueRes ? queueRes.status : 'network error';
+            if (qStatus === 429) spotifyNoteRateLimited(queueRes);
             queueDiag = { queueStatus: qStatus, queueError: qErr || null };
             if (Date.now() - (spotifyQueueErrLoggedAt.get(event.slug) || 0) > 60000) {
                 spotifyQueueErrLoggedAt.set(event.slug, Date.now());
@@ -7325,6 +7411,50 @@ const SCHEDULER_FAST_POLL_MS = 1000;
 // mid-switch. Runtime-only, same reasoning as schedulerBoundaryWatch.
 const nowPlayingLastSyncedAt = new Map();
 
+// ---- Idle-aware polling ----
+// An event that nobody has a page open for does NOT need Spotify polled every 4s
+// (that was ~43,000 calls/day per event, burning the shared quota even with no one
+// using the site - and an uptime monitor keeps the server awake to do it forever).
+// "Viewer" = any request to that event within the last VIEWER_ACTIVE_MS. Open
+// guest/kiosk/admin/visuals pages poll constantly, so they keep the event "active".
+// Idle events are still read occasionally so Song History and the scheduler stay correct;
+// a pending scheduler switch always uses the fast cadence regardless.
+const eventLastViewerAt = new Map();           // slug -> last request time
+const VIEWER_ACTIVE_MS = 5 * 60 * 1000;
+const IDLE_POLL_SCHEDULER_MS = 15 * 1000;      // nobody watching, but a schedule is running
+const IDLE_POLL_MS = 60 * 1000;                // nobody watching, no schedule
+
+// ---- Quiet hours (overnight) ----
+// Nobody uses the site overnight in New Zealand, so with no page open the background
+// poller makes NO Spotify calls at all during this window. The moment anyone opens a
+// page it polls normally again. It ends 30 minutes before the earliest use (~6:30am) so
+// the morning is warm. Change with env vars on Render:
+//   QUIET_HOURS=00:30-06:00     (24h clock, local to QUIET_HOURS_TZ; wraps past midnight if needed)
+//   QUIET_HOURS=off             (disable quiet hours)
+//   QUIET_HOURS_TZ=Pacific/Auckland
+const QUIET_HOURS_TZ = process.env.QUIET_HOURS_TZ || 'Pacific/Auckland';
+const QUIET_HOURS_WINDOW = (() => {
+    const raw = (process.env.QUIET_HOURS || '00:30-06:00').trim();
+    if (/^off$/i.test(raw)) return null;
+    const m = raw.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+    if (!m) { console.error(`[SYNC] QUIET_HOURS "${raw}" is not HH:MM-HH:MM - quiet hours disabled.`); return null; }
+    return { start: Number(m[1]) * 60 + Number(m[2]), end: Number(m[3]) * 60 + Number(m[4]) };
+})();
+let quietHoursFormatter = null;
+function inQuietHours(nowMs) {
+    if (!QUIET_HOURS_WINDOW) return false;
+    try {
+        if (!quietHoursFormatter) quietHoursFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: QUIET_HOURS_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+        const parts = quietHoursFormatter.formatToParts(new Date(nowMs || Date.now()));
+        const mins = Number(parts.find(p => p.type === 'hour').value) * 60 + Number(parts.find(p => p.type === 'minute').value);
+        const { start, end } = QUIET_HOURS_WINDOW;
+        return start <= end ? (mins >= start && mins < end) : (mins >= start || mins < end);
+    } catch (e) {
+        return false; // bad timezone name etc: fail open (keep polling) rather than silently stop
+    }
+}
+let lastQuietState = null;
+
 let isSyncingAllEvents = false;
 let syncAllStartedAt = 0;
 const noSpotifyLoginLoggedAt = new Map();
@@ -7353,7 +7483,13 @@ async function syncAllLoadedEvents() {
         // loaded event - even one with no Spotify connection yet still has
         // a requests-open/closed setting the timetable can drive.
         const now = Date.now();
-        const dueForSync = connected.filter(event => {
+        const quietNow = inQuietHours(now);
+        if (quietNow !== lastQuietState) {
+            if (lastQuietState !== null || quietNow) console.log(`[SYNC] Quiet hours ${quietNow ? 'started: no Spotify polling for events with nobody on their pages' : 'ended: normal polling resumed'}.`);
+            lastQuietState = quietNow;
+        }
+        // While Spotify has us rate limited, don't poll at all (the scheduler tick below still runs).
+        const dueForSync = spotifyInBackoff() ? [] : connected.filter(event => {
             const waitingOnBoundary = !!event.schedulerRuntime?.pendingSwitchUri;
             // Also poll every second in the last seconds of a song, so a skip,
             // pause or the real track change reaches the displays quickly.
@@ -7363,7 +7499,12 @@ async function syncAllLoadedEvents() {
                 const remaining = np0.durationMs - (np0.progressMs + (now - np0.progressCapturedAt));
                 nearSongEnd = remaining < 12000 && remaining > -6000;
             }
-            const interval = (waitingOnBoundary || nearSongEnd) ? SCHEDULER_FAST_POLL_MS : NOW_PLAYING_NORMAL_POLL_MS;
+            const viewerActive = now - (eventLastViewerAt.get(event.slug) || 0) < VIEWER_ACTIVE_MS;
+            let interval;
+            if (!viewerActive && !waitingOnBoundary && quietNow) return false; // overnight and nobody there: no Spotify calls
+            if (waitingOnBoundary) interval = SCHEDULER_FAST_POLL_MS;
+            else if (viewerActive) interval = nearSongEnd ? SCHEDULER_FAST_POLL_MS : NOW_PLAYING_NORMAL_POLL_MS;
+            else interval = (event.musicScheduler && event.musicScheduler.enabled) ? IDLE_POLL_SCHEDULER_MS : IDLE_POLL_MS;
             const lastSynced = nowPlayingLastSyncedAt.get(event.slug) || 0;
             return now - lastSynced >= interval;
         });
