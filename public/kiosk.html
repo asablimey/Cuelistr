@@ -765,6 +765,23 @@
         .rotate-lock p { margin: 0; color: #a7a7a7; }
         @media (orientation: landscape) { .rotate-lock { display: flex; } }
     </style>
+<script>
+/* Drag-selecting text inside a field (e.g. an autofilled password) and letting go outside the popup
+   used to count as a click on the dark backdrop and close it. A "click" that starts inside a field
+   (or while text is selected) but lands on an ancestor is now ignored. */
+(function () {
+    var downEl = null;
+    addEventListener('mousedown', function (e) { downEl = e.target; }, true);
+    addEventListener('click', function (e) {
+        var t = e.target, d = downEl;
+        downEl = null;
+        if (!d || t === d || !t.contains || !t.contains(d)) return;
+        var inField = d.closest && d.closest('input,textarea,select,[contenteditable]');
+        var sel = window.getSelection && String(window.getSelection()).length > 0;
+        if (inField || sel) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+})();
+</script>
 </head>
 <body>
     <div class="rotate-lock">
@@ -1132,15 +1149,34 @@
             display.innerHTML = html;
         }
 
+        // Instant feedback: the thumb turns green (or back to grey) and the count moves the moment
+        // it is tapped; the server's answer then confirms it, or it is put back.
+        const voteInFlight = new Set();
         async function castVote(id, type) {
+            if (voteInFlight.has(id)) return;
+            voteInFlight.add(id);
+            const btn = Array.from(document.querySelectorAll('.vote-btn-up')).find(b => b.dataset.id === id);
+            const node = btn ? btn.closest('.vote-node') : null;
+            const countEl = node ? node.querySelector('.vote-count') : null;
+            const flip = () => {
+                if (!node || type !== 'up') return;
+                const on = !node.classList.contains('user-voted-up');
+                node.classList.toggle('user-voted-up', on);
+                if (countEl) countEl.textContent = Math.max(0, (parseInt(countEl.textContent, 10) || 0) + (on ? 1 : -1));
+            };
+            flip();
+            let ok = false;
             try {
                 const res = await fetch(eventUrl('/api/vote'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ id, type, voterId: voterSignatureToken })
                 });
-                if (res.ok) fetchSystemState();
+                ok = res.ok;
             } catch (e) { console.log("Voting entry exception dropped."); }
+            if (!ok) flip();   // put it back
+            voteInFlight.delete(id);
+            if (ok) fetchSystemState();
         }
 
         // ==========================================================
