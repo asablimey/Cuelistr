@@ -3618,6 +3618,15 @@ function buildSortedQueue(event) {
     })).sort((a, b) => (b.ups - b.downs) - (a.ups - a.downs));
 }
 
+// What guests and the kiosk receive: the public queue plus whether THIS voter has upvoted each
+// song (drives the green thumb), without the list of voter ids (those are cookie identities).
+function publicQueueForVoter(event, voterId) {
+    return buildSortedQueue(event).map(({ upvoters, downvoters, ...rest }) => ({
+        ...rest,
+        upvoted: !!voterId && (upvoters || []).includes(voterId)
+    }));
+}
+
 // Admin queue shape: includes "requesters" so the DJ dashboard can show who added each song.
 // Adds hasVideo to each admin queue row: true when the curated catalog has a
 // playable video for the song. Auto-matched videos are deliberately ignored.
@@ -3684,16 +3693,16 @@ function buildSortedQueueForAdmin(event) {
 // call can ever see an empty slot and reach the network; every other call
 // sees the slot already claimed and returns immediately.
 async function pushNextTrackToSpotifyIfNeeded(event) {
-    if (!event.systemConfigs.spotifyAutoQueueEnabled) return;
+    if (!event.systemConfigs.spotifyAutoQueueEnabled) return 'disabled';
 
     if (event.pushedNextTrackId) {
         const stillStaged = event.activeQueue.some(t => t.id === event.pushedNextTrackId);
-        if (stillStaged) return; // something's already lined up - leave it alone
+        if (stillStaged) return 'already-staged'; // something's already lined up - leave it alone
         event.pushedNextTrackId = null;
     }
 
     const top = buildSortedQueue(event)[0];
-    if (!top) return; // queue's empty - nothing to stage
+    if (!top) return 'empty'; // queue's empty - nothing to stage
 
     // Claim the slot before awaiting the network call, not after, so a
     // second call landing while this one is still in flight sees it as
@@ -3708,6 +3717,7 @@ async function pushNextTrackToSpotifyIfNeeded(event) {
         // with nothing queued on Spotify for the rest of the night.
         event.pushedNextTrackId = null;
     }
+    return pushed ? 'queued' : 'failed';
 }
 
 // playedHistory holds BOTH live requests (source 'request') and songs Spotify
@@ -5378,6 +5388,7 @@ function ensurePendingRequests(event) {
 // kicks off video verification and logs it. Shared by normal requests and
 // accepted pending ones. `p.requesters` is [{ name, voterId, requestedAt }].
 function enqueueApprovedRequest(event, p) {
+    let spotifyPush = Promise.resolve('already-in-queue');
     const names = p.requesters.map(r => r.name);
     const existingTrack = event.activeQueue.find(t => t.id === p.trackId);
     if (existingTrack) {
@@ -5402,8 +5413,9 @@ function enqueueApprovedRequest(event, p) {
         });
         // Only the one track that's actually next ever gets pushed to
         // Spotify (see pushNextTrackToSpotifyIfNeeded).
-        pushNextTrackToSpotifyIfNeeded(event).catch(err => {
+        spotifyPush = pushNextTrackToSpotifyIfNeeded(event).catch(err => {
             console.error(`[SPOTIFY QUEUE] (${event.slug}) Failed to stage next track:`, err.message);
+            return 'failed';
         });
     }
 
@@ -5424,6 +5436,14 @@ function enqueueApprovedRequest(event, p) {
         });
     }
     if (event.requestLog.length > 2000) event.requestLog = event.requestLog.slice(-2000);
+    return spotifyPush;   // resolves to 'queued' | 'already-staged' | 'already-in-queue' | 'disabled' | 'empty' | 'failed' (never rejects)
+}
+
+// After accepting, refresh the cached Spotify "up next" right away so the DJ screens show the new
+// song without waiting for the next 4s poll.
+function refreshSpotifyAfterAccept(event, statuses) {
+    if (statuses.includes('queued')) syncNowPlayingForEvent(event).catch(() => {});
+    return statuses.includes('failed') ? 'failed' : (statuses.includes('queued') ? 'queued' : (statuses[0] || 'none'));
 }
 
 app.post('/e/:slug/api/admin/toggle-approval-mode', (req, res) => {
@@ -5433,23 +5453,23 @@ app.post('/e/:slug/api/admin/toggle-approval-mode', (req, res) => {
     res.json({ success: true });
 });
 
-app.post('/e/:slug/api/admin/pending/accept-all', (req, res) => {
+app.post('/e/:slug/api/admin/pending/accept-all', async (req, res) => {
     const event = req.event;
     const list = ensurePendingRequests(event).splice(0);
-    list.forEach(p => enqueueApprovedRequest(event, p));
+    const statuses = await Promise.all(list.map(p => enqueueApprovedRequest(event, p)));
     events.scheduleSave(event.slug);
-    res.json({ success: true, accepted: list.length });
+    res.json({ success: true, accepted: list.length, spotify: refreshSpotifyAfterAccept(event, statuses) });
 });
 
-app.post('/e/:slug/api/admin/pending/:id/accept', (req, res) => {
+app.post('/e/:slug/api/admin/pending/:id/accept', async (req, res) => {
     const event = req.event;
     const list = ensurePendingRequests(event);
     const i = list.findIndex(p => p.id === req.params.id);
     if (i < 0) return res.status(404).json({ error: 'That request was already handled.' });
     const [p] = list.splice(i, 1);
-    enqueueApprovedRequest(event, p);
+    const status = await enqueueApprovedRequest(event, p);
     events.scheduleSave(event.slug);
-    res.json({ success: true });
+    res.json({ success: true, spotify: refreshSpotifyAfterAccept(event, [status]) });
 });
 
 app.post('/e/:slug/api/admin/pending/:id/reject', (req, res) => {
@@ -5559,7 +5579,7 @@ app.get('/e/:slug/data', publicReadLimiter, voterIdentityMiddleware, (req, res) 
         genreFilter: event.systemConfigs.genreFilter || [],
         decadeFilter: event.systemConfigs.decadeFilter || [],
         spotifyConnectEnabled: event.systemConfigs.guestSpotifyConnectEnabled,
-        queue: buildSortedQueue(event),
+        queue: publicQueueForVoter(event, req.serverVoterId),
         history: event.playedHistory.filter(h => h.source !== 'spotify'),
         // This guest's own block status (Blocked tab) - lets the guest page
         // grey out the search bar for just this one browser/device, instead
@@ -5587,7 +5607,7 @@ app.get('/e/:slug/kiosk-data', publicReadLimiter, voterIdentityMiddleware, (req,
         decadeFilter: event.systemConfigs.decadeFilter || [],
         spotifyConnectEnabled: event.kioskConfigs.spotifyConnectEnabled,
         displayOnlyMode: event.kioskConfigs.displayOnlyMode,
-        queue: buildSortedQueue(event),
+        queue: publicQueueForVoter(event, req.serverVoterId),
         history: event.playedHistory.filter(h => h.source !== 'spotify'),
         blocked: isVoterBlocked(event, req.serverVoterId)
     });
