@@ -485,6 +485,7 @@
                 <form id="form-login">
                 <div class="field"><label for="li-user">Username</label><input id="li-user" autocomplete="username" autocapitalize="off" autocorrect="off"></div>
                 <div class="field"><label for="li-pass">Password</label><input id="li-pass" type="password" autocomplete="current-password"></div>
+                <label style="display:flex;align-items:center;gap:8px;margin:2px 0 14px;font-size:0.9rem;color:#a7a7a7;font-weight:600;text-transform:none;letter-spacing:0;cursor:pointer;"><input type="checkbox" id="li-stay" checked style="width:auto;margin:0;padding:0;accent-color:#1DB954;cursor:pointer;"> Stay signed in</label>
                 <div class="err" id="li-err"></div>
                 <button type="submit" class="btn submit">Log in</button>
                 <button type="button" class="forgot" id="go-forgot">Forgot password?</button>
@@ -603,7 +604,7 @@
         }
         // After logging in or signing up, the dashboard opens in place of this page.
         wire('form-login', 'li-err', 'Could not log in.', async function () {
-            var r = await post('/api/account/login', { username: document.getElementById('li-user').value.trim(), password: document.getElementById('li-pass').value });
+            var r = await post('/api/account/login', { username: document.getElementById('li-user').value.trim(), password: document.getElementById('li-pass').value, stayLoggedIn: document.getElementById('li-stay').checked });
             if (!r.ok) return showMsg('li-err', r.data.error || 'Could not log in.');
             onAuthed(r.data.username);
         });
