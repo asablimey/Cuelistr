@@ -2411,8 +2411,7 @@ async function verifyPassword() {
                     <img src="${dataUrl}">
                     <p style="font-size:0.8rem;">${escapeHtml(guestUrl())}</p>
                     <script>window.onload = () => window.print();<\/script>
-                <script>if (navigator.standalone) { var fsb = document.getElementById('toggle-fullscreen'); if (fsb) fsb.style.display = 'none'; }</script>
-</body></html>
+                </body></html>
             `);
             win.document.close();
         }
@@ -4807,5 +4806,6 @@ async function verifyPassword() {
             if (window.ResizeObserver) new ResizeObserver(set).observe(h);
         })();
     </script>
+<script>if (navigator.standalone) { var fsb = document.getElementById('toggle-fullscreen'); if (fsb) fsb.style.display = 'none'; }</script>
 </body>
 </html>
