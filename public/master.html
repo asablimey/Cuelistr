@@ -207,6 +207,9 @@
         table.vc td.c-chk { width: 56px; text-align: center; }
         .tick { color: var(--spotify-green); font-size: 0.8rem; opacity: 0; transition: opacity 0.3s; }
         .tick.on { opacity: 1; }
+        th.sort-asc::after, th.sort-desc::after { content: ""; display: inline-block; width: 10px; height: 10px; margin-left: 4px; background: currentColor; }
+        th.sort-asc::after { -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M12%207l7%2010H5z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M12%207l7%2010H5z%27/%3E%3C/svg%3E") center/contain no-repeat; }
+        th.sort-desc::after { -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M12%2017L5%207h14z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M12%2017L5%207h14z%27/%3E%3C/svg%3E") center/contain no-repeat; }
         tr.flash td { background: rgba(29,185,84,0.16); }
         tr.panel td { padding: 12px 14px; background: #141414; }
         .panel-title { font-size: 0.8rem; color: #a7a7a7; margin-bottom: 8px; }
@@ -382,7 +385,7 @@
                 <h1>All Events</h1>
                 <div class="subtitle" id="event-count-label">Loading...</div>
             </div>
-            <button class="refresh-btn" onclick="loadEvents()">↻ Refresh</button>
+            <button class="refresh-btn" onclick="loadEvents()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg> Refresh</button>
         </div>
         <div id="events-list"></div>
 
@@ -406,7 +409,7 @@
                     <h1>Music Videos</h1>
                     <div class="subtitle"><span id="vc-count">Loading...</span></div>
                 </div>
-                <button class="refresh-btn" onclick="vcLoad()">↻ Reload</button>
+                <button class="refresh-btn" onclick="vcLoad()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg> Reload</button>
             </div>
             <details class="vc-helpbox">
                 <summary>How this table works</summary>
@@ -440,12 +443,12 @@
                         <option value="enabled">Sort: Video ON/OFF</option>
                         <option value="rating">Sort: Age rating</option>
                     </select>
-                    <button class="btn btn-admin vc-dir" id="vc-dir" onclick="vcFlipSort()" title="Reverse the sort order">▲</button>
+                    <button class="btn btn-admin vc-dir" id="vc-dir" onclick="vcFlipSort()" title="Reverse the sort order" aria-label="Reverse the sort order"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M12 7l7 10H5z"/></svg></button>
                 </div>
                 <div class="vc-group">
                     <button class="btn btn-admin" onclick="vcAddRow()">+ Add row</button>
-                    <select id="vc-np-event" title="Which event the Now playing and Add to queue (➕) buttons use. The catalog itself is shared by every event."></select>
-                    <button class="btn btn-admin" onclick="vcFromNowPlaying()">♪ Add now playing</button>
+                    <select id="vc-np-event" title="Which event the Now playing and Add to queue buttons use. The catalog itself is shared by every event."></select>
+                    <button class="btn btn-admin" onclick="vcFromNowPlaying()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0zM20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z"/></svg> Add now playing</button>
                 </div>
                 <div class="vc-group">
                     <button class="btn btn-admin" onclick="vcOpenPasteModal()">Paste rows…</button>
@@ -916,7 +919,7 @@
                 ${txt('rating', vcShowRating(raw ? r.rating : vcRatingOf(r)), 'c-rating ' + (raw ? '' : vcRatingClass(vcRatingOf(r))), 'not set', 'vc-dl-rating')}
                 ${txt('notes', r.notes || '', 'c-notes')}
                 ${txt('kind', vcShowKind(r.kind), 'c-kind', 'not set', 'vc-dl-kind')}
-                <td class="c-act"><span class="tick">✓</span><div class="act-wrap">
+                <td class="c-act"><span class="tick"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span><div class="act-wrap">
                     <button type="button" class="act-btn" data-act="preview" title="Preview, and mark the start time"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="7 4 19 12 7 20 7 4" fill="currentColor" stroke="none"/></svg></button>
                     <button type="button" class="act-btn" data-act="spotify" title="Search Spotify to fill this row"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/></svg></button>
                     <button type="button" class="act-btn" data-act="suggest" title="Suggest YouTube videos (one search, 100 quota units)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="currentColor" stroke="none"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" fill="currentColor" stroke="none"/></svg></button>
@@ -958,15 +961,13 @@
             body.innerHTML = shown.map(vcRowHtml).join('');
             unsaved.reverse().forEach(tr => body.insertBefore(tr, body.firstChild));
             document.querySelectorAll('table.vc th[data-k]').forEach(th => {
-                const handle = th.querySelector('.col-resize');
-                const base = th.textContent.replace(/ [▲▼]$/, '');
-                th.textContent = th.dataset.k === vcSortKey ? base + (vcSortDir === 1 ? ' ▲' : ' ▼') : base;
-                if (handle) th.appendChild(handle);
+                th.classList.toggle('sort-asc', th.dataset.k === vcSortKey && vcSortDir === 1);
+                th.classList.toggle('sort-desc', th.dataset.k === vcSortKey && vcSortDir !== 1);
             });
             const sortSel = document.getElementById('vc-sort');
             if ([...sortSel.options].some(o => o.value === vcSortKey)) sortSel.value = vcSortKey;
             const dirBtn = document.getElementById('vc-dir');
-            dirBtn.textContent = vcSortDir === 1 ? '▲' : '▼';
+            dirBtn.innerHTML = vcSortDir === 1 ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M12 7l7 10H5z"/></svg>' : '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M12 17L5 7h14z"/></svg>';
             dirBtn.title = vcSortDir === 1 ? 'Ascending. Click to reverse.' : 'Descending. Click to reverse.';
             vcCount(matching.length);
             vcRefreshDups();
@@ -1727,7 +1728,7 @@
                             <h1>${t.title}</h1>
                             <div class="subtitle"><b>One list for ALL events.</b> Playlists added here appear under <b>Curated Playlists</b> in every event's scheduler, and venues can't delete them. <span id="cp-count-${type}"></span></div>
                         </div>
-                        <button class="refresh-btn" onclick="cpLoad()">↻ Reload</button>
+                        <button class="refresh-btn" onclick="cpLoad()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg> Reload</button>
                     </div>
                     <div class="cp-add">
                         <input type="text" class="cp-url" id="cp-url-${type}" placeholder="Paste a Spotify playlist link" autocomplete="off" onkeydown="if(event.key==='Enter') cpAdd('${type}')">
@@ -1981,7 +1982,7 @@
                         <h1>Visuals</h1>
                         <div class="subtitle"><span id="cv-count"></span></div>
                     </div>
-                    <button class="refresh-btn" onclick="cvLoad()">↻ Reload</button>
+                    <button class="refresh-btn" onclick="cvLoad()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg> Reload</button>
                 </div>
                 <div class="cv-drop" id="cv-drop">
                     <div class="cv-hint">Drop images or videos here</div>
@@ -2057,7 +2058,7 @@
                 const rows = inFolder(f.id), fid = cvEsc(f.id), collapsed = cvCollapsed.has(f.id);
                 return `<div class="cv-sec${collapsed ? ' collapsed' : ''}" data-folder="${fid}">
                     <div class="cv-sec-head">
-                        <button class="cv-twirl" title="Collapse / expand" onclick="cvToggle('${fid}')">▾</button>
+                        <button class="cv-twirl" title="Collapse / expand" onclick="cvToggle('${fid}')" aria-label="Collapse or expand"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 9l6 6 6-6"/></svg></button>
                         <input class="cv-folder-name" type="text" value="${cvEsc(f.name)}" maxlength="40" title="Rename folder" onchange="cvRenameFolder('${fid}', this.value)">
                         <span class="cv-sec-count">${rows.length}</span>
                         <button class="btn btn-admin cv-del" onclick="cvDeleteFolder('${fid}')">Delete folder</button>
