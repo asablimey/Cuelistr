@@ -1100,7 +1100,7 @@
     <div class="sidebar-panel" id="sidebar-panel">
         <div class="sidebar-header">
             <h3>Menu</h3>
-            <button class="sidebar-close-btn" onclick="closeSidebar()">✕</button>
+            <button aria-label="Close" class="sidebar-close-btn" onclick="closeSidebar()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
         <div class="sidebar-current-venue">
             Current venue
@@ -1210,7 +1210,7 @@
         <div class="modal-box">
             <div class="modal-header">
                 <div class="modal-title">My Requests</div>
-                <button class="modal-close-btn" onclick="closeMyRequestsModal()">✕</button>
+                <button aria-label="Close" class="modal-close-btn" onclick="closeMyRequestsModal()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
             <div class="modal-body" id="my-requests-body">
                 <p class="modal-loading">Loading your requests…</p>
@@ -1232,7 +1232,7 @@
         <div class="modal-box">
             <div class="modal-header">
                 <div class="modal-title">Privacy Policy</div>
-                <button class="modal-close-btn" onclick="closePrivacyModal()">✕</button>
+                <button aria-label="Close" class="modal-close-btn" onclick="closePrivacyModal()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
             <div class="modal-body privacy-body">
                 <p class="privacy-updated">Last updated: December 2026</p>
@@ -1290,7 +1290,7 @@
         <div class="modal-box">
             <div class="modal-header">
                 <div class="modal-title">Terms of Service</div>
-                <button class="modal-close-btn" onclick="closeTermsModal()">✕</button>
+                <button aria-label="Close" class="modal-close-btn" onclick="closeTermsModal()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
             <div class="modal-body privacy-body">
                 <p class="privacy-updated">Last updated: September 2026</p>
@@ -2584,7 +2584,7 @@
     </script>
     <div id="venue-code-overlay" role="dialog" aria-modal="true" aria-labelledby="vc-title">
         <div class="vc-card">
-            <button type="button" class="vc-close" onclick="dismissVenueCodePopup()" aria-label="Close">&#10005;</button>
+            <button type="button" class="vc-close" onclick="dismissVenueCodePopup()" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             <h2 id="vc-title">Are you at the venue?</h2>
             <p>We can't tell that you're here. Enter the 6-digit code from the venue screen to request songs.</p>
             <input id="vc-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000" aria-label="6-digit venue code" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)" onkeydown="if(event.key === 'Enter') submitVenueCode()">
