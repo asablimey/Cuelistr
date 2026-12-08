@@ -695,6 +695,11 @@ async function switchDjPlaylist(event, playlistUri, opts = {}) {
         await spotifyPlayerCommand(event, 'PUT', '/shuffle', '?state=true', { skipSync: true });
     }
 
+    // A playlist with shuffle turned off has to switch it off, or it inherits shuffle from the one before.
+    if (opts.shuffle === false) {
+        await spotifyPlayerCommand(event, 'PUT', '/shuffle', '?state=false', { skipSync: true });
+    }
+
     const playlistId = extractSpotifyPlaylistId(playlistUri);
     if (!playlistId) return { success: false, error: 'Could not parse a playlist ID from that link.' };
 
@@ -3013,7 +3018,7 @@ async function tickMusicScheduler(event) {
             } else if (playlist && playlist.uri) {
                 event.schedulerRuntime.pendingSwitchUri = playlist.uri;
                 event.schedulerRuntime.pendingSwitchLabel = playlist.label;
-                event.schedulerRuntime.pendingSwitchShuffle = playlist.shuffle === true;
+                event.schedulerRuntime.pendingSwitchShuffle = playlist.shuffleOff !== true;
                 schedulerShufflePrimed.delete(event.slug);
                 console.log(`[SCHEDULER] (${event.slug}) "${currentRule.id}" now active - queued handoff to "${playlist.label}".`);
             }
@@ -3028,7 +3033,7 @@ async function tickMusicScheduler(event) {
             if (fallbackUri && !playlistIsAlreadyPlaying(event, fallbackUri)) {
                 event.schedulerRuntime.pendingSwitchUri = fallbackUri;
                 event.schedulerRuntime.pendingSwitchLabel = 'Fallback Playlist';
-                event.schedulerRuntime.pendingSwitchShuffle = false;
+                event.schedulerRuntime.pendingSwitchShuffle = true;
                 schedulerShufflePrimed.delete(event.slug);
                 console.log(`[SCHEDULER] (${event.slug}) No rule covers this time - queued handoff back to the Fallback Playlist.`);
             }
@@ -6205,7 +6210,7 @@ app.post('/e/:slug/api/admin/scheduler', (req, res) => {
         const id = extractSpotifyPlaylistId(uriRaw);
         if (!label || !id) return null;
         const type = p.type === 'karaoke' ? 'karaoke' : 'crowddj';
-        return { id: typeof p.id === 'string' && p.id ? p.id : crypto.randomUUID(), label, uri: uriRaw, type, shuffle: p.shuffle === true };
+        return { id: typeof p.id === 'string' && p.id ? p.id : crypto.randomUUID(), label, uri: uriRaw, type, shuffleOff: p.shuffleOff === true };
     }).filter(Boolean).slice(0, 50) : event.musicScheduler.playlists;
 
     const validDays = new Set([0, 1, 2, 3, 4, 5, 6]);
