@@ -1915,10 +1915,9 @@ body.has-player #player { position: absolute; }
             try { localStorage.setItem('adminHintsOn', hintsOn ? '1' : '0'); } catch (e) { /* ignore */ }
         }
 
-        // ---- Admin session: same token + 30 minute idle lock as admin.html (shared via localStorage) ----
+        // ---- Admin session: stays signed in (shared via localStorage) ----
         let adminPassword = '';
         let isAuthorized = false;
-        const ADMIN_IDLE_LOCK_MS = 30 * 60 * 1000;
         const ADMIN_SESSION_KEY = 'cuelistr_admin_session:' + EVENT_SLUG;
         let adminToken = '';
         let lastActivityWrite = 0;
@@ -1944,7 +1943,6 @@ body.has-player #player { position: absolute; }
         function setAdminLockedFlag() { try { localStorage.setItem(ADMIN_LOCKED_KEY, '1'); } catch (e) { /* ignore */ } }
         function clearAdminLockedFlag() { try { localStorage.removeItem(ADMIN_LOCKED_KEY); } catch (e) { /* ignore */ } }
         async function accountAdminToken() {
-            try { if (localStorage.getItem(ADMIN_LOCKED_KEY)) return null; } catch (e) { /* ignore */ }
             try {
                 const res = await fetch(eventUrl('/api/admin/session'), { method: 'POST' });
                 if (!res.ok) return null;
@@ -1952,7 +1950,15 @@ body.has-player #player { position: absolute; }
                 return d && d.token ? d.token : null;
             } catch (e) { return null; }
         }
-        function storedSessionFresh(s) { return !!(s && s.token && Date.now() - (s.lastActive || 0) < ADMIN_IDLE_LOCK_MS); }
+        function storedSessionFresh(s) { return !!(s && s.token); }
+        // Waits out a restarting server (up to a minute) so a saved login isn't thrown away.
+        async function fetchWhenReady(url, opts) {
+            for (let i = 0; i < 12; i++) {
+                try { const r = await fetch(url, opts); if (r.status < 500) return r; } catch (e) { /* not up yet */ }
+                await new Promise(done => setTimeout(done, 5000));
+            }
+            return fetch(url, opts);
+        }
         async function startAdminSession(password) {
             try {
                 const res = await fetch(eventUrl('/api/admin/session'), { method: 'POST', headers: { 'x-admin-password': password } });
@@ -1991,13 +1997,10 @@ body.has-player #player { position: absolute; }
             }
             return res;
         };
-        setInterval(() => {
-            if (!adminToken) return;
-            if (!storedSessionFresh(readAdminSession())) { setAdminLockedFlag(); lockAdmin('Locked after 30 minutes of inactivity. Enter the admin password to continue.'); }
-        }, 30000);
         async function unlockWithToken(token) {
             const lock = $('admin-lock-screen');
-            const res = await fetch(eventUrl('/api/admin/data'), { headers: { 'x-admin-token': token } });
+            const res = await fetchWhenReady(eventUrl('/api/admin/data'), { headers: { 'x-admin-token': token } });
+            if (res.status === 401) clearAdminSession();
             if (!res.ok) return false;
             adminToken = token;
             adminPassword = '';
@@ -2015,7 +2018,6 @@ body.has-player #player { position: absolute; }
             try {
                 const s = readAdminSession();
                 if (storedSessionFresh(s) && await unlockWithToken(s.token)) return true;
-                clearAdminSession();
                 const t = await accountAdminToken(); // logged in as this event's owner? no password needed
                 if (t && await unlockWithToken(t)) return true;
             } catch (e) { /* offline - fall back to the lock screen */ }
