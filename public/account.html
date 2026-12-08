@@ -530,7 +530,7 @@
         <div class="auth-panel">
             <div class="auth-logo"><img src="/assets/cuelistr-logo-dark.svg" alt="Cuelistr" onerror="this.replaceWith(document.createTextNode('Cuelistr'))"></div>
             <div class="auth-card">
-                <button type="button" class="x" id="close-signin" aria-label="Close">×</button>
+                <button type="button" class="x" id="close-signin" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                 <h2 id="signin-title">Host sign in</h2>
                 <p class="auth-sub" id="signin-sub">Please sign in to continue</p>
                 <div class="tabs">
@@ -574,7 +574,7 @@
     <!-- Privacy policy (same text as the guest page) -->
     <div class="backdrop" id="privacy-backdrop" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
         <div class="modal wide">
-            <button type="button" class="x" id="close-privacy" aria-label="Close">×</button>
+            <button type="button" class="x" id="close-privacy" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             <h2 id="privacy-title">Privacy Policy</h2>
             <div class="privacy-body">
                 <p class="privacy-updated">Last updated: September 2026</p>
@@ -974,7 +974,7 @@
     function guide() {
         var o = document.createElement('div');
         o.className = 'hl-over'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Getting Started');
-        o.innerHTML = '<div class="hl-wrap"><div class="hl-head"><h2>Getting Started</h2><button type="button" class="hl-x" aria-label="Close">&times;</button></div>' +
+        o.innerHTML = '<div class="hl-wrap"><div class="hl-head"><h2>Getting Started</h2><button type="button" class="hl-x" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
             '<div class="hl-grid">' + STEPS.map(function (s, i) { return '<section class="hl-step"><i>' + (i + 1) + '</i><strong>' + s[0] + '</strong><ul><li>' + s.slice(1).join('</li><li>') + '</li></ul></section>'; }).join('') + '</div></div>';
         function close() { o.remove(); document.removeEventListener('keydown', esc); }
         function esc(e) { if (e.key === 'Escape') close(); }
