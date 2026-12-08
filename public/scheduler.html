@@ -1198,7 +1198,7 @@
                     <input type="hidden" id="new-item-type" value="crowddj">
                     <input type="text" id="new-playlist-label" placeholder="Name (e.g. Lunch Vibes)" maxlength="60">
                     <input type="text" id="new-playlist-url" placeholder="Spotify playlist link or URI">
-                    <button type="button" class="btn btn-ghost btn-small" id="new-playlist-shuffle" onclick="toggleNewPlaylistShuffle()" aria-pressed="false" title="When the schedule switches to this playlist, shuffle is turned on first so it starts on a random song.">Shuffle on switch: Off</button>
+                    <button type="button" class="btn btn-ghost btn-small" id="new-playlist-shuffle" onclick="toggleNewPlaylistShuffle()" aria-pressed="true" title="When the schedule switches to this playlist, shuffle is turned on first so it starts on a random song.">Shuffle on switch: On</button>
                     <button class="btn btn-primary btn-small" onclick="addPlaylist()">Add Playlist</button>
                 </div>
                 <div id="playlist-list"></div>
@@ -2290,7 +2290,7 @@
                          ondragstart="onChipDragStart(event, '${escapeHtml(p.id)}')" onclick="addFromLibrary('playlist', '${escapeHtml(p.id)}')" title="Tap to add to the day shown, or drag onto the timeline">
                         <span class="chip-swatch" style="background:${playlistColor(p.id)}"></span>
                         <span class="chip-label">${escapeHtml(p.label)}</span>
-                        <button type="button" class="chip-action${p.shuffle ? ' on' : ''}" onclick="event.stopPropagation(); togglePlaylistShuffle('${escapeHtml(p.id)}')" title="${p.shuffle ? 'Shuffle is turned on before the schedule switches to this playlist. Click to turn off.' : 'Click to shuffle this playlist when the schedule switches to it.'}">Shuffle</button>
+                        <button type="button" class="chip-action${p.shuffleOff ? '' : ' on'}" onclick="event.stopPropagation(); togglePlaylistShuffle('${escapeHtml(p.id)}')" title="${p.shuffleOff ? 'Click to shuffle this playlist when the schedule switches to it.' : 'Shuffle is turned on before the schedule switches to this playlist. Click to turn off.'}">Shuffle</button>
                         <button aria-label="Remove" class="chip-remove" onclick="event.stopPropagation(); removePlaylist('${escapeHtml(p.id)}')" title="Remove"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                     </div>
                 `));
@@ -2329,7 +2329,7 @@
 
         // "Shuffle on switch" for the playlist being added: when the schedule hands over to it,
         // the server turns Spotify's shuffle on first, so it opens on a random song.
-        let newPlaylistShuffle = false;
+        let newPlaylistShuffle = true;
         function setNewPlaylistShuffle(on) {
             newPlaylistShuffle = !!on;
             const btn = document.getElementById('new-playlist-shuffle');
@@ -2341,7 +2341,7 @@
         function togglePlaylistShuffle(id) {
             const p = playlists.find(x => x.id === id);
             if (!p) return;
-            p.shuffle = !p.shuffle;
+            p.shuffleOff = !p.shuffleOff;
             renderPlaylists();
         }
 
@@ -2355,9 +2355,9 @@
             if (!label) return showToast('Give the playlist a name first.', 'error');
             const id = extractPlaylistIdClientSide(url);
             if (!id) return showToast('Could not read a playlist link/URI from that.', 'error');
-            playlists.push({ id: genId(), label, uri: url, type, shuffle: newPlaylistShuffle });
+            playlists.push({ id: genId(), label, uri: url, type, shuffleOff: !newPlaylistShuffle });
             labelInput.value = ''; urlInput.value = '';
-            setNewPlaylistShuffle(false);
+            setNewPlaylistShuffle(true);
             document.getElementById('add-playlist-form').classList.remove('open');
             renderPlaylists();
         }
@@ -3331,7 +3331,7 @@
         function syncModalShuffle() {
             const box = document.getElementById('modal-shuffle');
             const p = playlists.find(x => x.id === document.getElementById('modal-playlist').value);
-            if (box) box.checked = !!(p && p.shuffle);
+            if (box) box.checked = !(p && p.shuffleOff);
         }
 
         function openModal(ruleId) {
@@ -5979,7 +5979,7 @@
             } else {
                 rule.playlistId = document.getElementById('modal-playlist').value;
                 const shufflePlaylist = playlists.find(x => x.id === rule.playlistId);
-                if (shufflePlaylist) shufflePlaylist.shuffle = document.getElementById('modal-shuffle').checked;
+                if (shufflePlaylist) shufflePlaylist.shuffleOff = !document.getElementById('modal-shuffle').checked;
                 renderPlaylists();
                 rule.volume = document.getElementById('modal-volume-enabled').checked ? parseInt(document.getElementById('modal-volume').value, 10) : null;
                 const reqVal = document.getElementById('modal-requests').value;
