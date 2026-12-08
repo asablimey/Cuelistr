@@ -284,6 +284,9 @@
         #signin-backdrop .x { left: auto; right: calc(var(--cp) - 11px); top: calc(var(--cp) - 4px); }
     }
     .hidden { display: none; }
+    /* Signed in: the home page keeps one "My events" button per group and drops the sign-up pitch. */
+    .dup-hidden { display: none !important; }
+    body.signed-in .signed-out-only { display: none; }
     .modal.wide { max-width: 720px; }
     .privacy-body h4 { margin: 24px 0 8px; font-size: 1.02rem; color: #1DB954; }
     .privacy-body h4:first-of-type { margin-top: 0; }
@@ -303,6 +306,29 @@
         .hero { grid-template-columns: 1fr; gap: 36px; padding-top: 2vh; }
         .phone { transform: rotateY(-8deg) rotateX(3deg) rotateZ(1.5deg); }
         .actions .btn { flex: 1 1 auto; }
+    }
+
+    /* ---------- phone layout for the dashboard (header, tabs, event cards) ---------- */
+    @media (max-width: 560px) {
+        #dash { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+        .dash-top { padding: 0 16px; gap: 10px; }
+        .dash-top .brand { flex: 0 1 auto; min-width: 0; }
+        .dash-top .brand img { height: 34px; max-width: 42vw; }
+        .dash-top nav { gap: 10px; min-width: 0; flex: 0 1 auto; }
+        .dash-top .who { font-size: 0.88rem; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .dash-top .nav-btn { white-space: nowrap; padding: 8px 14px; font-size: 0.85rem; }
+        .dash-wrap { margin-top: 20px; padding: 0 16px; }
+        .dash-wrap h1 { font-size: 1.9rem; }
+        .dtabs { display: flex; width: 100%; margin: 16px 0 18px; padding: 4px; gap: 2px; }
+        .dtab { flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 11px 4px; font-size: 0.92rem; text-align: center; }
+        .evgrid { gap: 14px; }
+        .card { padding: 20px 18px; border-radius: 18px; }
+        .ev { gap: 14px; }
+        .ev-name { font-size: 1.1rem; gap: 8px; }
+        .ev-meta { font-size: 0.86rem; line-height: 1.55; word-break: break-word; }
+        .ev-actions { gap: 8px; }
+        .ev-actions .btn.small { flex: 1 1 auto; padding: 11px 14px; font-size: 0.9rem; white-space: nowrap; }
+        .dform { max-width: none; }
     }
 </style>
 <script>
@@ -376,7 +402,7 @@
         </div>
     </section>
 
-    <section class="section">
+    <section class="section signed-out-only">
         <div class="band">
             <h2>Ready to host?</h2>
             <p>Create an event, link your Spotify, and share the QR code or link for your guests.</p>
@@ -662,9 +688,17 @@
                 el.setAttribute('data-was-text', el.textContent);
                 el.textContent = 'My events'; el.removeAttribute('data-signin'); el.removeAttribute('data-signup'); el.setAttribute('data-dash', '');
             });
+            // Several buttons side by side would all say "My events": keep only the first in each group.
+            document.body.classList.add('signed-in');
+            document.querySelectorAll('.actions').forEach(function (g) {
+                var ds = g.querySelectorAll('[data-dash]');
+                for (var i = 1; i < ds.length; i++) ds[i].classList.add('dup-hidden');
+            });
         }
         // Undo relabelSignedIn: the home page buttons go back to Sign in / Sign up.
         function relabelSignedOut() {
+            document.body.classList.remove('signed-in');
+            document.querySelectorAll('.dup-hidden').forEach(function (el) { el.classList.remove('dup-hidden'); });
             document.querySelectorAll('[data-dash][data-was]').forEach(function (el) {
                 el.textContent = el.getAttribute('data-was-text');
                 el.setAttribute('data-' + el.getAttribute('data-was'), '');
