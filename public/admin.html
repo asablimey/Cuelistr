@@ -1029,6 +1029,16 @@
 @media (display-mode: standalone) { html { min-height: 100vh; } }</style>
 </head>
 <body class="has-player">
+<!-- Admin is desktop only: phones and tablets are sent to the Manager page -->
+<script>
+if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
+    var block = document.createElement('div');
+    block.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#121212;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:30px;text-align:center';
+    block.innerHTML = '<h2 style="margin:0">Admin is for desktop</h2><p style="margin:0;color:#a7a7a7">Use Manager on your phone or tablet.</p><a style="background:#1DB954;color:#fff;padding:14px 28px;border-radius:50px;font-weight:700;text-decoration:none">Open Manager</a>';
+    block.querySelector('a').href = '/e/' + location.pathname.split('/')[2] + '/manager';
+    document.body.appendChild(block);
+}
+</script>
 
     <div id="admin-lock-screen">
         <div class="lock-container">
