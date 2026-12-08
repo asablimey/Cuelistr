@@ -3,6 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script>/* iOS zooms in when you tap a field with text under 16px, and stays zoomed. maximum-scale=1 stops that; pinch zoom still works on iOS. */
+    if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        document.querySelector('meta[name="viewport"]').content += ', maximum-scale=1';
+    }</script>
     <link rel="stylesheet" href="/layout.css">
     <link rel="icon" type="image/svg+xml" href="/assets/cuelistr-icon.svg">
     <link rel="icon" type="image/png" href="/assets/favicon.png">
@@ -12,7 +16,7 @@
     <script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); }); }</script>
     <title>Cuelistr Manager</title>
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="Manager">
     <style>
         /* No blue tap/click highlight on buttons (keyboard focus rings are kept for accessibility) */
@@ -1246,6 +1250,8 @@ body.has-player { overflow: hidden; }
     }, true);
 })();
 </script>
+<style>@media (display-mode: standalone) { #toggle-fullscreen { display: none !important; } }</style>
+<style>.player { padding-bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) - 14px)); }</style>
 </head>
 <body>
 
@@ -1777,6 +1783,11 @@ body.has-player { overflow: hidden; }
 
         // ---- Fullscreen (same as admin.html) ----
         function toggleFullscreen() {
+            // iPhone browsers can't put a page fullscreen, so explain the Home Screen route instead
+            if (!document.documentElement.requestFullscreen) {
+                alert('For full screen on iPhone: tap Share, then "Add to Home Screen", and open Cuelistr from that icon.');
+                return;
+            }
             if (!document.fullscreenElement) {
                 document.documentElement.requestFullscreen().catch(err => console.log(`Error enabling fullscreen: ${err.message}`));
             } else {
@@ -3768,5 +3779,6 @@ body.has-player { overflow: hidden; }
         setInterval(pollNowPlaying, 4000);
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>if (navigator.standalone) { var fsb = document.getElementById('toggle-fullscreen'); if (fsb) fsb.style.display = 'none'; }</script>
 </body>
 </html>
