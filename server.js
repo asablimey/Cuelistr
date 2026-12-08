@@ -167,7 +167,7 @@ const adminAuthLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     skipSuccessfulRequests: true,
-    keyGenerator: (req) => `${ipKeyGenerator(req)}:${req.params.slug}`,
+    keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${req.params.slug}`,
     // Only a real, failed password GUESS should count toward the lockout.
     // Requests that carry no password at all (a stale/expired session token
     // after a server restart, or a page that auto-polls after it has locked
@@ -4383,10 +4383,10 @@ const masterAuthLimiter = rateLimit({
 // the logs, raise these further rather than tighten them.
 const publicActionLimiter = rateLimit({
     windowMs: 60 * 1000,
-    limit: 90,
+    limit: 600,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => `${ipKeyGenerator(req)}:${req.params.slug}`,
+    keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${req.params.slug}`,
     message: { error: 'Too many requests from this network - slow down and try again in a moment.' }
 });
 
@@ -4397,10 +4397,10 @@ const publicActionLimiter = rateLimit({
 // throttle real usage. Same shared-IP caveat as above, hence the high ceiling.
 const publicReadLimiter = rateLimit({
     windowMs: 60 * 1000,
-    limit: 600,
+    limit: 6000,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => `${ipKeyGenerator(req)}:${req.params.slug}`,
+    keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${req.params.slug}`,
     message: { error: 'Too many requests from this network - slow down and try again in a moment.' }
 });
 // =========================================================
@@ -5206,7 +5206,7 @@ const venueCodeIpLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     skipSuccessfulRequests: true,
-    keyGenerator: (req) => `${ipKeyGenerator(req)}:${req.params.slug}`,
+    keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${req.params.slug}`,
     message: { error: 'Too many wrong codes from this network. Try again in a few minutes.' }
 });
 
