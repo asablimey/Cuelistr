@@ -829,7 +829,7 @@
             list-style: none; display: flex; align-items: center; justify-content: space-between;
         }
         .stat-box summary::-webkit-details-marker { display: none; }
-        .stat-box summary::after { content: '▾'; color: var(--text-muted); transition: transform 0.15s ease; }
+        .stat-box summary::after { content: ''; width: 16px; height: 16px; flex: none; background: var(--text-muted); -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%209l6%206%206-6%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%209l6%206%206-6%27/%3E%3C/svg%3E") center/contain no-repeat; transition: transform 0.15s ease; }
         .stat-box[open] summary::after { transform: rotate(180deg); }
         .stat-box summary:hover { background: rgba(255,255,255,0.03); }
         .stat-box-body { padding: 0 16px 16px; max-height: 420px; overflow-y: auto; }
@@ -1357,7 +1357,7 @@ body.has-player #player { position: absolute; }
     <div class="sidebar-panel" id="sidebar-panel">
         <div class="sidebar-header">
             <h3>Menu</h3>
-            <button class="sidebar-close-btn" onclick="closeSidebar()" aria-label="Close menu">&#10005;</button>
+            <button class="sidebar-close-btn" onclick="closeSidebar()" aria-label="Close menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
         <button type="button" id="nav-setup" class="sidebar-nav-item" onclick="go('setup')">Setup guide</button>
         <button type="button" id="nav-play" class="sidebar-nav-item active-tab" onclick="go('play')">Playback and live queue</button>
@@ -1709,7 +1709,7 @@ body.has-player #player { position: absolute; }
     <!-- Account login popup -->
     <div id="account-modal-overlay">
         <div class="acct-modal" role="dialog" aria-modal="true" aria-labelledby="acct-title">
-            <button type="button" class="acct-close" onclick="closeAccountModal()" aria-label="Close">&#10005;</button>
+            <button type="button" class="acct-close" onclick="closeAccountModal()" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             <h2 id="acct-title">Your Account</h2>
             <div class="acct-tabs">
                 <button type="button" class="acct-tab active" id="acct-tab-login" onclick="switchAcctTab('login')">Log In</button>
@@ -1842,7 +1842,7 @@ body.has-player #player { position: absolute; }
             document.getElementById('su-grid').innerHTML = SETUP_STEPS.map((s, i) => {
                 const d = done.includes(s.id);
                 return `<div class="su-card${d ? ' done' : ''}">
-                    <div class="su-head"><span class="su-num">${d ? '&#10003;' : i + 1}</span><span class="su-title">${s.title}</span></div>
+                    <div class="su-head"><span class="su-num">${d ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>' : i + 1}</span><span class="su-title">${s.title}</span></div>
                     <div class="su-text">${s.text}</div>
                     <div class="su-actions">
                         <button type="button" class="su-go" onclick="setupRun('${s.id}')">${s.btn}</button>
@@ -2437,9 +2437,9 @@ body.has-player #player { position: absolute; }
             return `<div class="song-row"><div class="song-details"><img src="${safeImageUrl(s.artwork)}" alt=""><div class="text-container"><p class="song-title">${escapeHtml(s.title)}</p><p class="song-artist">${escapeHtml(s.artist)}</p></div></div><div class="actions">${arrowBtn(s.id, true)}</div></div>
                 <div class="song-drop">${line('Title', s.title)}${line('Artist', s.artist)}${line('Length', length)}${line('BPM', bpm)}
                 <div class="sd-actions">
-                    <button type="button" data-act="now">&#9654;<small>Play now</small></button>
-                    <button type="button" data-act="next">&#9197;<small>Play next</small></button>
-                    <button type="button" data-act="block" class="${isBlocked(s.id) ? 'on' : ''}">&#8856;<small>${isBlocked(s.id) ? 'Unblock' : 'Block song'}</small></button>
+                    <button type="button" data-act="now"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M7 4.5v15L20 12z"/></svg><small>Play now</small></button>
+                    <button type="button" data-act="next"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M4 5v14l11-7zM17 5h3v14h-3z"/></svg><small>Play next</small></button>
+                    <button type="button" data-act="block" class="${isBlocked(s.id) ? 'on' : ''}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM5.7 5.7l12.6 12.6"/></svg><small>${isBlocked(s.id) ? 'Unblock' : 'Block song'}</small></button>
                 </div></div>`;
         }
 
@@ -4015,7 +4015,7 @@ document.addEventListener('touchmove', function (e) {
     function guide() {
         var o = document.createElement('div');
         o.className = 'hl-over'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Getting Started');
-        o.innerHTML = '<div class="hl-wrap"><div class="hl-head"><h2>Getting Started</h2><button type="button" class="hl-x" aria-label="Close">&times;</button></div>' +
+        o.innerHTML = '<div class="hl-wrap"><div class="hl-head"><h2>Getting Started</h2><button type="button" class="hl-x" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
             '<div class="hl-grid">' + STEPS.map(function (s, i) { return '<section class="hl-step"><i>' + (i + 1) + '</i><strong>' + s[0] + '</strong><ul><li>' + s.slice(1).join('</li><li>') + '</li></ul></section>'; }).join('') + '</div></div>';
         function close() { o.remove(); document.removeEventListener('keydown', esc); }
         function esc(e) { if (e.key === 'Escape') close(); }
