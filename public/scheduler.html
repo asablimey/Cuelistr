@@ -1559,6 +1559,24 @@
             writeAdminSession(adminToken, now);
         }
         ['keydown', 'click', 'touchstart', 'mousemove', 'scroll'].forEach(ev => window.addEventListener(ev, markAdminActive, { passive: true }));
+
+        // ---- Sign in with the account (no event password needed) ----
+        // The server already lets the account that owns this event in without the event password.
+        // This asks for a session token on that basis, so opening an event while logged in
+        // never shows the lock screen. After a deliberate idle lock the page asks for the
+        // password once (the flag is cleared when it is entered), so the lock still means something.
+        const ADMIN_LOCKED_KEY = 'cuelistr_admin_locked:' + EVENT_SLUG;
+        function setAdminLockedFlag() { try { localStorage.setItem(ADMIN_LOCKED_KEY, '1'); } catch (e) { /* ignore */ } }
+        function clearAdminLockedFlag() { try { localStorage.removeItem(ADMIN_LOCKED_KEY); } catch (e) { /* ignore */ } }
+        async function accountAdminToken() {
+            try { if (localStorage.getItem(ADMIN_LOCKED_KEY)) return null; } catch (e) { /* ignore */ }
+            try {
+                const res = await fetch(eventUrl('/api/admin/session'), { method: 'POST' });
+                if (!res.ok) return null;
+                const d = await res.json();
+                return d && d.token ? d.token : null;
+            } catch (e) { return null; }
+        }
         function storedSessionFresh(s) { return !!(s && s.token && Date.now() - (s.lastActive || 0) < ADMIN_IDLE_LOCK_MS); }
         async function startAdminSession(password) {
             try {
@@ -1568,6 +1586,7 @@
                 adminToken = d.token;
                 lastActivityWrite = Date.now();
                 writeAdminSession(adminToken, lastActivityWrite);
+                clearAdminLockedFlag(); // the password was just entered
                 return true;
             } catch (e) { return false; }
         }
@@ -1603,7 +1622,7 @@
         };
         setInterval(() => {
             if (!adminToken) return;
-            if (!storedSessionFresh(readAdminSession())) lockAdmin('Locked after 30 minutes of inactivity. Enter the admin password to continue.');
+            if (!storedSessionFresh(readAdminSession())) { setAdminLockedFlag(); lockAdmin('Locked after 30 minutes of inactivity. Enter the admin password to continue.'); }
         }, 30000);
         let playlists = [];
         let rules = [];
@@ -1886,11 +1905,18 @@
         });
 
         // Reloading (or opening this page from admin) restores a recent session without asking for the password again.
-        (function restoreSchedulerSession() {
+        (async function restoreSchedulerSession() {
             const s = readAdminSession();
-            if (!storedSessionFresh(s)) { clearAdminSession(); return; }
+            let token = null;
+            if (storedSessionFresh(s)) token = s.token;
+            else {
+                clearAdminSession();
+                document.getElementById('lock-screen').style.visibility = 'hidden';
+                token = await accountAdminToken(); // logged in as this event's owner? no password needed
+                if (!token) { document.getElementById('lock-screen').style.visibility = 'visible'; return; }
+            }
             document.getElementById('lock-screen').style.visibility = 'hidden';
-            verifyLogin(s.token);
+            verifyLogin(token);
         })();
 
         // When embedded in an iframe on the admin page, the admin page
