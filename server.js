@@ -6370,6 +6370,16 @@ app.post('/e/:slug/api/admin/playback/repeat', async (req, res) => {
 // Seeking needs the caller to know roughly where they clicked - client sends
 // the target position, we just relay it. Spotify clamps out-of-range values
 // itself rather than erroring, so no bounds-checking needed here.
+// Manager's "Play next" button: adds the song to Spotify's own queue.
+app.post('/e/:slug/api/admin/playback/play-next', async (req, res) => {
+    const trackId = req.body && req.body.trackId;
+    if (typeof trackId !== 'string' || !/^[A-Za-z0-9]{22}$/.test(trackId)) {
+        return res.status(400).json({ success: false, error: 'Invalid track ID.' });
+    }
+    const ok = await queueTrackOnSpotify(req.event, trackId);
+    res.status(ok ? 200 : 400).json(ok ? { success: true } : { success: false, error: 'Spotify would not queue that song.' });
+});
+
 app.post('/e/:slug/api/admin/playback/seek', async (req, res) => {
     const positionMs = parseInt(req.body.positionMs);
     if (!Number.isInteger(positionMs) || positionMs < 0) return res.status(400).json({ error: 'positionMs must be a non-negative integer.' });
