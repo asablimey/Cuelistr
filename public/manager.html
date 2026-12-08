@@ -1257,8 +1257,9 @@ body.has-player { overflow: hidden; }
 html, body { overscroll-behavior: none; }
 body.has-player { position: fixed; top: 0; right: 0; bottom: 0; left: 0; height: auto; width: 100%; }
 body.has-player #player { position: absolute; }
-/* Home Screen app: 100vh is the full height, avoiding the short viewport gap at the bottom */
-@media (display-mode: standalone) { body.has-player { bottom: auto; height: 100vh; } }
+
+/* Any strip iOS leaves below the page takes the player's colour */
+@media (display-mode: standalone) { html:has(body.has-player) { background-color: var(--hover-bg); } }
 </style>
 </head>
 <body>
@@ -3793,6 +3794,23 @@ body.has-player #player { position: absolute; }
 document.addEventListener('touchmove', function (e) {
     if (document.body.classList.contains('has-player') && e.target.closest('body > .header, .mix-strip, #player')) e.preventDefault();
 }, { passive: false });
+</script>
+<script>
+/* TEMPORARY: tap the "Playing" strip to see this phone's screen measurements */
+document.addEventListener('click', function (e) {
+    if (!e.target.closest('.mix-strip')) return;
+    var p = document.createElement('div');
+    p.style.cssText = 'position:absolute;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);height:100vh;box-sizing:content-box';
+    document.body.appendChild(p);
+    var c = getComputedStyle(p), player = document.getElementById('player').getBoundingClientRect();
+    alert(['standalone: ' + !!navigator.standalone,
+        'screen: ' + screen.height, 'inner: ' + innerHeight, 'visual: ' + (window.visualViewport ? Math.round(visualViewport.height) : '-'),
+        '100vh: ' + c.height, 'inset top: ' + c.paddingTop, 'inset bottom: ' + c.paddingBottom,
+        'body: ' + Math.round(document.body.getBoundingClientRect().height), 'player bottom: ' + Math.round(player.bottom),
+        'status bar: ' + (document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]') || {}).content,
+        navigator.userAgent].join('\n'));
+    p.remove();
+});
 </script>
 </body>
 </html>
