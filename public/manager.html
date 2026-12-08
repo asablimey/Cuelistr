@@ -944,6 +944,26 @@
         .pend-btn { border: none; border-radius: 20px; padding: 8px 14px; font-weight: 700; font-size: 0.8rem; cursor: pointer; color: #fff; }
         .pend-yes { background: var(--spotify-green, #1DB954); }
         .pend-no { background: var(--red-action, #e91429); }
+    
+        /* --- Setup guide cards --- */
+        .su-intro { color: var(--text-muted); margin: -8px 0 16px; font-size: 0.9rem; line-height: 1.4; }
+        .su-progress { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+        .su-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--border-strong, #333); overflow: hidden; }
+        .su-bar > i { display: block; height: 100%; width: 0; background: var(--spotify-green); transition: width .25s ease; }
+        .su-count { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+        .su-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+        .su-card { display: flex; flex-direction: column; gap: 8px; background: var(--card-bg); border: 1px solid var(--border-strong, #333); border-radius: 12px; padding: 16px; }
+        .su-card.done { border-color: var(--spotify-green); }
+        .su-head { display: flex; align-items: center; gap: 10px; }
+        .su-num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--text); color: #000; font-weight: 800; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; }
+        .su-card.done .su-num { background: var(--spotify-green); }
+        .su-title { font-weight: 700; font-size: 1rem; color: var(--text); }
+        .su-text { color: var(--text-muted); font-size: 0.85rem; line-height: 1.45; flex: 1; }
+        .su-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; flex-wrap: wrap; }
+        .su-go { appearance: none; background: var(--spotify-green); color: #000; border: none; border-radius: 6px; padding: 8px 12px; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+        .su-mark { appearance: none; background: none; border: none; color: var(--text-muted); font-size: 0.8rem; cursor: pointer; text-decoration: underline; padding: 4px 0; }
+        .su-help { margin-top: 16px; font-size: 0.85rem; color: var(--text-muted); }
+        .su-help a { color: var(--spotify-green); font-weight: 600; }
     </style>
     <style>
 /* ===== Compact header layout (no-wrap header, flexible title) ===== */
@@ -1339,6 +1359,7 @@ body.has-player #player { position: absolute; }
             <h3>Menu</h3>
             <button class="sidebar-close-btn" onclick="closeSidebar()" aria-label="Close menu">&#10005;</button>
         </div>
+        <button type="button" id="nav-setup" class="sidebar-nav-item" onclick="go('setup')">Setup guide</button>
         <button type="button" id="nav-play" class="sidebar-nav-item active-tab" onclick="go('play')">Playback and live queue</button>
         <button type="button" id="nav-pen" class="sidebar-nav-item" onclick="go('pen')">Pending</button>
         <button type="button" id="nav-set" class="sidebar-nav-item" onclick="go('set')">Settings</button>
@@ -1346,6 +1367,7 @@ body.has-player #player { position: absolute; }
         <button type="button" id="nav-blk" class="sidebar-nav-item" onclick="go('blk')">Blocked</button>
         <button type="button" id="nav-dsp" class="sidebar-nav-item" onclick="go('dsp')">Display Controls</button>
         <button type="button" id="nav-acc" class="sidebar-nav-item" onclick="go('acc')">Account + events</button>
+        <button type="button" id="nav-help" class="sidebar-nav-item" onclick="openHelp()">Help + support &#8599;</button>
         <div class="sidebar-quick">
             <div class="sidebar-quick-label">Quick controls</div>
             <div class="quick-row"><span>Requests open</span><button type="button" class="switch sm" id="qsw-requests" role="switch" aria-checked="false" aria-label="Requests open" onclick="toggleSwitch('requests')"></button></div>
@@ -1637,6 +1659,17 @@ body.has-player #player { position: absolute; }
         </div>
     </div>
 
+    <!-- ============ SETUP GUIDE ============ -->
+    <div class="page" id="page-setup">
+        <div class="panel">
+            <h2>Setup guide</h2>
+            <p class="su-intro">Six quick steps to get your first event ready. Tap a card to jump straight to the right setting, and tick each step off as you go.</p>
+            <div class="su-progress"><div class="su-bar"><i id="su-fill"></i></div><span class="su-count" id="su-count"></span></div>
+            <div class="su-grid" id="su-grid"></div>
+            <p class="su-help">Stuck? Open the <a href="#" onclick="openHelp(); return false;">user guide and FAQs</a>, or send us a message from there.</p>
+        </div>
+    </div>
+
     <!-- ============ ACCOUNT + EVENTS ============ -->
     <div class="page" id="page-acc">
         <div class="panel">
@@ -1783,11 +1816,62 @@ body.has-player #player { position: absolute; }
         const svg = k => `<svg viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg>`;
 
         // ---- Sidebar + views ----
-        const VIEWS = ['play', 'pen', 'set', 'mus', 'blk', 'dsp', 'acc'];
+        const VIEWS = ['play', 'pen', 'set', 'mus', 'blk', 'dsp', 'acc', 'setup'];
         let currentView = 'play';
         let managerBasicMode = false;
         function openSidebar() { $('sidebar-backdrop').classList.add('is-visible'); $('sidebar-panel').classList.add('is-visible'); }
         function closeSidebar() { $('sidebar-backdrop').classList.remove('is-visible'); $('sidebar-panel').classList.remove('is-visible'); }
+
+        // ---- Setup guide: a checklist of cards. Ticks are remembered in this browser, per event. ----
+        const SETUP_KEY = 'cuelistr_setup_done:' + (typeof EVENT_SLUG !== 'undefined' ? EVENT_SLUG : '');
+        function setupLoad() { try { return JSON.parse(localStorage.getItem(SETUP_KEY) || '[]'); } catch (e) { return []; } }
+        function setupSave(list) { try { localStorage.setItem(SETUP_KEY, JSON.stringify(list)); } catch (e) { /* storage blocked */ } }
+        function setupScrollTo(label) {
+            setTimeout(() => {
+                const el = [...document.querySelectorAll('.settings-section-label')].find(e => e.offsetParent && e.textContent.trim() === label);
+                if (el) el.scrollIntoView({ block: 'center' });
+            }, 80);
+        }
+        function setupToggle(id) {
+            const done = setupLoad(), i = done.indexOf(id);
+            if (i === -1) done.push(id); else done.splice(i, 1);
+            setupSave(done); renderSetup();
+        }
+        function setupRun(id) { const s = SETUP_STEPS.find(x => x.id === id); if (s) s.go(); }
+        function renderSetup() {
+            const done = setupLoad();
+            document.getElementById('su-grid').innerHTML = SETUP_STEPS.map((s, i) => {
+                const d = done.includes(s.id);
+                return `<div class="su-card${d ? ' done' : ''}">
+                    <div class="su-head"><span class="su-num">${d ? '&#10003;' : i + 1}</span><span class="su-title">${s.title}</span></div>
+                    <div class="su-text">${s.text}</div>
+                    <div class="su-actions">
+                        <button type="button" class="su-go" onclick="setupRun('${s.id}')">${s.btn}</button>
+                        <button type="button" class="su-mark" onclick="setupToggle('${s.id}')">${d ? 'Undo' : 'Mark as done'}</button>
+                    </div></div>`;
+            }).join('');
+            const n = SETUP_STEPS.filter(s => done.includes(s.id)).length;
+            document.getElementById('su-fill').style.width = (n / SETUP_STEPS.length * 100) + '%';
+            document.getElementById('su-count').textContent = n === SETUP_STEPS.length ? 'All done' : `${n} of ${SETUP_STEPS.length} done`;
+        }
+
+        function setupOpenSettings(label) { go('set'); setupScrollTo(label); }
+        // Spotify and the QR code live on the admin page, so those two cards open it.
+        function setupOpenAdmin() { if (EVENT_SLUG) window.open('/e/' + encodeURIComponent(EVENT_SLUG) + '/admin', '_blank', 'noopener'); }
+        const SETUP_STEPS = [
+            { id: 'name', title: 'Name your event', text: 'Set the event name guests see, and the venue shown underneath it.', btn: 'Open event details', go() { setupOpenSettings('Event Details'); } },
+            { id: 'spotify', title: 'Connect Spotify', text: 'Linking Spotify is done on the admin page. Use the Spotify settings there, with Spotify open and playing on a Premium account.', btn: 'Open admin page', go() { setupOpenAdmin(); } },
+            { id: 'rules', title: 'Set your request rules', text: 'Choose how many requests each guest gets and how quickly they refill.', btn: 'Open guest credits', go() { setupOpenSettings('Guest Credits'); } },
+            { id: 'location', title: 'Decide who can request', text: 'Keep requests to people at the venue with Location Lock, or turn it off so anyone can request.', btn: 'Open location settings', go() { setupOpenSettings('Location'); } },
+            { id: 'share', title: 'Share with guests', text: 'The QR code is on the admin page under Settings. Print it or share the event link. Guests need no app and no account.', btn: 'Open admin page', go() { setupOpenAdmin(); } },
+            { id: 'test', title: 'Try a request', text: 'Open your event on a phone, request a song, and watch it arrive in your queue.', btn: 'Go to the queue', go() { go('play'); } }
+        ];
+
+        // User guide, FAQs and the support form live on one shared page (/help), opened in a new tab.
+        function openHelp() {
+            closeSidebar();
+            window.open('/help?from=manager&e=' + encodeURIComponent(EVENT_SLUG || ''), '_blank', 'noopener');
+        }
         function go(view) {
             if (managerBasicMode && (view === 'blk' || view === 'dsp')) view = 'play';
             currentView = view;
@@ -1800,6 +1884,7 @@ body.has-player #player { position: absolute; }
             window.scrollTo(0, 0);
             if (view === 'blk') renderBlockedPage();
             if (view === 'acc') refreshAccountFooter();
+            if (view === 'setup') renderSetup();
             syncMiniBar();
             measurePlayer();
         }
