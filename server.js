@@ -7340,9 +7340,11 @@ async function addTrackToEventQueue(event, trackId, labelRaw) {
             requesters: [requesterName],
             order: nextQueueOrder(event)
         });
-        if (event.systemConfigs.spotifyAutoQueueEnabled) {
-            queueTrackOnSpotify(event, verifiedTrack.id);
-        }
+        // Same one-at-a-time staging as a guest request. Queueing on Spotify directly here left no record
+        // of it, so Play now (or the next staging) added the same song a second time.
+        pushNextTrackToSpotifyIfNeeded(event).catch(err => {
+            console.error(`[SPOTIFY QUEUE] (${event.slug}) Failed to stage next track:`, err.message);
+        });
     }
 
     // Item 1: same eager verification trigger as the guest-request route -
