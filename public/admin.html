@@ -3,6 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>/* iOS zooms in when you tap a field with text under 16px, and stays zoomed. maximum-scale=1 stops that; pinch zoom still works on iOS. */
+    if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        document.querySelector('meta[name="viewport"]').content += ', maximum-scale=1';
+    }</script>
     <link rel="stylesheet" href="/layout.css">
     <link rel="icon" type="image/svg+xml" href="/assets/cuelistr-icon.svg">
     <link rel="icon" type="image/png" href="/assets/favicon.png">
@@ -10,7 +14,7 @@
     <title>Cuelistr Admin</title>
     
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="Admin Dashboard">
 
     <style>
@@ -1020,6 +1024,7 @@
     }, true);
 })();
 </script>
+<style>@media (display-mode: standalone) { #toggle-fullscreen { display: none !important; } }</style>
 </head>
 <body class="has-player">
 
@@ -2404,7 +2409,8 @@ async function verifyPassword() {
                     <img src="${dataUrl}">
                     <p style="font-size:0.8rem;">${escapeHtml(guestUrl())}</p>
                     <script>window.onload = () => window.print();<\/script>
-                </body></html>
+                <script>if (navigator.standalone) { var fsb = document.getElementById('toggle-fullscreen'); if (fsb) fsb.style.display = 'none'; }</script>
+</body></html>
             `);
             win.document.close();
         }
@@ -4097,6 +4103,11 @@ async function verifyPassword() {
         // ==========================================================
 
         function toggleFullscreen() {
+            // iPhone browsers can't put a page fullscreen, so explain the Home Screen route instead
+            if (!document.documentElement.requestFullscreen) {
+                alert('For full screen on iPhone: tap Share, then "Add to Home Screen", and open Cuelistr from that icon.');
+                return;
+            }
             if (!document.fullscreenElement) {
                 document.documentElement.requestFullscreen()
                     .catch(err => {
