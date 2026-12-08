@@ -3753,6 +3753,19 @@ function logSpotifyPlayedTrack(event, item) {
     trimPlayedHistory(event);
 }
 
+// Which queued request is Spotify now playing? Spotify can play the same song under a different
+// track id from the one that was added (regional "relinking"), so fall back to title + main artist.
+function findQueueIndexForPlaying(queue, item) {
+    const ids = [item.id, item.linked_from?.id];
+    const byId = queue.findIndex(t => ids.includes(t.id));
+    if (byId !== -1) return byId;
+    const norm = v => String(v || '').trim().toLowerCase();
+    const title = norm(item.name);
+    const artist = norm(item.artists?.[0]?.name);
+    if (!title || !artist) return -1;
+    return queue.findIndex(t => norm(t.title) === title && (norm(t.artist) === artist || norm(t.artist).startsWith(artist + ',')));
+}
+
 // Shared by the admin "Played" button and the auto-sync poller below - moves a
 // track out of the live local queue into playedHistory/stats. trackIndex must
 // already be a valid index into activeQueue.
@@ -7486,7 +7499,7 @@ async function syncNowPlayingForEvent(event) {
         if (!nowPlayingId || nowPlayingId === event.lastSyncedNowPlayingId) return;
         event.lastSyncedNowPlayingId = nowPlayingId;
 
-        const trackIndex = event.activeQueue.findIndex(t => t.id === nowPlayingId);
+        const trackIndex = findQueueIndexForPlaying(event.activeQueue, item);
         if (trackIndex !== -1) {
             const track = markTrackPlayedByIndex(event, trackIndex);
             events.scheduleSave(event.slug);
