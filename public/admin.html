@@ -14,7 +14,7 @@
     <title>Cuelistr Admin</title>
     
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Admin Dashboard">
 
     <style>
@@ -1025,6 +1025,8 @@
 })();
 </script>
 <style>@media (display-mode: standalone) { #toggle-fullscreen { display: none !important; } }</style>
+<style>/* iOS Home Screen app: full screen height, no gap at the bottom */
+@media (display-mode: standalone) { html { min-height: 100vh; } }</style>
 </head>
 <body class="has-player">
 
