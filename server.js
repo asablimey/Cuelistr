@@ -4210,7 +4210,7 @@ const BASIC_ALLOWED_ADMIN = /^\/(?:session|session-end|data|config|toggle|toggle
 const BASIC_ALLOWED_PAGES = /^\/(?:(?:admin(?:\/spotify-login)?|manager))?\/?$/;
 
 function basicBlockedPage(res) {
-    res.status(403).type('html').send('<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Not available</title><style>body{background:#121212;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:24px;text-align:center}p{color:#a7a7a7;max-width:360px;line-height:1.5}</style></head><body><div><h2>Not available in Basic mode</h2><p>This page is turned off while the event is in Basic mode. The DJ can switch to Full mode from Admin &rarr; Settings.</p></div></body></html>');
+    res.status(403).type('html').send('<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Not available</title><style>body{background:#121212;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:24px;text-align:center}p{color:#a7a7a7;max-width:360px;line-height:1.5}</style></head><body><div><h2>Not available in Basic mode</h2><p>This page is turned off while the event is in Basic mode. The DJ can switch to Full mode from Admin, Settings.</p></div></body></html>');
 }
 
 app.use('/e/:slug', async (req, res, next) => {
