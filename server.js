@@ -569,6 +569,15 @@ async function sendPasswordResetEmail(toEmail, resetUrl) {
 // off and every event falls back to needing its own password, same as before.
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
+// A master login token is accepted anywhere the master password is.
+app.use((req, res, next) => {
+    const p = readToken(req.headers['x-admin-password'], 'mst');
+    if (p && ADMIN_PASSWORD && p.pv === secretFingerprint(ADMIN_PASSWORD) && Date.now() - p.iat < ADMIN_SESSION_MAX_MS) {
+        req.headers['x-admin-password'] = ADMIN_PASSWORD;
+    }
+    next();
+});
+
 // --- DJ Spotify Queue Relay ---
 // Separate from the client-credentials token below (which only reads the public
 // catalog for search) and separate from guests' own read-only PKCE login. This is
@@ -4298,21 +4307,23 @@ function verifyMasterPassword(provided) {
 // page reload. The 30-minute inactivity lock is enforced in the browser (polling
 // requests would keep a server-side idle timer alive forever); the server adds a
 // hard cap and forgets every token on restart.
-const ADMIN_SESSION_MAX_MS = 12 * 60 * 60 * 1000;
+const ADMIN_SESSION_MAX_MS = 90 * 24 * 60 * 60 * 1000;
+// Baked into each token, so changing a password signs out the devices that used the old one.
+const secretFingerprint = (v) => crypto.createHash('sha256').update(String(v || '')).digest('hex').slice(0, 16);
 // Stateless like account sessions (see "Signed session tokens"): a token is just
 // { slug, issuedAt } signed with the session secret, so restarts/deploys don't invalidate it.
-function createAdminToken(slug) {
-    return signToken({ k: 'adm', s: slug, iat: Date.now(), n: crypto.randomBytes(8).toString('hex') });
+function createAdminToken(slug, passwordHash) {
+    return signToken({ k: 'adm', s: slug, pv: secretFingerprint(passwordHash), iat: Date.now(), n: crypto.randomBytes(8).toString('hex') });
 }
-function adminTokenValid(token, slug) {
+function adminTokenValid(token, slug, passwordHash) {
     const p = readToken(token, 'adm');
-    return !!p && p.s === slug && Date.now() - p.iat < ADMIN_SESSION_MAX_MS;
+    return !!p && p.s === slug && p.pv === secretFingerprint(passwordHash) && Date.now() - p.iat < ADMIN_SESSION_MAX_MS;
 }
 
 async function requireAdminAuth(req, res, next) {
     const token = req.headers['x-admin-token'];
     if (token) {
-        if (adminTokenValid(token, req.event.slug)) return next();
+        if (adminTokenValid(token, req.event.slug, req.event.adminPasswordHash)) return next();
         return res.status(401).json({ error: 'Session expired.', sessionExpired: true });
     }
     // Logged in (account cookie) as the account that owns this event: no event password needed.
@@ -4338,7 +4349,7 @@ app.use('/e/:slug/api/admin', adminAuthLimiter, requireAdminAuth);
 // Exchange a correct password (checked by requireAdminAuth above) for a login token.
 app.post('/e/:slug/api/admin/session', (req, res) => {
     if (req.headers['x-admin-token']) return res.status(400).json({ error: 'Log in with the password to start a session.' });
-    res.json({ token: createAdminToken(req.event.slug) });
+    res.json({ token: createAdminToken(req.event.slug, req.event.adminPasswordHash) });
 });
 app.post('/e/:slug/api/admin/session-end', (req, res) => {
     // Stateless tokens can't be revoked server-side; the browser just discards its copy.
@@ -4360,6 +4371,11 @@ const masterAuthLimiter = rateLimit({
     skipSuccessfulRequests: true,
     skip: (req) => verifyMasterPassword(req.headers['x-admin-password']), // correct master password is never throttled
     message: { error: 'Too many failed attempts. Try again later.' }
+});
+
+app.post('/api/master/session', masterAuthLimiter, (req, res) => {
+    if (!verifyMasterPassword(req.headers['x-admin-password'])) return res.status(401).json({ error: 'Unauthorized.' });
+    res.json({ token: signToken({ k: 'mst', pv: secretFingerprint(ADMIN_PASSWORD), iat: Date.now() }) });
 });
 
 // --- Public-route rate limiting ---
