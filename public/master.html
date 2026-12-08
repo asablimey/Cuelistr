@@ -512,10 +512,10 @@
         // MASTER LOGIN
         // ==========================================================
 
-        async function verifyMasterLogin() {
+        async function verifyMasterLogin(storedToken) {
             const input = document.getElementById('password-input');
             const errorMsg = document.getElementById('lock-error-msg');
-            const attempt = input.value;
+            const attempt = storedToken || input.value;
 
             let res = null;
             let msg = 'Incorrect password.';
@@ -526,6 +526,13 @@
             }
             if (res && res.ok) {
                 masterPassword = attempt;
+                try {
+                    const s = await fetch('/api/master/session', { method: 'POST', headers: { 'x-admin-password': attempt } });
+                    if (s.ok) {
+                        masterPassword = (await s.json()).token;
+                        localStorage.setItem('cuelistr_master_session', masterPassword);
+                    }
+                } catch (e) { /* stays signed in for this tab only */ }
                 document.getElementById('lock-screen').style.display = 'none';
                 document.getElementById('dashboard').style.display = 'block';
                 const data = await res.json();
@@ -536,6 +543,10 @@
             if (res && res.status === 429) msg = 'Too many attempts from this network. Wait a few minutes and try again.';
             else if (res && res.status !== 401) msg = 'The server had a problem (' + res.status + '). Your password was not rejected - try again.';
 
+            if (storedToken) {
+                if (res && res.status === 401) localStorage.removeItem('cuelistr_master_session');
+                return;
+            }
             errorMsg.textContent = msg;
             errorMsg.style.display = 'block';
             input.value = '';
@@ -545,6 +556,8 @@
         document.getElementById('password-input').addEventListener('keydown', (e) => {
             if (e.key === 'Enter') verifyMasterLogin();
         });
+
+        if (localStorage.getItem('cuelistr_master_session')) verifyMasterLogin(localStorage.getItem('cuelistr_master_session'));
 
         // ==========================================================
         // EVENTS LIST (reset passwords, close events)
