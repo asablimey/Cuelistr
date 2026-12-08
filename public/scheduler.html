@@ -1145,7 +1145,7 @@
                     <span class="tz-label">Timezone</span>
                     <select id="timezone-select"></select>
                 </label>
-                <a class="back-link" id="back-to-admin" href="#">&larr; Back to Admin</a>
+                <a class="back-link" id="back-to-admin" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Back to Admin</a>
                 <label class="toggle-row">
                     <span class="switch">
                         <input type="checkbox" id="scheduler-enabled-toggle">
@@ -1155,8 +1155,8 @@
                 </label>
                 <span class="status-chip" id="status-chip" title="Scheduler status"><span class="status-dot" style="background:#555;"></span>Loading&hellip;</span>
                 <div class="zoom-controls" title="Undo / redo">
-                    <button type="button" class="zoom-btn" id="undo-btn" onclick="performUndo()" title="Undo (Ctrl+Z)" disabled>&#8630;</button>
-                    <button type="button" class="zoom-btn" id="redo-btn" onclick="performRedo()" title="Redo (Ctrl+Y)" disabled>&#8631;</button>
+                    <button type="button" class="zoom-btn" id="undo-btn" onclick="performUndo()" title="Undo (Ctrl+Z)" disabled aria-label="Undo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+                    <button type="button" class="zoom-btn" id="redo-btn" onclick="performRedo()" title="Redo (Ctrl+Y)" disabled aria-label="Redo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
                 </div>
                 <span class="save-state" id="save-state" aria-live="polite">All changes saved</span>
             </div>
@@ -1174,9 +1174,9 @@
                     <button type="button" class="btn btn-primary btn-small" style="width:100%;" onclick="applyCopyDay()">Copy (replaces those days)</button>
                 </div>
                 <div class="zoom-controls">
-                    <button type="button" class="zoom-btn" onclick="zoomOut()" title="Zoom out" id="zoom-out-btn">&minus;</button>
+                    <button type="button" class="zoom-btn" onclick="zoomOut()" title="Zoom out" id="zoom-out-btn" aria-label="Zoom out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M5 12h14"/></svg></button>
                     <span class="zoom-readout" id="zoom-readout">100%</span>
-                    <button type="button" class="zoom-btn" onclick="zoomIn()" title="Zoom in" id="zoom-in-btn">&plus;</button>
+                    <button type="button" class="zoom-btn" onclick="zoomIn()" title="Zoom in" id="zoom-in-btn" aria-label="Zoom in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 5v14M5 12h14"/></svg></button>
                 </div>
             </div>
         </div>
@@ -1283,7 +1283,7 @@
                             <button type="button" onclick="avmImportIntoBlock()">Import from file<span class="sub">Add exported visuals to this block</span></button>
                         </div>
                     </div>
-                    <button type="button" class="avm-close" onclick="closeModal()">&times;</button>
+                    <button aria-label="Close" type="button" class="avm-close" onclick="closeModal()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                 </div>
             </div>
 
@@ -1356,9 +1356,9 @@
                             <div class="avm-currently-row"><span>Duration</span></div>
                             <div class="avm-currently-row"><strong id="avm-currently-duration">&mdash;</strong></div>
                             <div class="avm-currently-nav">
-                                <button type="button" class="avm-nav-btn" onclick="avmStepPreview(-1)">&lsaquo;</button>
+                                <button type="button" class="avm-nav-btn" onclick="avmStepPreview(-1)" aria-label="Previous"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M15 6l-6 6 6 6"/></svg></button>
                                 <span class="avm-nav-count" id="avm-nav-count">0 / 0</span>
-                                <button type="button" class="avm-nav-btn" onclick="avmStepPreview(1)">&rsaquo;</button>
+                                <button type="button" class="avm-nav-btn" onclick="avmStepPreview(1)" aria-label="Next"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 6l6 6-6 6"/></svg></button>
                             </div>
                         </div>
                     </div>
@@ -1381,7 +1381,7 @@
                         <div class="t1">Schedule</div>
                         <div class="t2" id="avm-schedule-summary">Set when this visual block runs</div>
                     </div>
-                    <span class="avm-schedule-chevron" id="avm-schedule-chevron">&rsaquo;</span>
+                    <span class="avm-schedule-chevron" id="avm-schedule-chevron"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 6l6 6-6 6"/></svg></span>
                 </div>
                 <div class="avm-schedule-panel" id="avm-schedule-panel">
                     <div class="field-group">
@@ -1461,7 +1461,7 @@
         <div class="mp-modal">
             <div class="mp-head">
                 <h3 id="mp-title">Choose Media</h3>
-                <button type="button" class="mp-close" onclick="closeMediaPicker()">&times;</button>
+                <button aria-label="Close" type="button" class="mp-close" onclick="closeMediaPicker()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
             <input type="file" id="mp-file-input" style="display:none;" onchange="onMpFileChosen(event)">
             <div class="mp-tools">
@@ -1486,7 +1486,7 @@
                     <h3>Custom Visual</h3>
                     <div class="cv-header-sub">Build a background + overlays, then add it to the sequence</div>
                 </div>
-                <button type="button" class="cv-close" onclick="closeCustomVisualEditor()">&times;</button>
+                <button aria-label="Close" type="button" class="cv-close" onclick="closeCustomVisualEditor()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
             <div class="cv-body">
                 <div class="cv-sidebar">
@@ -1945,7 +1945,7 @@
                 const activeRule = (data.rules || []).find(r => r.id === data.activeRuleId);
                 const activePlaylist = activeRule ? (data.playlists || []).find(p => p.id === activeRule.playlistId) : null;
                 let html = `<span class="status-dot"></span>Now: <strong>${activePlaylist ? escapeHtml(activePlaylist.label) : 'default playback'}</strong>`;
-                if (data.pendingSwitchLabel) html += ` &rarr; <strong>${escapeHtml(data.pendingSwitchLabel)}</strong>`;
+                if (data.pendingSwitchLabel) html += ` <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M5 12h14M13 6l6 6-6 6"/></svg> <strong>${escapeHtml(data.pendingSwitchLabel)}</strong>`;
                 chip.innerHTML = html;
             } catch (e) { /* silent - status bar is a nice-to-have */ }
         }
@@ -2251,7 +2251,7 @@
             curBtn.classList.toggle('cur-on', (isMusicTab || isAmbientTab) && !curOn);
             curBtn.innerHTML = curOn
                 ? (isAmbientTab ? 'My Visuals' : 'My Playlists')
-                : (isAmbientTab ? '&larr; Curated Visuals' : '&larr; Curated Playlists');
+                : (isAmbientTab ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Curated Visuals' : '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Curated Playlists');
             addBtn.textContent = libraryTab === 'ambient' ? '+ Add Visual' : libraryTab === 'musicvideo' ? '+ Add Block' : '+ Add Playlist';
         }
         function setLibraryTab(t) {
@@ -2291,7 +2291,7 @@
                         <span class="chip-swatch" style="background:${playlistColor(p.id)}"></span>
                         <span class="chip-label">${escapeHtml(p.label)}</span>
                         <button type="button" class="chip-action${p.shuffle ? ' on' : ''}" onclick="event.stopPropagation(); togglePlaylistShuffle('${escapeHtml(p.id)}')" title="${p.shuffle ? 'Shuffle is turned on before the schedule switches to this playlist. Click to turn off.' : 'Click to shuffle this playlist when the schedule switches to it.'}">Shuffle</button>
-                        <button class="chip-remove" onclick="event.stopPropagation(); removePlaylist('${escapeHtml(p.id)}')" title="Remove">&times;</button>
+                        <button aria-label="Remove" class="chip-remove" onclick="event.stopPropagation(); removePlaylist('${escapeHtml(p.id)}')" title="Remove"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                     </div>
                 `));
                 if (!rows.length) rows.push(`<div class="lib-empty">No ${escapeHtml(LANE_TYPES[libraryTab].label)} playlists yet. Use <strong>+ Add Playlist</strong>, or go back to the curated list, then drag one onto the timeline.</div>`);
@@ -2317,7 +2317,7 @@
                         ${mediaThumbHtml(m)}
                         <span class="chip-label">${escapeHtml(m.filename)}</span>
                         <span class="chip-type">${m.type === 'video' ? 'Video' : 'Photo'}</span>
-                        <button class="chip-remove" onclick="event.stopPropagation(); removeAmbientMedia('${escapeHtml(m.id)}')" title="Remove">&times;</button>
+                        <button aria-label="Remove" class="chip-remove" onclick="event.stopPropagation(); removeAmbientMedia('${escapeHtml(m.id)}')" title="Remove"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                     </div>
                 `));
                 if (!rows.length) rows.push(`<div class="lib-empty">No visuals yet. Use <strong>+ Add Visual</strong> to create a block or import one, then drag files onto the timeline.</div>`);
@@ -3549,23 +3549,23 @@
             }
             meta.textContent = `${modalAmbientItems.length} item${modalAmbientItems.length === 1 ? '' : 's'}`;
             const count = modalAmbientItems.length;
-            const slot = (target, loop) => `<div class="avm-trans-slot${loop ? ' loop' : ''}"><button type="button" class="avm-trans-btn${avmSelectedTransition === target ? ' selected' : ''}" onclick="event.stopPropagation(); avmSelectTransition(${target})" title="${escapeHtml(avmTransitionSummary(modalAmbientItems[target]))}${loop ? ' - used when the lineup loops from the last item back to the first' : ''}">${loop ? '&#8635; ' : ''}Transition</button></div>`;
+            const slot = (target, loop) => `<div class="avm-trans-slot${loop ? ' loop' : ''}"><button type="button" class="avm-trans-btn${avmSelectedTransition === target ? ' selected' : ''}" onclick="event.stopPropagation(); avmSelectTransition(${target})" title="${escapeHtml(avmTransitionSummary(modalAmbientItems[target]))}${loop ? ' - used when the lineup loops from the last item back to the first' : ''}">${loop ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></svg> ' : ''}Transition</button></div>`;
             list.innerHTML = modalAmbientItems.map((item, idx) => {
                 const m = itemDisplayMeta(item);
                 const row = `
                     <div class="avm-seq-row${idx === avmSelectedIndex && avmSelectedTransition < 0 ? ' selected' : ''}" onclick="avmSelectItem(${idx})" ${item.type === 'customVisual' ? `ondblclick="openCustomVisualEditor(modalAmbientItems[${idx}])"` : ''}>
                         <span class="avm-seq-index">${idx + 1}</span>
-                        <span class="avm-seq-drag">&#8942;&#8942;</span>
+                        <span class="avm-seq-drag"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round"><path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/></svg></span>
                         ${itemThumbHtml(item, 'avm-seq-thumb')}
                         <div class="avm-seq-info">
                             <div class="name">${escapeHtml(m.label)}</div>
                             <div class="type">${itemCategoryLabel(item)}</div>
                         </div>
                         <span class="avm-seq-duration">${itemDurationText(item)}</span>
-                        ${item.type === 'customVisual' ? `<button type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); openCustomVisualEditor(modalAmbientItems[${idx}])" title="Edit layers">&#9998;</button>` : ''}
-                        <button type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); moveFileInModalBlock(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move earlier">&uarr;</button>
-                        <button type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); moveFileInModalBlock(${idx}, 1)" ${idx === count - 1 ? 'disabled' : ''} title="Move later">&darr;</button>
-                        <button type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); removeFileFromModalBlock(${idx})" title="Remove">&times;</button>
+                        ${item.type === 'customVisual' ? `<button type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); openCustomVisualEditor(modalAmbientItems[${idx}])" title="Edit layers" aria-label="Edit layers"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></button>` : ''}
+                        <button aria-label="Move earlier" type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); moveFileInModalBlock(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move earlier"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+                        <button aria-label="Move later" type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); moveFileInModalBlock(${idx}, 1)" ${idx === count - 1 ? 'disabled' : ''} title="Move later"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+                        <button aria-label="Remove" type="button" class="avm-seq-menu-btn" onclick="event.stopPropagation(); removeFileFromModalBlock(${idx})" title="Remove"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                     </div>
                 `;
                 if (count < 2) return row;
@@ -3732,7 +3732,7 @@
                 const on = avmPlaying && i === avmPlayIndex;
                 row.classList.toggle('playing', on);
                 const num = row.querySelector('.avm-seq-index');
-                if (num) num.innerHTML = on ? '&#9654;' : String(i + 1);
+                if (num) num.innerHTML = on ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M7 4.5v15L20 12z"/></svg>' : String(i + 1);
                 if (on) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             });
         }
@@ -3954,7 +3954,7 @@
                 <div class="avm-settings-head">
                     <div>
                         <div class="name">Transition</div>
-                        <div class="sub">${target === 0 ? 'Loop: ' : ''}${escapeHtml(from)} &rarr; ${escapeHtml(to)}</div>
+                        <div class="sub">${target === 0 ? 'Loop: ' : ''}${escapeHtml(from)} <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M5 12h14M13 6l6 6-6 6"/></svg> ${escapeHtml(to)}</div>
                     </div>
                 </div>
                 ${target === 0 ? '<div class="avm-settings-note" style="margin-bottom:12px;">Used when the lineup loops from the last item back to the first.</div>' : ''}
@@ -5130,10 +5130,10 @@
             const layersRows = cvWorking.layers.map((l, idx) => `
                 <div class="cv-layer-row${idx === cvSelectedLayerIndex ? ' selected' : ''}" onclick="cvSelectLayer(${idx})">
                     <span class="lbl">${escapeHtml(cvLayerLabel(l))}</span>
-                    <button class="cv-layer-row-btn" onclick="event.stopPropagation(); cvMoveLayer(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Bring back">&darr;</button>
-                    <button class="cv-layer-row-btn" onclick="event.stopPropagation(); cvMoveLayer(${idx}, 1)" ${idx === cvWorking.layers.length - 1 ? 'disabled' : ''} title="Bring forward">&uarr;</button>
-                    <button class="cv-layer-row-btn" onclick="event.stopPropagation(); cvDuplicateLayer(${idx})" title="Duplicate">&#10697;</button>
-                    <button class="cv-layer-row-btn" onclick="event.stopPropagation(); cvRemoveLayer(${idx})" title="Remove">&times;</button>
+                    <button aria-label="Bring back" class="cv-layer-row-btn" onclick="event.stopPropagation(); cvMoveLayer(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Bring back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+                    <button aria-label="Bring forward" class="cv-layer-row-btn" onclick="event.stopPropagation(); cvMoveLayer(${idx}, 1)" ${idx === cvWorking.layers.length - 1 ? 'disabled' : ''} title="Bring forward"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+                    <button aria-label="Duplicate" class="cv-layer-row-btn" onclick="event.stopPropagation(); cvDuplicateLayer(${idx})" title="Duplicate"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg></button>
+                    <button aria-label="Remove" class="cv-layer-row-btn" onclick="event.stopPropagation(); cvRemoveLayer(${idx})" title="Remove"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                 </div>
             `).join('');
 
@@ -5271,8 +5271,8 @@
                         <div class="cv-settings-field">
                             <label>Flip</label>
                             <div class="cv-toggle-group">
-                                <button type="button" class="cv-toggle-btn${l.flipH ? ' active' : ''}" onclick="cvUpdateLayerField('flipH', ${!l.flipH}); cvRenderRightPanel();" title="Flip horizontal">&#8596;</button>
-                                <button type="button" class="cv-toggle-btn${l.flipV ? ' active' : ''}" onclick="cvUpdateLayerField('flipV', ${!l.flipV}); cvRenderRightPanel();" title="Flip vertical">&#8597;</button>
+                                <button aria-label="Flip horizontal" type="button" class="cv-toggle-btn${l.flipH ? ' active' : ''}" onclick="cvUpdateLayerField('flipH', ${!l.flipH}); cvRenderRightPanel();" title="Flip horizontal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3v18M8 7l-5 10h5zM16 7l5 10h-5z"/></svg></button>
+                                <button aria-label="Flip vertical" type="button" class="cv-toggle-btn${l.flipV ? ' active' : ''}" onclick="cvUpdateLayerField('flipV', ${!l.flipV}); cvRenderRightPanel();" title="Flip vertical"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M3 12h18M7 8l10-5v5zM7 16l10 5v-5z"/></svg></button>
                             </div>
                         </div>
                         <div class="cv-settings-field">
@@ -5485,8 +5485,8 @@
                     <div class="cv-right-section-label">Layer Settings</div>
                     <div class="cv-settings-subhead">Position &amp; Size</div>
                     <div class="cv-quick-align-row">
-                        <button type="button" onclick="cvCenterLayer('h')" title="Center horizontally">&#8596; Center</button>
-                        <button type="button" onclick="cvCenterLayer('v')" title="Center vertically">&#8597; Center</button>
+                        <button type="button" onclick="cvCenterLayer('h')" title="Center horizontally"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3v18M6 7h12v4H6zM8 14h8v4H8z"/></svg> Center</button>
+                        <button type="button" onclick="cvCenterLayer('v')" title="Center vertically"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M3 12h18M7 6h4v12H7zM14 8h4v8h-4z"/></svg> Center</button>
                     </div>
                     <div class="cv-settings-row">
                         <div class="cv-settings-field">
@@ -5522,7 +5522,7 @@
                         </div>
                     </div>
                     <div class="cv-quick-align-row">
-                        <button type="button" onclick="cvDuplicateLayer(${cvSelectedLayerIndex})" title="Duplicate this layer">&#10697; Duplicate</button>
+                        <button type="button" onclick="cvDuplicateLayer(${cvSelectedLayerIndex})" title="Duplicate this layer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg> Duplicate</button>
                         <button type="button" onclick="cvSendLayer(${cvSelectedLayerIndex}, 'front')" title="Bring to front">Front</button>
                         <button type="button" onclick="cvSendLayer(${cvSelectedLayerIndex}, 'back')" title="Send to back">Back</button>
                     </div>
