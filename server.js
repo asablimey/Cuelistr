@@ -6473,10 +6473,16 @@ app.post('/e/:slug/api/admin/playback/seek', async (req, res) => {
     res.status(result.success ? 200 : 400).json(result);
 });
 
-// Jumps straight to one track from the live "up next" list (the manager page's
-// Play Now button). Keeps the current playlist/album as the playback context when
-// it can, so playback carries on from that track instead of stopping after it;
-// falls back to playing just that track if Spotify won't take it in that context.
+// Jumps straight to one track from the live "up next" list (the manager page's Play Now button).
+//
+// A requested song is NOT part of the playlist, and asking Spotify to play it "inside" the
+// playlist (context_uri + offset) restarts the playlist from the top. So instead the song goes
+// into Spotify's own queue and we skip forward to it: the playlist keeps its place and carries
+// on afterwards. Only a song well down the playlist's own up-next list is started by offset,
+// which avoids audibly skipping through everything in between.
+const PLAY_NOW_MAX_SKIPS = 5;
+const jumpingEvents = new Set();   // slugs mid-skip: the sync must not count songs we pass as "played"
+
 app.post('/e/:slug/api/admin/playback/play-track', async (req, res) => {
     const trackId = req.body && req.body.trackId;
     if (typeof trackId !== 'string' || !/^[A-Za-z0-9]{22}$/.test(trackId)) {
@@ -6485,34 +6491,93 @@ app.post('/e/:slug/api/admin/playback/play-track', async (req, res) => {
     const event = req.event;
     const token = await getDjAccessToken(event);
     if (!token) return res.status(400).json({ success: false, error: 'Admin Spotify account is not connected yet.' });
-    const trackUri = `spotify:track:${trackId}`;
+    if (jumpingEvents.has(event.slug)) return res.status(409).json({ success: false, error: 'Already changing song - try again in a moment.' });
+
+    const auth = { 'Authorization': `Bearer ${token}` };
     const play = body => fetch('https://api.spotify.com/v1/me/player/play', {
         method: 'PUT',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+        headers: body ? { ...auth, 'Content-Type': 'application/json' } : auth,
+        body: body ? JSON.stringify(body) : undefined
     });
+    const ok = r => r.status === 204 || r.status === 200;
+    const fail = status => {
+        if (status === 404) return res.status(400).json({ success: false, error: 'No active device - open Spotify and play something first.' });
+        if (status === 403) return res.status(400).json({ success: false, error: 'Forbidden - this usually means the account is not Spotify Premium.' });
+        console.error(`[SPOTIFY PLAYER] (${event.slug}) play-track failed`, status);
+        return res.status(400).json({ success: false, error: `Spotify rejected the request (status ${status}).` });
+    };
+    // How many songs sit ahead of this one in Spotify's up-next, or -1 if it isn't there / can't be read.
+    const placeInSpotifyQueue = async () => {
+        const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: auth });
+        if (r.status !== 200) return -1;
+        const data = await r.json();
+        return (data.queue || []).findIndex(t => t && (t.id === trackId || t.linked_from?.id === trackId));
+    };
+    const done = async () => {
+        await sleep(500);
+        await syncNowPlayingForEvent(event);
+        return res.json({ success: true });
+    };
+
+    jumpingEvents.add(event.slug);
     try {
-        let contextUri = null;
-        const stateRes = await fetch('https://api.spotify.com/v1/me/player', { headers: { 'Authorization': `Bearer ${token}` } });
-        if (stateRes.status === 200) {
-            const state = await stateRes.json();
-            const ctx = state && state.context;
-            if (ctx && (ctx.type === 'playlist' || ctx.type === 'album') && ctx.uri) contextUri = ctx.uri;
+        const stateRes = await fetch('https://api.spotify.com/v1/me/player', { headers: auth });
+        const state = stateRes.status === 200 ? await stateRes.json() : null;
+
+        // Nothing loaded in the player, so there is no playlist position to keep.
+        if (!state || !state.item) {
+            const r = await play({ uris: [trackId].map(id => `spotify:track:${id}`) });
+            if (!ok(r)) return fail(r.status);
+            jumpingEvents.delete(event.slug);
+            return await done();
         }
-        let r = contextUri ? await play({ context_uri: contextUri, offset: { uri: trackUri } }) : null;
-        if (!r || (r.status !== 204 && r.status !== 200)) r = await play({ uris: [trackUri] });
-        if (r.status === 204 || r.status === 200) {
-            await sleep(500);
-            await syncNowPlayingForEvent(event);
-            return res.json({ success: true });
+
+        const isRequest = event.activeQueue.some(t => t.id === trackId);
+        const staged = event.pushedNextTrackId;
+        // A request that hasn't been staged yet is added first, even if the same song also
+        // appears further down the playlist.
+        let ahead = (isRequest && staged !== trackId) ? -1 : await placeInSpotifyQueue();
+
+        const ctx = state.context;
+        if (!isRequest && ahead >= PLAY_NOW_MAX_SKIPS && ctx && (ctx.type === 'playlist' || ctx.type === 'album')) {
+            const r = await play({ context_uri: ctx.uri, offset: { uri: `spotify:track:${trackId}` } });
+            if (!ok(r)) return fail(r.status);
+            jumpingEvents.delete(event.slug);
+            return await done();
         }
-        if (r.status === 404) return res.status(400).json({ success: false, error: 'No active device - open Spotify and play something first.' });
-        if (r.status === 403) return res.status(400).json({ success: false, error: 'Forbidden - this usually means the account is not Spotify Premium.' });
-        console.error(`[SPOTIFY PLAYER] (${event.slug}) play-track failed`, r.status);
-        return res.status(400).json({ success: false, error: `Spotify rejected the request (status ${r.status}).` });
+
+        if (ahead === -1) {
+            if (!(await queueTrackOnSpotify(event, trackId))) {
+                return res.status(400).json({ success: false, error: 'Spotify would not queue that song. Check it is playing on your device.' });
+            }
+            for (let i = 0; i < 3 && ahead === -1; i++) {
+                await sleep(500);
+                ahead = await placeInSpotifyQueue();
+            }
+            // Up-next couldn't be read: the only thing we know of ahead of it is a staged request.
+            if (ahead === -1) ahead = (staged && staged !== trackId) ? 1 : 0;
+        }
+
+        for (let i = 0; i <= ahead; i++) {
+            const r = await fetch('https://api.spotify.com/v1/me/player/next', { method: 'POST', headers: auth });
+            if (!ok(r)) return fail(r.status);
+            await sleep(400);
+        }
+        if (!state.is_playing) await play();   // was paused: make sure the chosen song starts
+
+        // A staged request we skipped past is no longer in Spotify's queue, so let it be staged again.
+        if (staged && staged !== trackId && event.pushedNextTrackId === staged) {
+            event.pushedNextTrackId = null;
+            events.scheduleSave(event.slug);
+        }
+        jumpingEvents.delete(event.slug);
+        await done();
+        pushNextTrackToSpotifyIfNeeded(event).catch(err => console.error(`[SPOTIFY QUEUE] (${event.slug}) Failed to stage next track:`, err.message));
     } catch (err) {
         console.error(`[SPOTIFY PLAYER] (${event.slug}) play-track request failed:`, err.message);
-        return res.status(400).json({ success: false, error: 'Request to Spotify failed.' });
+        if (!res.headersSent) res.status(400).json({ success: false, error: 'Request to Spotify failed.' });
+    } finally {
+        jumpingEvents.delete(event.slug);
     }
 });
 
@@ -7416,6 +7481,7 @@ const spotifyQueueErrLoggedAt = new Map();
 
 const spotifyAccountCache = new Map(); // slug -> { name, at } (which Spotify account the event is linked to)
 async function syncNowPlayingForEvent(event) {
+    if (jumpingEvents.has(event.slug)) return;   // Play now is skipping to a song; it syncs when it arrives
     const token = await getDjAccessToken(event);
     if (!token) {
         // Spotify itself is unreachable/disconnected (token refresh failed,
