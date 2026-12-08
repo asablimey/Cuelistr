@@ -6506,14 +6506,21 @@ app.post('/e/:slug/api/admin/playback/play-track', async (req, res) => {
         console.error(`[SPOTIFY PLAYER] (${event.slug}) play-track failed`, status);
         return res.status(400).json({ success: false, error: `Spotify rejected the request (status ${status}).` });
     };
-    // How many songs sit ahead of this one in Spotify's up-next, or -1 if it isn't there / can't be read.
+    // How many songs sit ahead of this one in Spotify's up-next: -1 if it isn't there, null if it can't be read.
     const placeInSpotifyQueue = async () => {
         const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: auth });
-        if (r.status !== 200) return -1;
+        if (r.status !== 200) return null;
         const data = await r.json();
         return (data.queue || []).findIndex(t => t && (t.id === trackId || t.linked_from?.id === trackId));
     };
     const done = async () => {
+        // The chosen request is playing now, so take it off the waiting list here. Spotify can take a
+        // second to report the change, and until then it would look unplayed and be queued again.
+        const i = event.activeQueue.findIndex(t => t.id === trackId);
+        if (i !== -1) {
+            markTrackPlayedByIndex(event, i);   // also stages the following request
+            events.scheduleSave(event.slug);
+        }
         await sleep(500);
         await syncNowPlayingForEvent(event);
         return res.json({ success: true });
@@ -6546,16 +6553,26 @@ app.post('/e/:slug/api/admin/playback/play-track', async (req, res) => {
             return await done();
         }
 
-        if (ahead === -1) {
+        // Already staged: it may just not show in Spotify's up-next yet. Wait rather than add a second copy.
+        if (isRequest && staged === trackId) {
+            for (let i = 0; i < 3 && ahead === -1; i++) {
+                await sleep(500);
+                ahead = await placeInSpotifyQueue();
+            }
+            if (ahead === null) ahead = 0;
+        }
+
+        if (ahead === -1 || ahead === null) {
             if (!(await queueTrackOnSpotify(event, trackId))) {
                 return res.status(400).json({ success: false, error: 'Spotify would not queue that song. Check it is playing on your device.' });
             }
+            ahead = -1;
             for (let i = 0; i < 3 && ahead === -1; i++) {
                 await sleep(500);
                 ahead = await placeInSpotifyQueue();
             }
             // Up-next couldn't be read: the only thing we know of ahead of it is a staged request.
-            if (ahead === -1) ahead = (staged && staged !== trackId) ? 1 : 0;
+            if (ahead === -1 || ahead === null) ahead = (staged && staged !== trackId) ? 1 : 0;
         }
 
         for (let i = 0; i <= ahead; i++) {
