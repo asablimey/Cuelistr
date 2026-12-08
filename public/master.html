@@ -3,6 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>/* iOS zooms in when you tap a field with text under 16px, and stays zoomed. maximum-scale=1 stops that; pinch zoom still works on iOS. */
+    if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        document.querySelector('meta[name="viewport"]').content += ', maximum-scale=1';
+    }</script>
     <link rel="stylesheet" href="/layout.css">
     <script src="/hints.js"></script>
     <link rel="icon" type="image/svg+xml" href="/assets/cuelistr-icon-dark.svg">
