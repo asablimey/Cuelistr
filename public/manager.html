@@ -3968,11 +3968,15 @@ document.addEventListener('touchmove', function (e) {
     var m = location.pathname.match(/^\/e\/([A-Za-z0-9_-]+)\/(admin|manager)/);
     var q = m ? '&from=' + m[2] + '&e=' + m[1] : '';
     var STEPS = [
-        ['Create your event', 'Name it, set a password and pick your venue.'],
-        ['Connect Spotify', 'In Settings. Needs Premium.'],
-        ['Press play', 'Start any song on the device playing your music.'],
-        ['Share your QR code', 'Print it or send the event link.'],
-        ['Run the night', 'Manage the queue from Admin or Manager.']
+        ['Create your event', 'Open New event on your dashboard', 'Add a name and admin password', 'Pick your venue'],
+        ['Connect Spotify', 'Open your event’s Settings', 'Connect a Premium account', 'Turn on Spotify Queue Relay'],
+        ['Start the music', 'Open Spotify on your music device', 'Play any song', 'Choose a Fallback Playlist'],
+        ['Set request rules', 'Guest Credits', 'Queue Length Cap', 'Repeat Gap and Artist Spacing'],
+        ['Choose who can request', 'Turn Location Lock on or off', 'Set the Check-In Distance', 'Give distant guests the Venue Code'],
+        ['Filter and block', 'Set your Song Filters', 'Block songs, artists or genres', 'Use Approval Mode to vet requests'],
+        ['Set up your screens', 'Put Visuals on a TV', 'Set up a Kiosk for requests', 'Plan the night in the Scheduler'],
+        ['Invite your guests', 'Print the QR code from Settings', 'Share the event link', 'Send a test request from your phone'],
+        ['Run the night', 'Control playback', 'Manage the Up Next queue', 'Mute Visuals for announcements']
     ];
     var css = document.createElement('style');
     css.textContent =
@@ -3980,11 +3984,15 @@ document.addEventListener('touchmove', function (e) {
         '.hl b{margin-bottom:4px}.hl a,.hl button{background:none;border:0;padding:7px 0;color:inherit;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}' +
         '.hl a:hover,.hl button:hover{text-decoration:underline}' +
         '.hl-over{position:fixed;inset:0;z-index:100000;overflow-y:auto;background:#121212;color:#fff;text-align:left;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(30px + env(safe-area-inset-bottom,0px))}' +
-        '.hl-wrap{max-width:560px;margin:0 auto}.hl-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.hl-head h2{margin:0;font-size:1.5rem}' +
-        '.hl-x{width:44px;height:44px;border:0;border-radius:50%;background:#242424;color:#fff;font-size:1.4rem;cursor:pointer}' +
-        '.hl-step{display:flex;gap:16px;align-items:center;background:#1c1c1c;border-radius:14px;padding:18px;margin-bottom:10px}' +
-        '.hl-step i{flex:none;width:36px;height:36px;border-radius:50%;background:#1DB954;color:#04210e;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800}' +
-        '.hl-step strong{display:block;font-size:1.05rem}.hl-step span{color:#b3b3b3;font-size:.92rem}';
+        '.hl-wrap{max-width:1100px;margin:0 auto}.hl-head{display:flex;justify-content:space-between;align-items:center;margin:8px 0 30px}.hl-head h2{margin:0;font-size:clamp(2rem,5vw,3.2rem);font-weight:800;letter-spacing:-.04em}' +
+        '.hl-x{flex:none;width:44px;height:44px;border:1px solid rgba(255,255,255,.12);border-radius:50%;background:rgba(255,255,255,.06);color:#fff;font-size:1.4rem;cursor:pointer}' +
+        '.hl-over{background:radial-gradient(900px 500px at 10% -10%,rgba(29,185,84,.22),transparent 70%),#0a0a0a}' +
+        '.hl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}' +
+        '.hl-step{padding:26px;border-radius:24px;border:1px solid rgba(255,255,255,.09);background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.025))}' +
+        '.hl-step i{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:11px;background:rgba(29,185,84,.16);color:#3ee07a;font-style:normal;font-weight:800}' +
+        '.hl-step strong{display:block;margin:34px 0 12px;font-size:1.3rem;letter-spacing:-.02em}' +
+        '.hl-step ul{list-style:none;margin:0;padding:0}.hl-step li{position:relative;padding:4px 0 4px 18px;color:#a9a9a9;font-size:.95rem}' +
+        '.hl-step li::before{content:"";position:absolute;left:0;top:.85em;width:6px;height:6px;border-radius:50%;background:#1DB954}';
     document.head.appendChild(css);
 
     function isApp() {
@@ -4008,7 +4016,7 @@ document.addEventListener('touchmove', function (e) {
         var o = document.createElement('div');
         o.className = 'hl-over'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Getting Started');
         o.innerHTML = '<div class="hl-wrap"><div class="hl-head"><h2>Getting Started</h2><button type="button" class="hl-x" aria-label="Close">&times;</button></div>' +
-            STEPS.map(function (s, i) { return '<div class="hl-step"><i>' + (i + 1) + '</i><div><strong>' + s[0] + '</strong><span>' + s[1] + '</span></div></div>'; }).join('') + '</div>';
+            '<div class="hl-grid">' + STEPS.map(function (s, i) { return '<section class="hl-step"><i>' + (i + 1) + '</i><strong>' + s[0] + '</strong><ul><li>' + s.slice(1).join('</li><li>') + '</li></ul></section>'; }).join('') + '</div></div>';
         function close() { o.remove(); document.removeEventListener('keydown', esc); }
         function esc(e) { if (e.key === 'Escape') close(); }
         o.querySelector('.hl-x').onclick = close;
