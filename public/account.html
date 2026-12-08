@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Khula:wght@600&amp;display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; min-height: 100%; }
@@ -193,6 +194,10 @@
     .sugg button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid rgba(255,255,255,0.1); background: transparent; color: #fff; font: inherit; font-size: 0.92rem; padding: 12px 14px; cursor: pointer; }
     .sugg button:hover { background: rgba(255,255,255,0.12); }
     .picked { margin: -8px 0 18px; font-size: 0.92rem; color: #b8ffd2; }
+    /* venue map: z-index:0 keeps Leaflet's layers underneath the pinned top bar */
+    #ce-map { position: relative; z-index: 0; height: 220px; margin: 0 0 8px; border-radius: 10px; background: rgba(0,0,0,0.28); }
+    .card .map-hint { margin: 0 0 18px; font-size: 0.85rem; color: rgba(255,255,255,0.72); }
+    .venue-pin-dot { width: 16px; height: 16px; border-radius: 50% 50% 50% 0; background: #e91429; transform: rotate(-45deg); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
     .empty { text-align: center; padding: 38px 20px; }
     .empty p { margin: 0 0 18px; }
 
@@ -468,6 +473,8 @@
                         <div class="sugg hidden" id="ce-sugg"></div>
                         <button type="button" class="btn btn-ghost small" id="ce-here" style="margin:-4px 0 18px">Use my current location</button>
                         <div class="picked hidden" id="ce-picked"></div>
+                        <div id="ce-map" aria-label="Venue map"></div>
+                        <p class="map-hint">Drag the pin to the exact spot.</p>
                         <div class="field" style="margin-bottom:0"><label for="ce-venue">Venue name</label><input id="ce-venue" maxlength="120" autocomplete="off" placeholder="Shown to guests when they pick a venue"></div>
                     </div>
                     <div class="card">
@@ -610,6 +617,7 @@
         </div>
     </div>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
         // ---------- Host sign in / sign up / forgot password: the account API ----------
         var backdrop = document.getElementById('signin-backdrop');
@@ -800,14 +808,39 @@
 
         // New event: the venue is found with a search (OpenStreetMap).
         var lat = null, lng = null, searchTimer = null;
+        // Map with a draggable pin. Skipped if Leaflet didn't load, so search still works.
+        var CARTO_API_KEY = 'cb1_3mzu_1_cfa8111e18df6a0e94198c4c';
+        var NZ = [-41.2, 172.8], map = null, marker = null;
+        if (window.L) {
+            map = L.map('ce-map', { scrollWheelZoom: false, zoomSnap: 0.1 }).setView(NZ, 4.6);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=' + CARTO_API_KEY, {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>',
+                subdomains: 'abcd', maxZoom: 20
+            }).addTo(map);
+            // The map starts inside a hidden tab; resize it once it's actually on screen.
+            if (window.ResizeObserver) new ResizeObserver(function () { map.invalidateSize(); }).observe($('ce-map'));
+        } else {
+            $('ce-map').classList.add('hidden');
+            document.querySelector('.map-hint').classList.add('hidden');
+        }
+        function placePin(la, lo) {
+            if (!map) return;
+            if (!marker) {
+                marker = L.marker([la, lo], { draggable: true, icon: L.divIcon({ className: '', html: '<div class="venue-pin-dot"></div>', iconSize: [16, 16], iconAnchor: [8, 14] }) }).addTo(map);
+                marker.on('dragend', function () { var p = marker.getLatLng().wrap(); lat = p.lat; lng = p.lng; });
+            } else marker.setLatLng([la, lo]);
+            map.setView([la, lo], 16);
+        }
+        function removePin() { if (marker) { marker.remove(); marker = null; } }
         function pick(la, lo, label) {
             lat = la; lng = lo;
+            placePin(la, lo);
             $('ce-sugg').classList.add('hidden');
             var pk = $('ce-picked'); pk.textContent = 'Location set: ' + label; pk.classList.remove('hidden');
             if (!$('ce-venue').value.trim()) $('ce-venue').value = label.split(',')[0].trim();
         }
         $('ce-loc').addEventListener('input', function () {
-            clearTimeout(searchTimer); lat = lng = null; $('ce-picked').classList.add('hidden');
+            clearTimeout(searchTimer); lat = lng = null; $('ce-picked').classList.add('hidden'); removePin();
             var q = this.value.trim(), box = $('ce-sugg');
             if (q.length < 3) { box.classList.add('hidden'); return; }
             searchTimer = setTimeout(async function () {
