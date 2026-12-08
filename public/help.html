@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <script>/* iOS zooms in when you tap a field with text under 16px, and stays zoomed. maximum-scale=1 stops that; pinch zoom still works on iOS. */
+    if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        document.querySelector('meta[name="viewport"]').content += ', maximum-scale=1';
+    }</script>
+    <link rel="icon" type="image/svg+xml" href="/assets/cuelistr-icon.svg">
+    <link rel="icon" type="image/png" href="/assets/favicon.png">
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+    <title>Cuelistr - Help + support</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        :root {
+            --green: #1DB954; --bg: #121212; --panel: #181818; --card: #242424;
+            --border: #282828; --border-strong: #333; --muted: #a7a7a7; --body: #d6d6d6;
+        }
+        html { background: var(--bg); }
+        body {
+            margin: 0; background: var(--bg); color: #fff; min-height: 100vh; line-height: 1.55;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(48px + env(safe-area-inset-bottom, 0px));
+        }
+        .wrap { max-width: 720px; margin: 0 auto; }
+        h1 { font-size: 1.8rem; font-weight: 800; margin: 0 0 4px; }
+        .sub { color: var(--muted); margin: 0 0 20px; }
+
+        /* tabs */
+        .tabs {
+            position: sticky; top: 0; z-index: 5; display: flex; gap: 4px; padding: 6px; margin: 0 0 22px;
+            background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+        }
+        .tab {
+            flex: 1 1 0; appearance: none; background: transparent; border: 0; color: var(--muted);
+            padding: 11px 6px; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer;
+        }
+        .tab.active { background: #fff; color: #000; }
+        .pane { display: none; } .pane.active { display: block; }
+
+        /* section headings + intro lines */
+        .lead { color: var(--muted); margin: 0 0 16px; }
+        h2.group { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--green); font-weight: 800; margin: 26px 0 10px; }
+        h2.group:first-of-type { margin-top: 0; }
+
+        /* accordion rows, used by both the guide and the FAQs */
+        details { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; }
+        details[open] { border-color: var(--border-strong); }
+        summary { cursor: pointer; padding: 14px 16px; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+        summary::-webkit-details-marker { display: none; }
+        summary::after { content: '+'; flex: none; color: var(--green); font-size: 1.4rem; line-height: 1; }
+        details[open] > summary::after { content: '\2212'; }
+        .s-title { font-weight: 700; }
+        .s-sub { display: block; color: var(--muted); font-size: 0.85rem; font-weight: 400; margin-top: 1px; }
+        .a { padding: 0 16px 16px; color: var(--body); }
+        .a p { margin: 0 0 10px; } .a p:last-child { margin-bottom: 0; }
+        .a ul, .a ol { margin: 0 0 10px; padding-left: 20px; } .a li { margin-bottom: 6px; }
+        .a b { color: #fff; }
+
+        /* FAQ search */
+        .search {
+            width: 100%; background: var(--card); border: 1px solid var(--border-strong); color: #fff;
+            padding: 12px 14px; border-radius: 10px; font: inherit; font-size: 1rem; margin-bottom: 18px;
+        }
+        .none { display: none; text-align: center; color: var(--muted); padding: 20px 0; }
+
+        /* "still stuck?" strip at the bottom of the guide and FAQs */
+        .stuck {
+            display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+            margin-top: 26px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+        }
+        .stuck span { color: var(--body); }
+        .btn-link {
+            appearance: none; border: 0; background: #fff; color: #000; font: inherit; font-weight: 700;
+            padding: 10px 18px; border-radius: 8px; cursor: pointer;
+        }
+        .btn-link:hover { background: var(--green); color: #fff; }
+
+        /* support form */
+        .form-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+        .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+        .field label { font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+        .field input, .field select, .field textarea {
+            width: 100%; background: var(--card); border: 1px solid var(--border-strong); color: #fff;
+            padding: 12px 14px; border-radius: 8px; font: inherit; font-size: 1rem;
+        }
+        .field textarea { min-height: 150px; resize: vertical; }
+        .search:focus, .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--green); }
+        .hint { color: var(--muted); font-size: 0.8rem; text-align: right; margin-top: -2px; }
+        .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+        .primary-btn { width: 100%; background: #fff; color: #000; border: 0; padding: 14px; border-radius: 8px; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
+        .primary-btn:hover { background: var(--green); color: #fff; }
+        .primary-btn:disabled { opacity: 0.5; cursor: default; }
+        .msg { display: none; margin-top: 14px; font-size: 0.95rem; }
+        .msg.err { color: #ff5a6b; } .msg.ok { color: var(--green); }
+        .ctx { color: var(--muted); font-size: 0.85rem; margin: 0 0 18px; }
+        a { color: var(--green); }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>Help + support</h1>
+    <p class="sub">Find an answer, or send us a message.</p>
+
+    <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="guide">User guide</button>
+        <button type="button" class="tab" data-tab="faqs">FAQs</button>
+        <button type="button" class="tab" data-tab="support">Contact us</button>
+    </div>
+
+    <!-- ================= USER GUIDE ================= -->
+    <div class="pane active" id="pane-guide">
+        <p class="lead">Tap a topic to open it. New here? Start with <b>Getting started</b>, or use the <b>Setup guide</b> in the admin or manager menu.</p>
+
+        <h2 class="group">The basics</h2>
+        <details id="g-start" open><summary><span><span class="s-title">Getting started</span><span class="s-sub">Account, event, Spotify, sharing</span></span></summary><div class="a">
+            <ol>
+                <li><b>Sign up.</b> New accounts are approved by us first. You'll get an email when yours is ready.</li>
+                <li><b>Create an event.</b> From your Account Dashboard, give it a name, an admin password and a venue.</li>
+                <li><b>Connect Spotify.</b> In the event's Settings, under Spotify. You need Spotify Premium, with Spotify open and playing on a device.</li>
+                <li><b>Share it.</b> Print the QR code from Settings, or share the event link. Guests don't need an app or an account.</li>
+            </ol>
+            <p>Your <b>account password</b> logs you into Cuelistr. Each event also has its own <b>admin password</b>, but you don't need it when you open the event from your Account Dashboard.</p>
+        </div></details>
+
+        <details id="g-pages"><summary><span><span class="s-title">Admin or Manager?</span><span class="s-sub">Which page to use, and Basic vs Full mode</span></span></summary><div class="a">
+            <p><b>Admin</b> has every control, and suits a laptop or tablet. <b>Manager</b> is the same event in a compact layout for your phone. Anything you change in one shows up in the other.</p>
+            <p><b>Site Mode</b> (Settings, General) picks how much is switched on. <b>DJ (Basic)</b> is just search and request. <b>Cuelistr (Full)</b> adds the kiosk, visuals, scheduler, blocking, stats, filters and music videos. Switching back and forth never deletes anything.</p>
+        </div></details>
+
+        <h2 class="group">Running your night</h2>
+        <details id="g-queue"><summary><span><span class="s-title">Queue and playback</span><span class="s-sub">What's playing, what's next, quick controls</span></span></summary><div class="a">
+            <p>The main screen shows what's playing, the Up Next queue (guests can vote), and the playback controls. Use the search bar to add a song yourself.</p>
+            <p>The <b>Quick controls</b> in the menu open or close requests and mute the visuals or everything, from any page.</p>
+            <p>Admin also has <b>Song History</b> and <b>Stats</b>: songs played, dropped and queued, the most liked and disliked songs, and who has requested the most.</p>
+        </div></details>
+
+        <details id="g-pending"><summary><span><span class="s-title">Approving requests</span><span class="s-sub">Check each request before it joins the queue</span></span></summary><div class="a">
+            <p>Turn on <b>Approval Mode</b> on the Pending tab. New requests wait there until you accept them. <b>Accept All</b> lets everything through at once.</p>
+        </div></details>
+
+        <details id="g-rules"><summary><span><span class="s-title">Request rules</span><span class="s-sub">Credits, queue size, repeats, filters</span></span></summary><div class="a">
+            <ul>
+                <li><b>Guest Credits:</b> how many requests each guest can make.</li>
+                <li><b>Queue Length Cap:</b> stops the queue growing past a set size.</li>
+                <li><b>Repeat Gap:</b> blocks a song that played recently or is about to. 0 turns it off.</li>
+                <li><b>Artist Spacing:</b> limits how often one artist can appear. Either number at 0 turns it off.</li>
+                <li><b>Decade Filters:</b> for theme nights, so guests can only request certain decades.</li>
+            </ul>
+            <p>Playlist songs count towards the repeat and artist rules too. Changes save automatically.</p>
+        </div></details>
+
+        <details id="g-location"><summary><span><span class="s-title">Location and venue code</span><span class="s-sub">Keep requests to people at the venue</span></span></summary><div class="a">
+            <p>With <b>Location Lock</b> on, guests must be within the <b>Check-In Distance</b> of your venue to request. Use a bigger distance for a big venue, or turn the lock off to let anyone request.</p>
+            <p>Guests outside that distance can tap <b>Display Code</b> and type in the rotating 6-digit <b>Venue Code</b>. It shows in the top right of your Visuals screen, and in the menu so you can read it out.</p>
+        </div></details>
+
+        <details id="g-spotify"><summary><span><span class="s-title">Spotify</span><span class="s-sub">Queue relay and the fallback playlist</span></span></summary><div class="a">
+            <ul>
+                <li><b>Spotify Queue Relay:</b> adds every accepted request to your live Spotify queue. It needs Premium and an active device, so open Spotify and play something first.</li>
+                <li><b>Fallback Playlist:</b> switches Spotify to a playlist straight away, replacing what was queued. It will interrupt a song that's playing, so use it between songs. Guest requests still play before anything from the playlist.</li>
+            </ul>
+        </div></details>
+
+        <h2 class="group">Screens and videos</h2>
+        <details id="g-screens"><summary><span><span class="s-title">Kiosk, visuals and scheduler</span><span class="s-sub">Screens for the venue</span></span></summary><div class="a">
+            <ul>
+                <li><b>Kiosk:</b> a touch screen for guests to request from. <b>Display-Only Mode</b> turns it into a big Now Playing and Up Next board.</li>
+                <li><b>Visuals:</b> a full-screen display for a TV. It shows your scheduled photos and videos, and the Now Playing board when nothing is scheduled.</li>
+                <li><b>Music Scheduler:</b> plan what music plays and which visuals show, and when. It opens in its own tab from the admin menu.</li>
+            </ul>
+            <p>For a speech or announcement, use <b>Mute Visuals</b> (black screen with the logo), <b>Mute All</b> (also turns Spotify to 0%, and back again when switched off), or <b>Show Queue</b> (pins the Now Playing board over everything).</p>
+        </div></details>
+
+        <details id="g-videos"><summary><span><span class="s-title">Music videos</span><span class="s-sub">Videos, lyrics, timing and age limits</span></span></summary><div class="a">
+            <p>With <b>Music Videos</b> on, Cuelistr finds the official video for the song playing and shows it on the Visuals screen. If it isn't confident about a match, nothing is shown.</p>
+            <ul>
+                <li><b>Lyrics</b> shows time-synced lyrics over the video when available.</li>
+                <li><b>Video Timing Offset</b> fixes every video that's early or late. Raise it if the picture is late, lower it if the picture is early.</li>
+                <li><b>Blacklist This Video</b> throws out a wrong match so a different one is chosen next time.</li>
+                <li><b>Age Limit</b> holds back videos rated above the level you pick (G, 13+, 16+, 18+). <b>Always Allow This Video</b> approves one video for one song regardless.</li>
+            </ul>
+        </div></details>
+
+        <h2 class="group">Blocking and accounts</h2>
+        <details id="g-blocked"><summary><span><span class="s-title">Blocking</span><span class="s-sub">Songs, artists, genres, guests, videos</span></span></summary><div class="a">
+            <p>On the Blocked tab, search for a song, artist or genre to block it for the event. You can also block individual guests. The <b>denylist</b> stops a song's video from ever being shown. <b>Currently Blocked</b> lists everything, so you can undo it.</p>
+        </div></details>
+
+        <details id="g-account"><summary><span><span class="s-title">Account and events</span><span class="s-sub">Dashboard, templates, deleting</span></span></summary><div class="a">
+            <p>The <b>Account + events</b> tab lists your events and has an <b>Account Dashboard</b> button that takes you back to your dashboard, still logged in. You can change your password from the dashboard.</p>
+            <p><b>Duplicate as Template</b> (Settings) copies your rules into a new event, but not the name, password, venue, queue or history.</p>
+            <p>The <b>Danger Zone</b> in Settings has Clear Active Queue, Clear Played History, Reset All Settings, and <b>Close This Event</b>, which permanently deletes the event. Deleting your account deletes all of its events too.</p>
+        </div></details>
+
+        <div class="stuck"><span>Can't find what you need?</span><button type="button" class="btn-link" data-goto="support">Contact us</button></div>
+    </div>
+
+    <!-- ================= FAQs ================= -->
+    <div class="pane" id="pane-faqs">
+        <input type="search" class="search" id="faq-search" placeholder="Search questions" autocomplete="off">
+        <div id="faq-list">
+            <h2 class="group">Account and login</h2>
+            <details><summary><span class="s-title">I signed up but can't log in.</span></summary><div class="a"><p>New accounts need approval first. You'll get an email as soon as yours is ready. If it's been a while, send us a message.</p></div></details>
+            <details><summary><span class="s-title">I forgot my password.</span></summary><div class="a"><p>On the login screen choose <b>Forgot password?</b> and enter your account email. If it's registered, we'll send a reset link. If it's an event's admin password you've forgotten, open the event from your Account Dashboard and you'll be let straight in.</p></div></details>
+            <details><summary><span class="s-title">What's the difference between my account password and the admin password?</span></summary><div class="a"><p>The account password logs you into Cuelistr. The admin password protects one event's admin page. If you're logged into the account that owns the event, you don't need the admin password.</p></div></details>
+
+            <h2 class="group">Music and Spotify</h2>
+            <details><summary><span class="s-title">Music isn't playing, or requests aren't reaching Spotify.</span></summary><div class="a"><p>You need Spotify Premium and an active Spotify device. Open Spotify on the device that plays your music and start any song. Then check Spotify is connected in Settings. Requests only go into your Spotify queue while the Spotify Queue Relay is connected.</p></div></details>
+            <details><summary><span class="s-title">How do I stop explicit songs?</span></summary><div class="a"><p>Use Song Filters in Settings (under Guests &amp; Music), and the Blocked tab to block specific songs, artists or genres. For videos, the Age Limit holds back anything rated above your level.</p></div></details>
+            <details><summary><span class="s-title">I want to approve requests before they're queued.</span></summary><div class="a"><p>Turn on Approval Mode on the Pending tab. New requests wait there until you accept them.</p></div></details>
+
+            <h2 class="group">Guests and requests</h2>
+            <details><summary><span class="s-title">How do guests join my event?</span></summary><div class="a"><p>They scan your QR code, open your event link, or search for "Cuelistr" and pick your venue. No app or account needed.</p></div></details>
+            <details><summary><span class="s-title">Guests say they can't request songs.</span></summary><div class="a"><p>Check these in order:</p><ol><li>Requests are turned on (Quick controls in the menu).</li><li>Location Lock isn't stopping them. They may be outside the Check-In Distance. They can use the venue code, or you can widen the distance or turn the lock off.</li><li>They haven't used up their Guest Credits.</li><li>The queue hasn't reached its Queue Length Cap.</li><li>The song isn't blocked, or ruled out by Repeat Gap, Artist Spacing or a decade filter.</li></ol></div></details>
+            <details><summary><span class="s-title">What's the venue code for?</span></summary><div class="a"><p>It's a rotating 6-digit code for guests outside your check-in distance. They tap Display Code, read the code from the top right of your Visuals screen, and type it in to be allowed to request.</p></div></details>
+            <details><summary><span class="s-title">Do guests have to give personal information?</span></summary><div class="a"><p>No. Guests only type a name with their first request, so you can see who asked for what. More detail is in the Privacy Policy on the account page.</p></div></details>
+
+            <h2 class="group">Screens and videos</h2>
+            <details><summary><span class="s-title">The music video is out of sync.</span></summary><div class="a"><p>If every video is a little off, change <b>Video Timing Offset</b> in the music video settings. Raise it if the picture is late, lower it if the picture is early. If it's only one video, adjust that song's video on its own, or use <b>Blacklist This Video</b>.</p></div></details>
+            <details><summary><span class="s-title">The wrong video is playing for a song.</span></summary><div class="a"><p>Use <b>Blacklist This Video</b> and a different match is chosen next time. To stop a song's video from ever showing, add it to the denylist on the Blocked tab.</p></div></details>
+            <details><summary><span class="s-title">I need to make an announcement.</span></summary><div class="a"><p>Use <b>Mute Visuals</b> to black out the screen, or <b>Mute All</b> to also turn Spotify to 0%. Switch them off to bring everything back. <b>Show Queue</b> keeps the Now Playing board on screen instead.</p></div></details>
+            <details><summary><span class="s-title">Where did History, Stats and Blocked go?</span></summary><div class="a"><p>They're hidden in <b>DJ (Basic)</b> mode, along with the kiosk, visuals and scheduler. Switch Site Mode back to <b>Cuelistr (Full)</b> in Settings and they return exactly as you left them.</p></div></details>
+
+            <h2 class="group">Events</h2>
+            <details><summary><span class="s-title">Can I reuse my settings for another event?</span></summary><div class="a"><p>Yes. Use <b>Duplicate as Template</b> in Settings. Your rules carry over, but not the name, password, venue, queue or history.</p></div></details>
+            <details><summary><span class="s-title">How do I delete an event or my account?</span></summary><div class="a"><p>To delete an event, use <b>Close This Event</b> in the Danger Zone at the bottom of its Settings. To delete your account, use the Account tab on your Account Dashboard. Deleting an account also deletes all of its events. Neither can be undone.</p></div></details>
+        </div>
+        <div class="none" id="faq-none">No matching questions. Try different words, or <a href="#support" data-goto="support">send us a message</a>.</div>
+        <div class="stuck"><span>Didn't find your answer?</span><button type="button" class="btn-link" data-goto="support">Contact us</button></div>
+    </div>
+
+    <!-- ================= CONTACT ================= -->
+    <div class="pane" id="pane-support">
+        <p class="lead">Tell us what's going on and we'll reply by email. The <a href="#faqs" data-goto="faqs">FAQs</a> may be quicker.</p>
+        <div class="form-card">
+            <p class="ctx" id="support-ctx" style="display:none;"></p>
+            <form id="support-form" novalidate>
+                <div class="field"><label for="sf-email">Your email</label><input id="sf-email" type="email" maxlength="200" autocomplete="email" autocapitalize="off" autocorrect="off" placeholder="We'll reply here"></div>
+                <div class="field"><label for="sf-topic">What's it about?</label>
+                    <select id="sf-topic">
+                        <option value="question">A question</option>
+                        <option value="problem">Something isn't working</option>
+                        <option value="spotify">Spotify or playback</option>
+                        <option value="account">My account or login</option>
+                        <option value="feature">An idea or feature request</option>
+                        <option value="other">Something else</option>
+                    </select>
+                </div>
+                <div class="field"><label for="sf-message">Message</label><textarea id="sf-message" maxlength="4000" placeholder="What were you trying to do, and what happened instead?"></textarea></div>
+                <div class="hp" aria-hidden="true"><label>Leave this empty <input id="sf-website" tabindex="-1" autocomplete="off"></label></div>
+                <button type="submit" class="primary-btn" id="sf-btn">Send message</button>
+                <div class="msg err" id="sf-err"></div>
+                <div class="msg ok" id="sf-ok"></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var q = new URLSearchParams(location.search);
+    var slug = (q.get('e') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+    var source = q.get('from') === 'manager' ? 'manager' : (q.get('from') === 'admin' ? 'admin' : 'help');
+    function $(id) { return document.getElementById(id); }
+
+    // ---------- tabs: #guide, #faqs, #support. A topic hash like #g-queue opens that guide topic. ----------
+    var tabs = document.querySelectorAll('.tab');
+    function show(name, push) {
+        tabs.forEach(function (t) { t.classList.toggle('active', t.dataset.tab === name); });
+        ['guide', 'faqs', 'support'].forEach(function (n) { $('pane-' + n).classList.toggle('active', n === name); });
+        if (push) history.replaceState(null, '', location.pathname + location.search + '#' + name);
+        window.scrollTo(0, 0);
+    }
+    tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.tab, true); }); });
+    document.addEventListener('click', function (e) {
+        var g = e.target.closest('[data-goto]'); if (!g) return;
+        e.preventDefault(); show(g.dataset.goto, true);
+    });
+    function fromHash() {
+        var h = location.hash.replace('#', '');
+        if (h === 'faqs' || h === 'support' || h === 'guide') show(h, false);
+        else if (h && $(h) && $(h).tagName === 'DETAILS') { show('guide', false); $(h).open = true; $(h).scrollIntoView(); }
+    }
+    window.addEventListener('hashchange', fromHash);
+    fromHash();
+
+    // ---------- FAQ search (hides empty group headings too) ----------
+    $('faq-search').addEventListener('input', function () {
+        var term = this.value.trim().toLowerCase(), shown = 0;
+        document.querySelectorAll('#faq-list details').forEach(function (d) {
+            var hit = !term || d.textContent.toLowerCase().indexOf(term) !== -1;
+            d.style.display = hit ? '' : 'none';
+            if (hit) shown++;
+        });
+        document.querySelectorAll('#faq-list h2.group').forEach(function (h) {
+            var n = h.nextElementSibling, any = false;
+            while (n && n.tagName === 'DETAILS') { if (n.style.display !== 'none') any = true; n = n.nextElementSibling; }
+            h.style.display = any ? '' : 'none';
+        });
+        $('faq-none').style.display = shown ? 'none' : 'block';
+    });
+
+    // ---------- contact form ----------
+    if (slug) { var c = $('support-ctx'); c.textContent = 'We\u2019ll see which event you\u2019re working on (' + slug + ') with your message.'; c.style.display = 'block'; }
+    function setMsg(id, text) {
+        $('sf-err').style.display = 'none'; $('sf-ok').style.display = 'none';
+        if (text) { $(id).textContent = text; $(id).style.display = 'block'; }
+    }
+    $('support-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        setMsg('', '');
+        var sel = $('sf-topic'), topicLabel = sel.options[sel.selectedIndex].text;
+        var message = $('sf-message').value.trim();
+        var body = {
+            email: $('sf-email').value.trim(), topic: sel.value, message: message,
+            subject: topicLabel + ': ' + message.replace(/\s+/g, ' ').slice(0, 60),   // the form has no subject box, so it's taken from the message
+            website: $('sf-website').value, eventSlug: slug, source: source
+        };
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) return setMsg('sf-err', 'Enter a valid email address so we can reply.');
+        if (message.length < 10) return setMsg('sf-err', 'Tell us a little more about what you need.');
+        var btn = $('sf-btn'); btn.disabled = true; btn.textContent = 'Sending...';
+        try {
+            var res = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            var data = {}; try { data = await res.json(); } catch (err) { /* non-JSON reply */ }
+            if (!res.ok) setMsg('sf-err', data.error || 'Could not send your message. Try again.');
+            else { $('sf-message').value = ''; setMsg('sf-ok', 'Thanks, your message is on its way. We\u2019ll reply to ' + body.email + '.'); }
+        } catch (err) { setMsg('sf-err', 'Could not reach the server. Try again.'); }
+        btn.disabled = false; btn.textContent = 'Send message';
+    });
+})();
+</script>
+</body>
+</html>
