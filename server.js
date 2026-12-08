@@ -207,6 +207,15 @@ const forgotPasswordLimiter = rateLimit({
     message: { error: 'Too many reset requests from this address. Try again later.' }
 });
 
+// Support form: every accepted message sends a real email through Brevo, so cap total volume per address.
+const supportLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 6,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'You\u2019ve sent a few messages already. Please try again in a bit.' }
+});
+
 // Render (and most hosts) terminate HTTPS at a proxy in front of your app -
 // needed so secure cookies and req.protocol behave correctly.
 app.set('trust proxy', 1);
@@ -223,7 +232,7 @@ app.get('/healthz', (req, res) => res.type('text/plain').send('ok'));
 app.use(express.json());
 
 // Keep private/app pages out of Google (the public guest pages stay indexable)
-const NOINDEX_PATH = /^\/(?:(?:admin|account|approve|manager|kiosk|master|new|new-event|scheduler|reset-password|reset|visuals|landing)(?:\.html)?|e\/[^/]+\/(?:admin|manager|kiosk|visuals))(?:\/|$)/;
+const NOINDEX_PATH = /^\/(?:(?:admin|account|approve|manager|kiosk|master|new|new-event|scheduler|reset-password|reset|visuals|landing|help|support)(?:\.html)?|e\/[^/]+\/(?:admin|manager|kiosk|visuals))(?:\/|$)/;
 app.use((req, res, next) => {
     if (NOINDEX_PATH.test(req.path)) res.set('X-Robots-Tag', 'noindex, nofollow');
     next();
@@ -429,13 +438,13 @@ function escEmail(s) {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-async function sendBrevoEmail(toEmail, subject, html, text) {
+async function sendBrevoEmail(toEmail, subject, html, text, replyToEmail) {
     if (!BREVO_API_KEY || !BREVO_FROM_EMAIL) { console.error(`[EMAIL] BREVO_API_KEY / BREVO_FROM_EMAIL not set - not sent: ${subject}`); return false; }
     try {
         const res = await fetch('https://api.brevo.com/v3/smtp/email', {
             method: 'POST',
             headers: { 'api-key': BREVO_API_KEY, 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify({ sender: { email: BREVO_FROM_EMAIL, name: BREVO_FROM_NAME }, to: [{ email: toEmail }], subject, htmlContent: html, textContent: text })
+            body: JSON.stringify(Object.assign({ sender: { email: BREVO_FROM_EMAIL, name: BREVO_FROM_NAME }, to: [{ email: toEmail }], subject, htmlContent: html, textContent: text }, replyToEmail ? { replyTo: { email: replyToEmail } } : {}))
         });
         if (!res.ok) {
             console.error(`[EMAIL] Brevo send failed (${res.status}) for "${subject}":`, await res.text().catch(() => ''));
@@ -3963,6 +3972,43 @@ app.post('/api/account/forgot-password', forgotPasswordLimiter, async (req, res)
         // no-such-email case, so this endpoint never confirms which emails exist.
     }
     res.json(generic);
+});
+
+// Support form (the /help page, opened from the admin and manager sidebars). Goes to OWNER_EMAIL -
+// the same inbox that gets the "new account waiting" emails - with Reply-To set to the sender.
+const SUPPORT_TOPICS = { question: 'Question', problem: 'Something isn\u2019t working', spotify: 'Spotify / playback', account: 'Account or login', feature: 'Feature request', other: 'Other' };
+app.post('/api/support', supportLimiter, async (req, res) => {
+    const b = req.body || {};
+    if (typeof b.website === 'string' && b.website.trim()) return res.json({ success: true }); // honeypot: bots fill hidden fields
+    const oneLine = (v, max) => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').trim().slice(0, max);
+    const name = oneLine(b.name, 80);
+    const email = oneLine(b.email, 200);
+    const subject = oneLine(b.subject, 120);
+    const topic = Object.prototype.hasOwnProperty.call(SUPPORT_TOPICS, b.topic) ? b.topic : 'other';
+    const message = String(b.message == null ? '' : b.message).replace(/\r\n/g, '\n').trim().slice(0, 4000);
+    const slugRaw = oneLine(b.eventSlug, 60);
+    const eventSlug = /^[A-Za-z0-9_-]+$/.test(slugRaw) ? slugRaw : '';
+    const source = ['admin', 'manager'].includes(b.source) ? b.source : 'help page';
+    if (!events.isValidEmail(email)) return res.status(400).json({ error: 'Enter a valid email address so we can reply.' });
+    if (!subject) return res.status(400).json({ error: 'Add a short subject.' });
+    if (message.length < 10) return res.status(400).json({ error: 'Tell us a little more about what you need.' });
+    if (!OWNER_EMAIL) {
+        console.error('[SUPPORT] OWNER_EMAIL is not set - support message not sent.');
+        return res.status(503).json({ error: 'Support messages aren\u2019t available right now. Please try again later.' });
+    }
+    let account = null;
+    try { account = await getSessionUsername(req, res); } catch (e) { /* not logged in */ }
+    const topicLabel = SUPPORT_TOPICS[topic];
+    const rows = [['From', name ? `${name} <${email}>` : email], ['Topic', topicLabel], ['Account', account || 'not logged in'], ['Event', eventSlug || 'none given'], ['Sent from', source]];
+    const html = emailShell(`<h2 style="margin:0 0 12px">Cuelistr support message</h2>
+        ${rows.map(([k, v]) => `<p style="margin:0 0 4px"><b>${escEmail(k)}:</b> ${escEmail(v)}</p>`).join('')}
+        <p style="margin:16px 0 4px"><b>${escEmail(subject)}</b></p>
+        <div style="white-space:pre-wrap;background:#f4f4f4;border-radius:8px;padding:12px 14px;line-height:1.5">${escEmail(message).replace(/\n/g, '<br>')}</div>
+        <p style="color:#666;font-size:13px">Reply to this email to answer ${escEmail(name || email)} directly.</p>`);
+    const text = `Cuelistr support message\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${subject}\n\n${message}`;
+    const sent = await sendBrevoEmail(OWNER_EMAIL, `Cuelistr support (${topicLabel}): ${subject}`, html, text, email);
+    if (!sent) return res.status(502).json({ error: 'Could not send your message right now. Please try again in a few minutes.' });
+    res.json({ success: true });
 });
 
 app.post('/api/account/reset-password', accountAuthLimiter, async (req, res) => {
@@ -8554,6 +8600,10 @@ app.get(['/reset', '/reset-password'], (req, res) => {
 // app.get('*') guest-page fallback or these paths just land on the guest page.
 app.get('/account', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'account.html'));
+});
+// Help + support: user guide, FAQs and the support form. Linked from the admin and manager sidebars.
+app.get(['/help', '/support'], (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'help.html'));
 });
 app.get('/landing', (req, res) => {
     res.redirect('/account');
