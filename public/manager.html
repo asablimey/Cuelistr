@@ -16,7 +16,7 @@
     <script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); }); }</script>
     <title>Cuelistr Manager</title>
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Manager">
     <style>
         /* No blue tap/click highlight on buttons (keyboard focus rings are kept for accessibility) */
@@ -1258,8 +1258,8 @@ html, body { overscroll-behavior: none; }
 body.has-player { position: fixed; top: 0; right: 0; bottom: 0; left: 0; height: auto; width: 100%; }
 body.has-player #player { position: absolute; }
 
-/* Any strip iOS leaves below the page takes the player's colour */
-@media (display-mode: standalone) { html:has(body.has-player) { background-color: var(--hover-bg); } }
+/* iOS Home Screen app starts one status bar short unless the root itself is full screen height */
+@media (display-mode: standalone) { html, html:has(body.has-player) { min-height: 100vh; overflow: visible; } }
 </style>
 </head>
 <body>
