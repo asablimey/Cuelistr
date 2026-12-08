@@ -141,7 +141,10 @@
     .band h2 { margin-bottom: 12px; }
     .band p { margin: 0 auto 28px; max-width: 32em; color: rgba(255,255,255,0.88); font-size: 1.1rem; line-height: 1.5; }
     .band .actions { justify-content: center; margin-top: 0; }
-    footer { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 9vh 6vw calc(36px + env(safe-area-inset-bottom, 0px)); text-align: center; color: #08371a; font-size: 0.9rem; line-height: 1.7; font-weight: 600; }
+    footer { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 8vh 6vw calc(32px + env(safe-area-inset-bottom, 0px)); text-align: center; color: #08371a; }
+    .foot-inner { max-width: 620px; margin: 0 auto; padding-top: 22px; border-top: 1px solid rgba(8,55,26,0.22); }
+    .foot-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 28px; }
+    .foot-credit { margin: 14px 0 0; font-size: 0.8rem; line-height: 1.6; font-weight: 600; color: rgba(8,55,26,0.7); }
     @media (max-width: 860px) {
         .cards.three, .cards.four { grid-template-columns: 1fr 1fr; }
         .top nav a { display: none; }
@@ -296,7 +299,8 @@
     .privacy-body a { color: #1DB954; }
     .privacy-body strong { color: #fff; }
     .privacy-updated { font-size: 0.85rem !important; color: #777 !important; margin: -8px 0 18px; }
-    .foot-link { appearance: none; background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: #08371a; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .foot-link { appearance: none; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 0.92rem; font-weight: 700; color: #08371a; text-decoration: none; border-bottom: 1.5px solid transparent; cursor: pointer; transition: border-color .15s ease, opacity .15s ease; }
+    .foot-link:hover, .foot-link:focus-visible { border-bottom-color: currentColor; outline: none; }
     .err, .okmsg { display: none; margin: -4px 0 16px; font-size: 0.95rem; line-height: 1.4; }
     .err { color: #ff5a6b; }
     .okmsg { color: #1DB954; }
@@ -414,9 +418,14 @@
     </section>
 
     <footer>
-        <div>Made by Sam B &nbsp;|&nbsp; <button type="button" class="foot-link" id="open-privacy">Privacy Policy</button> &nbsp;|&nbsp; <a class="foot-link" href="/video-catalogue" target="_blank" rel="noopener">Video Catalogue</a></div>
-        <div>Song search and playback powered by Spotify. Music videos from YouTube.</div>
-        <div>Here as a guest? <a class="foot-link" href="/request">Join the party</a></div>
+        <div class="foot-inner">
+            <nav class="foot-nav" aria-label="Footer">
+                <button type="button" class="foot-link" id="open-privacy">Privacy Policy</button>
+                <a class="foot-link" href="/video-catalogue" target="_blank" rel="noopener">Video Catalogue</a>
+                <a class="foot-link" href="/request">Here as a guest? Join the party</a>
+            </nav>
+            <p class="foot-credit">Made by Sam B &middot; Powered by Spotify.</p>
+        </div>
     </footer>
 
     <!-- Dashboard: replaces the marketing page once signed in -->
