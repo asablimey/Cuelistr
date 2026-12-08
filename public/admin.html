@@ -1995,6 +1995,24 @@ let adminPassword = '';
             writeAdminSession(adminToken, now);
         }
         ['keydown', 'click', 'touchstart', 'mousemove', 'scroll'].forEach(ev => window.addEventListener(ev, markAdminActive, { passive: true }));
+
+        // ---- Sign in with the account (no event password needed) ----
+        // The server already lets the account that owns this event in without the event password.
+        // This asks for a session token on that basis, so opening an event while logged in
+        // never shows the lock screen. After a deliberate idle lock the page asks for the
+        // password once (the flag is cleared when it is entered), so the lock still means something.
+        const ADMIN_LOCKED_KEY = 'cuelistr_admin_locked:' + EVENT_SLUG;
+        function setAdminLockedFlag() { try { localStorage.setItem(ADMIN_LOCKED_KEY, '1'); } catch (e) { /* ignore */ } }
+        function clearAdminLockedFlag() { try { localStorage.removeItem(ADMIN_LOCKED_KEY); } catch (e) { /* ignore */ } }
+        async function accountAdminToken() {
+            try { if (localStorage.getItem(ADMIN_LOCKED_KEY)) return null; } catch (e) { /* ignore */ }
+            try {
+                const res = await fetch(eventUrl('/api/admin/session'), { method: 'POST' });
+                if (!res.ok) return null;
+                const d = await res.json();
+                return d && d.token ? d.token : null;
+            } catch (e) { return null; }
+        }
         function storedSessionFresh(s) { return !!(s && s.token && Date.now() - (s.lastActive || 0) < ADMIN_IDLE_LOCK_MS); }
         async function startAdminSession(password) {
             try {
@@ -2004,6 +2022,7 @@ let adminPassword = '';
                 adminToken = d.token;
                 lastActivityWrite = Date.now();
                 writeAdminSession(adminToken, lastActivityWrite);
+                clearAdminLockedFlag(); // the password was just entered
                 return true;
             } catch (e) { return false; }
         }
@@ -2038,30 +2057,34 @@ let adminPassword = '';
         };
         setInterval(() => {
             if (!adminToken) return;
-            if (!storedSessionFresh(readAdminSession())) lockAdmin('Locked after 30 minutes of inactivity. Enter the admin password to continue.');
+            if (!storedSessionFresh(readAdminSession())) { setAdminLockedFlag(); lockAdmin('Locked after 30 minutes of inactivity. Enter the admin password to continue.'); }
         }, 30000);
 
+        async function unlockWithToken(token) {
+            const lock = document.getElementById('admin-lock-screen');
+            const res = await fetch(eventUrl('/api/admin/data'), { headers: { 'x-admin-token': token } });
+            if (!res.ok) return false;
+            adminToken = token;
+            adminPassword = '';
+            isAuthorized = true;
+            lastActivityWrite = 0;
+            markAdminActive();
+            lock.style.display = 'none';
+            lock.style.visibility = 'visible';
+            updateDashboard();
+            renderGuestQR();
+            return true;
+        }
         async function restoreAdminSession() {
-            const s = readAdminSession();
-            if (!storedSessionFresh(s)) { clearAdminSession(); return false; }
             const lock = document.getElementById('admin-lock-screen');
             lock.style.visibility = 'hidden'; // avoid flashing the lock screen while we check
             try {
-                const res = await fetch(eventUrl('/api/admin/data'), { headers: { 'x-admin-token': s.token } });
-                if (res.ok) {
-                    adminToken = s.token;
-                    adminPassword = '';
-                    isAuthorized = true;
-                    lastActivityWrite = 0;
-                    markAdminActive();
-                    lock.style.display = 'none';
-                    lock.style.visibility = 'visible';
-                    updateDashboard();
-                    renderGuestQR();
-                    return true;
-                }
+                const s = readAdminSession();
+                if (storedSessionFresh(s) && await unlockWithToken(s.token)) return true;
                 clearAdminSession();
-            } catch (e) { /* offline - keep the stored session, fall back to the lock screen */ }
+                const t = await accountAdminToken(); // logged in as this event's owner? no password needed
+                if (t && await unlockWithToken(t)) return true;
+            } catch (e) { /* offline - fall back to the lock screen */ }
             lock.style.visibility = 'visible';
             return false;
         }
