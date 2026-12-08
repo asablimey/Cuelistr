@@ -1261,6 +1261,19 @@ body.has-player #player { position: absolute; }
 /* iOS Home Screen app starts one status bar short unless the root itself is full screen height */
 @media (display-mode: standalone) { html, html:has(body.has-player) { min-height: 100vh; overflow: visible; } }
 </style>
+<style>
+#queue-list.locked .drag-handle { display: none; }
+.song-expand { width: 38px; height: 38px; flex: none; padding: 0; border: none; border-radius: 8px; background: var(--hover-bg); color: var(--text); cursor: pointer; }
+.song-expand svg { width: 24px; height: 24px; fill: currentColor; }
+.song-drop { background: var(--card-bg); border: 1px solid var(--border-strong); border-radius: 10px; padding: 14px; margin-top: 6px; }
+.sd-line { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+.sd-line span { color: var(--text-muted); }
+.sd-line b { text-align: right; min-width: 0; }
+.sd-actions { display: flex; gap: 8px; margin-top: 12px; }
+.sd-actions button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: none; border-radius: 8px; background: var(--hover-bg); color: var(--text); font-size: 1.3rem; cursor: pointer; }
+.sd-actions small { font-size: .72rem; font-weight: 700; }
+.sd-actions button.on { background: var(--red-action); color: #fff; }
+</style>
 </head>
 <body>
 
@@ -2243,8 +2256,14 @@ body.has-player #player { position: absolute; }
             const el = $('queue-list');
             const guestIds = new Set(lastGuestQueue.map(s => s.id));
             const spotifyOnly = (spotifyUpcomingQueue || []).filter(t => !guestIds.has(t.id));
+            // Reorder and swipe are for basic mode only: Spotify's queue can't be reordered or trimmed
+            el.classList.toggle('locked', !managerBasicMode);
+            const open = openSongId && lastGuestQueue.concat(spotifyOnly).find(s => s.id === openSongId);
+            if (!open) openSongId = null;
             let html;
-            if (lastGuestQueue.length === 0 && spotifyOnly.length === 0) {
+            if (open) {
+                html = soloSongHtml(open);
+            } else if (lastGuestQueue.length === 0 && spotifyOnly.length === 0) {
                 html = '<p class="empty-placeholder" style="padding:30px 0;text-align:center;">Queue empty.</p>';
             } else {
                 const guestRows = lastGuestQueue.map(song => `
@@ -2268,6 +2287,7 @@ body.has-player #player { position: absolute; }
                                 </div>
                             </div>
                             <div class="actions">
+                                ${arrowBtn(song.id)}
                                 <button class="drag-handle" type="button" aria-label="Drag to reorder" onpointerdown="startQueueDrag(event, this)">
                                     <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="6" width="16" height="2.2" rx="1"></rect><rect x="4" y="11" width="16" height="2.2" rx="1"></rect><rect x="4" y="16" width="16" height="2.2" rx="1"></rect></svg>
                                 </button>
@@ -2285,7 +2305,7 @@ body.has-player #player { position: absolute; }
                             </div>
                         </div>
                         <div class="actions">
-                            <button type="button" class="btn btn-played ico play-now" data-track-id="${escapeHtml(t.id)}" aria-label="Play now">${svg('play')}</button>
+                            ${arrowBtn(t.id)}
                         </div>
                     </div>`).join('');
                 html = `<div id="guest-queue-rows">${guestRows}</div>${spotifyRows}`;
@@ -2301,20 +2321,63 @@ body.has-player #player { position: absolute; }
             updateDashboard();
         }
 
-        // Play Now on a Spotify playlist row
+        // ---- Song drop-down: one song soloed at the top with its details and actions ----
+        let openSongId = null;
+        const arrowBtn = (id, up) => `<button type="button" class="song-expand" data-track-id="${escapeHtml(id)}" aria-label="${up ? 'Close' : 'More'}" aria-expanded="${!!up}"><svg viewBox="0 0 24 24"><path d="${up ? 'M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z' : 'M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z'}"/></svg></button>`;
+        const isBlocked = id => (lastBlockedTracks || []).some(t => t.trackId === id);
+
+        function soloSongHtml(s) {
+            const secs = Math.round((s.durationMs || 0) / 1000);
+            const length = s.duration || (secs ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : '-');
+            const bpm = bpmCache.has(s.id) ? (bpmCache.get(s.id) || '-') : '...';
+            const line = (k, v) => `<div class="sd-line"><span>${k}</span><b>${escapeHtml(String(v))}</b></div>`;
+            return `<div class="song-row"><div class="song-details"><img src="${safeImageUrl(s.artwork)}" alt=""><div class="text-container"><p class="song-title">${escapeHtml(s.title)}</p><p class="song-artist">${escapeHtml(s.artist)}</p></div></div><div class="actions">${arrowBtn(s.id, true)}</div></div>
+                <div class="song-drop">${line('Title', s.title)}${line('Artist', s.artist)}${line('Length', length)}${line('BPM', bpm)}
+                <div class="sd-actions">
+                    <button type="button" data-act="now">&#9654;<small>Play now</small></button>
+                    <button type="button" data-act="next">&#9197;<small>Play next</small></button>
+                    <button type="button" data-act="block" class="${isBlocked(s.id) ? 'on' : ''}">&#8856;<small>${isBlocked(s.id) ? 'Unblock' : 'Block song'}</small></button>
+                </div></div>`;
+        }
+
+        function redrawQueue() { lastQueueHtml = ''; renderQueueList(); }
+
         $('queue-list').addEventListener('click', async e => {
-            const btn = e.target.closest('.play-now');
-            if (!btn || !isAuthorized) return;
+            if (!isAuthorized) return;
+            const arrow = e.target.closest('.song-expand');
+            if (arrow) {
+                const id = arrow.dataset.trackId;
+                openSongId = openSongId === id ? null : id;
+                redrawQueue();
+                if (openSongId && !bpmCache.has(id)) {
+                    try {
+                        const d = await (await fetch(eventUrl('/api/bpm?ids=' + id))).json();
+                        if (d.bpm && id in d.bpm) { bpmCache.set(id, Number(d.bpm[id]) || 0); redrawQueue(); }
+                    } catch (err) { /* stays as ... */ }
+                }
+                return;
+            }
+            const btn = e.target.closest('.sd-actions button');
+            if (!btn) return;
+            const id = openSongId;
+            const song = lastGuestQueue.concat(spotifyUpcomingQueue || []).find(s => s.id === id);
+            if (!song) return;
             btn.disabled = true;
-            await playbackCommand('play-track', { trackId: btn.dataset.trackId });
+            try {
+                if (btn.dataset.act === 'now') { await playbackCommand('play-track', { trackId: id }); openSongId = null; }
+                else if (btn.dataset.act === 'next') { await playbackCommand('play-next', { trackId: id }); openSongId = null; }
+                else if (isBlocked(id)) { await adminPost('/api/admin/unblock-track', { trackId: id }); lastBlockedTracks = lastBlockedTracks.filter(t => t.trackId !== id); }
+                else { await adminPost('/api/admin/block-track', { trackId: id, name: song.title, artist: song.artist }); lastBlockedTracks = lastBlockedTracks.concat({ trackId: id, name: song.title, artist: song.artist }); }
+            } catch (err) { showToast('Could not reach the server.', 'error'); }
             btn.disabled = false;
+            redrawQueue();
         });
 
         // Swipe a requested song: right = Played, left = Drop
         let swipe = null;
         const queueEl = $('queue-list');
         queueEl.addEventListener('pointerdown', e => {
-            if (!isAuthorized || isDraggingQueue || swipe) return;
+            if (!isAuthorized || isDraggingQueue || swipe || !managerBasicMode) return;
             if (e.pointerType === 'mouse' && e.button !== 0) return;
             if (e.target.closest('.drag-handle')) return;
             const fg = e.target.closest('.swipe-fg');
