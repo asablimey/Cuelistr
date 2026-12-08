@@ -288,49 +288,83 @@ const CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET;
 // Brevo feature here degrading gracefully when its key is absent.
 const YOUTUBE_API_KEY = (process.env.YOUTUBE_API_KEY || '').trim();
 
+// --- Signed session tokens -------------------------------------------
+// Login state used to live in in-memory Maps, so every restart/deploy logged
+// everyone out. Tokens are now self-contained and HMAC-signed: nothing is stored
+// server-side, so they survive restarts and deploys as long as the signing secret
+// stays the same. Set SESSION_SECRET in Render's env vars (any long random string).
+// Falls back to VENUE_CODE_SECRET / ADMIN_PASSWORD so it works with no new config;
+// with none of those set, a random key is used and sessions reset on restart (warned below).
+const SESSION_SECRET_RAW = process.env.SESSION_SECRET || process.env.VENUE_CODE_SECRET || process.env.ADMIN_PASSWORD || '';
+if (!SESSION_SECRET_RAW) console.warn('[SESSIONS] No SESSION_SECRET (or VENUE_CODE_SECRET / ADMIN_PASSWORD) set - logins will not survive a restart.');
+const SESSION_KEY = crypto.createHash('sha256').update('cuelistr-session|' + (SESSION_SECRET_RAW || crypto.randomBytes(32).toString('hex'))).digest();
+
+function signToken(payload) {
+    const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    const sig = crypto.createHmac('sha256', SESSION_KEY).update(body).digest('base64url');
+    return body + '.' + sig;
+}
+// Returns the payload if the signature is valid and the token is of the expected kind, else null.
+function readToken(token, kind) {
+    if (typeof token !== 'string' || token.length > 2048) return null;
+    const dot = token.indexOf('.');
+    if (dot < 1) return null;
+    const body = token.slice(0, dot);
+    const sig = Buffer.from(token.slice(dot + 1));
+    const want = Buffer.from(crypto.createHmac('sha256', SESSION_KEY).update(body).digest('base64url'));
+    if (sig.length !== want.length || !crypto.timingSafeEqual(sig, want)) return null;
+    try {
+        const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+        return p && p.k === kind ? p : null;
+    } catch (e) { return null; }
+}
+
 // --- Account sessions -------------------------------------------------
-// Deliberately in-memory only, never written to Redis. That's not a
-// shortcut - it's what makes "log back in after a Render restart" true for
-// free: a restart wipes this Map by definition, no separate expiry logic
-// needed for that case. Sliding inactivity timeout and manual logout both
-// just operate on the same Map.
+// Signed cookie holding { username, createdAt, issuedAt, passwordFingerprint }.
+//   - Idle timeout (slides): a session unused for SESSION_IDLE_TIMEOUT_MS ends.
+//     The cookie is re-issued at most once an hour while you keep using the site.
+//   - Hard cap (SESSION_MAX_AGE_MS): after this you log in again regardless.
+//   - Changing the account password invalidates every older session automatically
+//     (the fingerprint no longer matches), and so does deleting the account.
 const ACCOUNT_COOKIE = 'crowddj_session';
-const SESSION_IDLE_TIMEOUT_MS = 72 * 60 * 60 * 1000; // 72 hours of inactivity
+const SESSION_IDLE_TIMEOUT_MS = 30 * 24 * 60 * 60 * 1000; // 30 days of inactivity
+const SESSION_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;      // never longer than 90 days
+const SESSION_REFRESH_MS = 60 * 60 * 1000;                // re-issue the cookie at most hourly
 // =========================================================
 // ACCOUNT SESSIONS & PASSWORD-RESET EMAIL
 // Login sessions, session cleanup, Brevo reset emails
 // =========================================================
 
-const accountSessions = new Map(); // token -> { username, lastUsedAt }
-
-function createAccountSession(username) {
-    const token = crypto.randomUUID();
-    accountSessions.set(token, { username, lastUsedAt: Date.now() });
-    return token;
+function passwordFingerprint(user) {
+    return crypto.createHash('sha256').update(String(user.passwordHash || '')).digest('hex').slice(0, 16);
 }
 
-// Reads the session cookie, validates + slides its expiry, and returns the
-// logged-in username or null. Called on every request that cares about
-// account state - cheap, since it's just a Map lookup, not a Redis call.
-function getSessionUsername(req) {
+// Builds a session token for this account (looked up so the current password is baked in).
+async function createAccountSession(username) {
+    const user = await events.getUser(username);
+    if (!user) return null;
+    const now = Date.now();
+    return signToken({ k: 'acct', u: user.username, ct: now, iat: now, pv: passwordFingerprint(user) });
+}
+
+// Reads + validates the session cookie and returns the logged-in username or null.
+// Pass `res` so a still-valid session gets its cookie quietly refreshed (sliding timeout).
+async function getSessionUsername(req, res) {
     const cookies = parseCookies(req);
-    const token = cookies[ACCOUNT_COOKIE];
-    if (!token) return null;
-    const session = accountSessions.get(token);
-    if (!session) return null;
-    if (Date.now() - session.lastUsedAt > SESSION_IDLE_TIMEOUT_MS) {
-        accountSessions.delete(token);
-        return null;
+    const p = readToken(cookies[ACCOUNT_COOKIE], 'acct');
+    if (!p || typeof p.u !== 'string') return null;
+    const now = Date.now();
+    if (now - p.iat > SESSION_IDLE_TIMEOUT_MS || now - p.ct > SESSION_MAX_AGE_MS) return null;
+    const user = await events.getUser(p.u);
+    if (!user || user.approved === false || passwordFingerprint(user) !== p.pv) return null;
+    if (res && !res.headersSent && now - p.iat > SESSION_REFRESH_MS) {
+        setSessionCookie(res, signToken({ k: 'acct', u: user.username, ct: p.ct, iat: now, pv: p.pv }));
     }
-    session.lastUsedAt = Date.now();
-    return session.username;
+    return user.username;
 }
 
-function destroySessionFromCookie(req) {
-    const cookies = parseCookies(req);
-    const token = cookies[ACCOUNT_COOKIE];
-    if (token) accountSessions.delete(token);
-}
+// Tokens are stateless, so logout just clears the cookie in the browser.
+function destroySessionFromCookie(req) {}
 
 function setSessionCookie(res, token) {
     res.cookie(ACCOUNT_COOKIE, token, {
@@ -338,27 +372,22 @@ function setSessionCookie(res, token) {
         secure: true,
         sameSite: 'lax',
         path: '/',
-        maxAge: 1000 * 60 * 60 * 24 * 30 // 30-day cap on the cookie itself; the
-        // 60-hour idle timeout above is what actually ends a session sooner
+        maxAge: SESSION_IDLE_TIMEOUT_MS // renewed whenever the token is refreshed
     });
 }
 
-// Periodic sweep so a browser that never explicitly logs out doesn't leave
-// its entry sitting in memory forever - mirrors evictIdleEvents in eventStore.js.
-setInterval(() => {
-    const now = Date.now();
-    for (const [token, session] of accountSessions.entries()) {
-        if (now - session.lastUsedAt > SESSION_IDLE_TIMEOUT_MS) accountSessions.delete(token);
-    }
-}, 1000 * 60 * 15);
-
 // Gate for routes that require a logged-in account (creating an event,
 // viewing "My Events", etc).
-function requireAccountAuth(req, res, next) {
-    const username = getSessionUsername(req);
-    if (!username) return res.status(401).json({ error: 'Please log in first.' });
-    req.accountUsername = username;
-    next();
+async function requireAccountAuth(req, res, next) {
+    try {
+        const username = await getSessionUsername(req, res);
+        if (!username) return res.status(401).json({ error: 'Please log in first.' });
+        req.accountUsername = username;
+        next();
+    } catch (err) {
+        console.error('[SESSIONS] Account auth check failed:', err.message);
+        res.status(503).json({ error: 'Could not check your login right now. Try again.' });
+    }
 }
 
 // --- Password-reset email (Brevo) --------------------------------------
@@ -446,11 +475,8 @@ async function approveAndNotify(username, req) {
     return { success: true, username: result.user.username, email: result.user.email, already: !!result.already, emailed };
 }
 
-function destroyAllAccountSessions(username) {
-    for (const [token, session] of accountSessions.entries()) {
-        if (session.username === username) accountSessions.delete(token);
-    }
-}
+// Sessions are stateless now: deleting the account / changing its password already invalidates them.
+function destroyAllAccountSessions(username) {}
 
 
 // Branded HTML for the reset email. Table layout + inline styles only, because email clients ignore most CSS.
@@ -3880,7 +3906,8 @@ app.post('/api/account/login', accountAuthLimiter, async (req, res) => {
     if (user.approved === false) {
         return res.status(403).json({ error: 'Your account is waiting for approval. We\u2019ll email you as soon as it\u2019s ready.', pending: true });
     }
-    const token = createAccountSession(user.username);
+    const token = await createAccountSession(user.username);
+    if (!token) return res.status(503).json({ error: 'Could not start your session. Try again.' });
     setSessionCookie(res, token);
     res.json({ success: true, username: user.username });
 });
@@ -3894,8 +3921,9 @@ app.post('/api/account/logout', (req, res) => {
 // Lightweight "am I logged in" check - used by new-event.html and
 // admin.html on load to decide whether to show the account bar or the
 // login/signup screen. Always 200; loggedIn:false is not an error.
-app.get('/api/account/me', (req, res) => {
-    const username = getSessionUsername(req);
+app.get('/api/account/me', async (req, res) => {
+    let username = null;
+    try { username = await getSessionUsername(req, res); } catch (e) { /* treat as logged out */ }
     res.json({ loggedIn: !!username, username: username || null });
 });
 
@@ -3954,6 +3982,9 @@ app.post('/api/account/change-password', accountAuthLimiter, requireAccountAuth,
     if (!ok) return res.status(401).json({ error: 'Your current password is incorrect.' });
     const result = await events.setUserPassword(req.accountUsername, newPassword);
     if (result.error) return res.status(statusForAccountError(result.error, 400)).json({ error: result.error });
+    // Older sessions (other devices) stop working now; this browser gets a fresh one.
+    const freshToken = await createAccountSession(req.accountUsername);
+    if (freshToken) setSessionCookie(res, freshToken);
     res.json({ success: true });
 });
 
@@ -4207,23 +4238,25 @@ function verifyMasterPassword(provided) {
 // requests would keep a server-side idle timer alive forever); the server adds a
 // hard cap and forgets every token on restart.
 const ADMIN_SESSION_MAX_MS = 12 * 60 * 60 * 1000;
-const adminSessions = new Map(); // token -> { slug, createdAt }
-setInterval(() => {
-    const now = Date.now();
-    for (const [t, s] of adminSessions) if (now - s.createdAt > ADMIN_SESSION_MAX_MS) adminSessions.delete(t);
-}, 10 * 60 * 1000).unref();
+// Stateless like account sessions (see "Signed session tokens"): a token is just
+// { slug, issuedAt } signed with the session secret, so restarts/deploys don't invalidate it.
+function createAdminToken(slug) {
+    return signToken({ k: 'adm', s: slug, iat: Date.now(), n: crypto.randomBytes(8).toString('hex') });
+}
+function adminTokenValid(token, slug) {
+    const p = readToken(token, 'adm');
+    return !!p && p.s === slug && Date.now() - p.iat < ADMIN_SESSION_MAX_MS;
+}
 
 async function requireAdminAuth(req, res, next) {
     const token = req.headers['x-admin-token'];
     if (token) {
-        const sess = typeof token === 'string' ? adminSessions.get(token) : null;
-        if (sess && sess.slug === req.event.slug && Date.now() - sess.createdAt < ADMIN_SESSION_MAX_MS) return next();
-        if (sess) adminSessions.delete(token);
+        if (adminTokenValid(token, req.event.slug)) return next();
         return res.status(401).json({ error: 'Session expired.', sessionExpired: true });
     }
     // Logged in (account cookie) as the account that owns this event: no event password needed.
     // This is what lets the slugless /manager hand out a session after you pick an event.
-    const acctUser = getSessionUsername(req);
+    const acctUser = await getSessionUsername(req, res);
     if (acctUser && req.event.ownerUsername && String(acctUser).toLowerCase() === String(req.event.ownerUsername).toLowerCase()) {
         return next();
     }
@@ -4244,13 +4277,10 @@ app.use('/e/:slug/api/admin', adminAuthLimiter, requireAdminAuth);
 // Exchange a correct password (checked by requireAdminAuth above) for a login token.
 app.post('/e/:slug/api/admin/session', (req, res) => {
     if (req.headers['x-admin-token']) return res.status(400).json({ error: 'Log in with the password to start a session.' });
-    const token = crypto.randomBytes(32).toString('hex');
-    adminSessions.set(token, { slug: req.event.slug, createdAt: Date.now() });
-    res.json({ token });
+    res.json({ token: createAdminToken(req.event.slug) });
 });
 app.post('/e/:slug/api/admin/session-end', (req, res) => {
-    const token = req.headers['x-admin-token'];
-    if (typeof token === 'string') adminSessions.delete(token);
+    // Stateless tokens can't be revoked server-side; the browser just discards its copy.
     res.json({ success: true });
 });
 
