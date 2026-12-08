@@ -327,8 +327,12 @@ function readToken(token, kind) {
 //   - Changing the account password invalidates every older session automatically
 //     (the fingerprint no longer matches), and so does deleting the account.
 const ACCOUNT_COOKIE = 'crowddj_session';
+// "Stay signed in" ticked at login (the default):
 const SESSION_IDLE_TIMEOUT_MS = 30 * 24 * 60 * 60 * 1000; // 30 days of inactivity
 const SESSION_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;      // never longer than 90 days
+// Unticked: a browser-session cookie (gone when the browser closes) with short limits.
+const SHORT_SESSION_IDLE_MS = 8 * 60 * 60 * 1000;         // 8 hours of inactivity
+const SHORT_SESSION_MAX_MS = 24 * 60 * 60 * 1000;         // never longer than 24 hours
 const SESSION_REFRESH_MS = 60 * 60 * 1000;                // re-issue the cookie at most hourly
 // =========================================================
 // ACCOUNT SESSIONS & PASSWORD-RESET EMAIL
@@ -340,11 +344,16 @@ function passwordFingerprint(user) {
 }
 
 // Builds a session token for this account (looked up so the current password is baked in).
-async function createAccountSession(username) {
+async function createAccountSession(username, stay = true) {
     const user = await events.getUser(username);
     if (!user) return null;
     const now = Date.now();
-    return signToken({ k: 'acct', u: user.username, ct: now, iat: now, pv: passwordFingerprint(user) });
+    return signToken({ k: 'acct', u: user.username, ct: now, iat: now, pv: passwordFingerprint(user), st: stay ? 1 : 0 });
+}
+// Whether the session in this request's cookie was started with "Stay signed in" (defaults to yes).
+function sessionStaysSignedIn(req) {
+    const p = readToken(parseCookies(req)[ACCOUNT_COOKIE], 'acct');
+    return !p || p.st !== 0;
 }
 
 // Reads + validates the session cookie and returns the logged-in username or null.
@@ -354,11 +363,12 @@ async function getSessionUsername(req, res) {
     const p = readToken(cookies[ACCOUNT_COOKIE], 'acct');
     if (!p || typeof p.u !== 'string') return null;
     const now = Date.now();
-    if (now - p.iat > SESSION_IDLE_TIMEOUT_MS || now - p.ct > SESSION_MAX_AGE_MS) return null;
+    const stay = p.st !== 0;
+    if (now - p.iat > (stay ? SESSION_IDLE_TIMEOUT_MS : SHORT_SESSION_IDLE_MS) || now - p.ct > (stay ? SESSION_MAX_AGE_MS : SHORT_SESSION_MAX_MS)) return null;
     const user = await events.getUser(p.u);
     if (!user || user.approved === false || passwordFingerprint(user) !== p.pv) return null;
     if (res && !res.headersSent && now - p.iat > SESSION_REFRESH_MS) {
-        setSessionCookie(res, signToken({ k: 'acct', u: user.username, ct: p.ct, iat: now, pv: p.pv }));
+        setSessionCookie(res, signToken({ k: 'acct', u: user.username, ct: p.ct, iat: now, pv: p.pv, st: stay ? 1 : 0 }), stay);
     }
     return user.username;
 }
@@ -366,14 +376,12 @@ async function getSessionUsername(req, res) {
 // Tokens are stateless, so logout just clears the cookie in the browser.
 function destroySessionFromCookie(req) {}
 
-function setSessionCookie(res, token) {
-    res.cookie(ACCOUNT_COOKIE, token, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'lax',
-        path: '/',
-        maxAge: SESSION_IDLE_TIMEOUT_MS // renewed whenever the token is refreshed
-    });
+function setSessionCookie(res, token, stay = true) {
+    const opts = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' };
+    // Ticked: a long-lived cookie, renewed whenever the token is refreshed.
+    // Unticked: no maxAge, so it is a browser-session cookie that goes when the browser closes.
+    if (stay) opts.maxAge = SESSION_IDLE_TIMEOUT_MS;
+    res.cookie(ACCOUNT_COOKIE, token, opts);
 }
 
 // Gate for routes that require a logged-in account (creating an event,
@@ -3897,18 +3905,19 @@ app.post('/api/account/signup', accountAuthLimiter, async (req, res) => {
 });
 
 app.post('/api/account/login', accountAuthLimiter, async (req, res) => {
-    const { username, password } = req.body || {};
+    const { username, password, stayLoggedIn } = req.body || {};
     if (typeof username !== 'string' || typeof password !== 'string') {
         return res.status(400).json({ error: 'Username and password are required.' });
     }
+    const stay = stayLoggedIn !== false; // older cached pages don't send it: treat as ticked
     const user = await events.verifyUserCredentials(username, password);
     if (!user) return res.status(401).json({ error: 'Incorrect username or password.' });
     if (user.approved === false) {
         return res.status(403).json({ error: 'Your account is waiting for approval. We\u2019ll email you as soon as it\u2019s ready.', pending: true });
     }
-    const token = await createAccountSession(user.username);
+    const token = await createAccountSession(user.username, stay);
     if (!token) return res.status(503).json({ error: 'Could not start your session. Try again.' });
-    setSessionCookie(res, token);
+    setSessionCookie(res, token, stay);
     res.json({ success: true, username: user.username });
 });
 
@@ -3983,8 +3992,9 @@ app.post('/api/account/change-password', accountAuthLimiter, requireAccountAuth,
     const result = await events.setUserPassword(req.accountUsername, newPassword);
     if (result.error) return res.status(statusForAccountError(result.error, 400)).json({ error: result.error });
     // Older sessions (other devices) stop working now; this browser gets a fresh one.
-    const freshToken = await createAccountSession(req.accountUsername);
-    if (freshToken) setSessionCookie(res, freshToken);
+    const stay = sessionStaysSignedIn(req);
+    const freshToken = await createAccountSession(req.accountUsername, stay);
+    if (freshToken) setSessionCookie(res, freshToken, stay);
     res.json({ success: true });
 });
 
