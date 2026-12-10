@@ -1055,7 +1055,7 @@ if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
     var block = document.createElement('div');
     block.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#121212;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:30px;text-align:center';
     block.innerHTML = '<h2 style="margin:0">Admin is for desktop</h2><p style="margin:0;color:#a7a7a7">Use Manager on your phone or tablet.</p><a style="background:#1DB954;color:#fff;padding:14px 28px;border-radius:50px;font-weight:700;text-decoration:none">Open Manager</a>';
-    block.querySelector('a').href = '/e/' + location.pathname.split('/')[2] + '/manager';
+    block.querySelector('a').href = '/manager';
     document.body.appendChild(block);
 }
 </script>
@@ -1839,7 +1839,17 @@ if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
         // This page is served at /e/{slug}/admin, so the event's slug is
         // always the second path segment - every relative API call below
         // goes through eventUrl() so it hits the right event's data.
-        const EVENT_SLUG = location.pathname.split('/')[2] || '';
+        const HOST_EVENT_KEY = 'cuelistr_manager_event'; // the saved event, shared by Admin, Scheduler and Manager
+        const PATH_SLUG = location.pathname.split('/')[1] === 'e' ? (location.pathname.split('/')[2] || '') : '';
+        const WANT_PASSWORD = new URLSearchParams(location.search).get('password') === '1'; // escape hatch: event-password lock screen
+        const EVENT_SLUG = PATH_SLUG || (function () { try { return localStorage.getItem(HOST_EVENT_KEY) || ''; } catch (e) { return ''; } })();
+        function goToAccountLogin() { location.replace('/account?next=/admin'); }
+        if (PATH_SLUG) {
+            try { localStorage.setItem(HOST_EVENT_KEY, PATH_SLUG); } catch (e) { /* storage blocked */ }
+            history.replaceState(null, '', '/admin'); // from here on the address is just /admin
+        } else if (!EVENT_SLUG) {
+            goToAccountLogin(); // no event chosen on this device yet: pick one on the account page
+        }
         // ==========================================================
         // SHARED HELPERS: URLS & TOASTS
         // ==========================================================
@@ -2181,6 +2191,9 @@ let adminPassword = '';
                 const t = await accountAdminToken(); // logged in as this event's owner? no password needed
                 if (t && await unlockWithToken(t)) return true;
             } catch (e) { /* offline - fall back to the lock screen */ }
+            if (!WANT_PASSWORD) {
+                try { const me = await (await fetch('/api/account/me')).json(); if (me && !me.loggedIn) { goToAccountLogin(); return false; } } catch (e) { /* offline: keep the lock screen */ }
+            }
             lock.style.visibility = 'visible';
             return false;
         }
