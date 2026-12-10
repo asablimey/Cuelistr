@@ -1543,14 +1543,15 @@
             try { localStorage.setItem(HOST_EVENT_KEY, PATH_SLUG); } catch (e) { /* storage blocked */ }
             history.replaceState(null, '', '/scheduler'); // from here on the address is just /scheduler
         } else if (!EVENT_SLUG) {
-            // Nothing saved on this device yet. If you're logged in and own exactly one event, open it; otherwise pick one on /account.
+            // Nothing saved on this device yet. If you're logged in, open your newest event (switch from the sidebar); otherwise go to /account.
+            document.documentElement.style.visibility = 'hidden'; // no flash of the lock screen while this resolves
             (async function () {
                 try {
                     const me = await (await fetch('/api/account/me')).json();
                     if (me && me.loggedIn) {
                         const r = await fetch('/api/account/my-events');
                         const list = r.ok ? ((await r.json()).events || []) : [];
-                        if (list.length === 1) { location.replace('/e/' + encodeURIComponent(list[0].slug) + '/admin/scheduler'); return; }
+                        if (list.length >= 1) { location.replace('/e/' + encodeURIComponent(list[0].slug) + '/admin/scheduler'); return; }
                     }
                 } catch (e) { /* fall through to the account page */ }
                 goToAccountLogin();
