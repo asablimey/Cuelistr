@@ -789,12 +789,21 @@
                     $('first-event').addEventListener('click', function () { dtab('create'); });
                     return;
                 }
-                grid.innerHTML = list.map(function (ev) {
+                var nextPage = takeNext(), hint = '';
+                if (nextPage) {
+                    var saved = ''; try { saved = localStorage.getItem('cuelistr_manager_event') || ''; } catch (e) { /* ignore */ }
+                    var pick = list.filter(function (e) { return e.slug === saved; })[0] || (list.length === 1 ? list[0] : null);
+                    if (pick) { location.replace('/e/' + encodeURIComponent(pick.slug) + NEXT_PATHS[nextPage]); return; }
+                    hint = '<div class="card empty"><p>Choose an event to open ' + NEXT_LABELS[nextPage] + '.</p></div>';
+                }
+                grid.innerHTML = hint + list.map(function (ev) {
                     var when = ev.createdAt ? new Date(ev.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Unknown';
                     return '<div class="card ev"><div><div class="ev-name">' + esc(ev.eventName || ev.slug) +
                         (ev.requestsAllowed ? '<span class="badge open">Requests open</span>' : '<span class="badge closed">Requests off</span>') + '</div>' +
                         '<div class="ev-meta"><code>/e/' + esc(ev.slug) + '</code>' + (ev.venueName ? ' &middot; ' + esc(ev.venueName) : '') + '<br>Created ' + esc(when) + '</div></div>' +
                         '<div class="ev-actions"><a class="btn btn-primary small" href="/e/' + encodeURIComponent(ev.slug) + '/admin" target="_blank" rel="noopener">Open Admin</a>' +
+                        '<a class="btn btn-ghost small" href="/e/' + encodeURIComponent(ev.slug) + '/manager" target="_blank" rel="noopener">Manager</a>' +
+                        '<a class="btn btn-ghost small" href="/e/' + encodeURIComponent(ev.slug) + '/admin/scheduler" target="_blank" rel="noopener">Scheduler</a>' +
                         '<button type="button" class="btn btn-ghost small" data-copy="' + esc(ev.slug) + '">Copy guest link</button></div></div>';
                 }).join('');
                 grid.querySelectorAll('[data-copy]').forEach(function (b) {
@@ -892,6 +901,23 @@
             if (!r.ok) return showMsg('cp-err', r.data.error || 'Could not change your password.');
             $('form-pass').reset(); showMsg('cp-ok', 'Password changed.');
         });
+
+        // Host pages send you here as /account?next=/admin (or /scheduler, /manager) when you're not logged in.
+        // Only those three paths are accepted, so this can't be used as an open redirect. The value is kept for
+        // after login and removed from the address bar.
+        var NEXT_PATHS = { '/admin': '/admin', '/scheduler': '/admin/scheduler', '/manager': '/manager' };
+        var NEXT_LABELS = { '/admin': 'Admin', '/scheduler': 'Scheduler', '/manager': 'Manager' };
+        function takeNext() {
+            try { var n = sessionStorage.getItem('cuelistr_next'); sessionStorage.removeItem('cuelistr_next'); return NEXT_PATHS[n] ? n : null; } catch (e) { return null; }
+        }
+        (function () {
+            var params = new URLSearchParams(location.search), n = params.get('next');
+            if (n === null) return;
+            if (NEXT_PATHS[n]) { try { sessionStorage.setItem('cuelistr_next', n); } catch (e) { /* storage blocked */ } }
+            params.delete('next');
+            var qs = params.toString();
+            history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+        })();
 
         // On load: password-reset link from an email, otherwise open the dashboard if already signed in.
         (function () {
