@@ -8619,8 +8619,13 @@ app.post('/e/:slug/api/music-video/sync-failed', publicReadLimiter, (req, res) =
 
 // Bare, un-slugged paths from old bookmarks/muscle memory - point people at
 // the new event-creation flow instead of silently 404ing.
+// Slugless host pages: like /manager, they open the event this device last used (see admin.html /
+// scheduler.html). No saved event, or not logged in, sends them to /account?next=... to pick one.
 app.get('/admin', (req, res) => {
-    res.redirect('/account');
+    res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
+app.get('/scheduler', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'scheduler.html'));
 });
 
 // Slugless pages, so each can be installed once as an Android app. Both read which
