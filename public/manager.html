@@ -1746,6 +1746,8 @@ body.has-player #player { position: absolute; }
         const MANAGER_EVENT_KEY = 'cuelistr_manager_event';
         const PATH_SLUG = location.pathname.split('/')[1] === 'e' ? (location.pathname.split('/')[2] || '') : '';
         const EVENT_SLUG = PATH_SLUG || (function () { try { return localStorage.getItem(MANAGER_EVENT_KEY) || ''; } catch (e) { return ''; } })();
+        const WANT_PASSWORD = new URLSearchParams(location.search).get('password') === '1'; // escape hatch: event-password lock screen
+        function goToAccountLogin() { location.replace('/account?next=/manager'); }
         const SLUGLESS = !EVENT_SLUG; // no event chosen yet -> show the picker
         function eventUrl(p) { return `/e/${EVENT_SLUG}${p}`; }
         const $ = id => document.getElementById(id);
@@ -2021,6 +2023,9 @@ body.has-player #player { position: absolute; }
                 const t = await accountAdminToken(); // logged in as this event's owner? no password needed
                 if (t && await unlockWithToken(t)) return true;
             } catch (e) { /* offline - fall back to the lock screen */ }
+            if (!WANT_PASSWORD) {
+                try { const me = await (await fetch('/api/account/me')).json(); if (me && !me.loggedIn) { goToAccountLogin(); return false; } } catch (e) { /* offline: keep the lock screen */ }
+            }
             lock.style.visibility = 'visible';
             return false;
         }
