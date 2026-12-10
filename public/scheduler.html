@@ -1534,7 +1534,17 @@
     <div class="toast" id="toast"></div>
 
     <script>
-        const EVENT_SLUG = location.pathname.split('/')[2] || '';
+        const HOST_EVENT_KEY = 'cuelistr_manager_event'; // the saved event, shared by Admin, Scheduler and Manager
+        const PATH_SLUG = location.pathname.split('/')[1] === 'e' ? (location.pathname.split('/')[2] || '') : '';
+        const WANT_PASSWORD = new URLSearchParams(location.search).get('password') === '1'; // escape hatch: event-password lock screen
+        const EVENT_SLUG = PATH_SLUG || (function () { try { return localStorage.getItem(HOST_EVENT_KEY) || ''; } catch (e) { return ''; } })();
+        function goToAccountLogin() { location.replace('/account?next=/scheduler'); }
+        if (PATH_SLUG) {
+            try { localStorage.setItem(HOST_EVENT_KEY, PATH_SLUG); } catch (e) { /* storage blocked */ }
+            history.replaceState(null, '', '/scheduler'); // from here on the address is just /scheduler
+        } else if (!EVENT_SLUG) {
+            goToAccountLogin(); // no event chosen on this device yet: pick one on the account page
+        }
         function eventUrl(p) { return `/e/${EVENT_SLUG}${p}`; }
         function adminHeaders() { return Object.assign(adminAuthHeaders(), { 'Content-Type': 'application/json' }); }
 
@@ -1827,7 +1837,7 @@
             return Math.max(HOUR_PX_MIN, (w - 30 - LANE_LABEL_WIDTH - 2) / 24);
         }
 
-        document.getElementById('back-to-admin').href = eventUrl('/admin');
+        document.getElementById('back-to-admin').href = '/admin';
 
         let toastTimer = null;
         function showToast(message, kind) {
@@ -1915,7 +1925,12 @@
                 clearAdminSession();
                 document.getElementById('lock-screen').style.visibility = 'hidden';
                 token = await accountAdminToken(); // logged in as this event's owner? no password needed
-                if (!token) { document.getElementById('lock-screen').style.visibility = 'visible'; return; }
+                if (!token) {
+                    if (!WANT_PASSWORD) {
+                        try { const me = await (await fetch('/api/account/me')).json(); if (me && !me.loggedIn) { goToAccountLogin(); return; } } catch (e) { /* offline: keep the lock screen */ }
+                    }
+                    document.getElementById('lock-screen').style.visibility = 'visible'; return;
+                }
             }
             document.getElementById('lock-screen').style.visibility = 'hidden';
             verifyLogin(token);
