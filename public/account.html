@@ -789,6 +789,7 @@
                     $('first-event').addEventListener('click', function () { dtab('create'); });
                     return;
                 }
+                if (list.length === 1) { try { if (!localStorage.getItem('cuelistr_manager_event')) localStorage.setItem('cuelistr_manager_event', list[0].slug); } catch (e) { /* storage blocked */ } }
                 var nextPage = takeNext(), hint = '';
                 if (nextPage) {
                     var saved = ''; try { saved = localStorage.getItem('cuelistr_manager_event') || ''; } catch (e) { /* ignore */ }
