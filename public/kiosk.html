@@ -920,6 +920,28 @@
         }
         const voterSignatureToken = localStorage.getItem('voterSignatureToken');
 
+        // --- Always On (set from Admin / Manager): holds a screen wake lock so this device never sleeps.
+        // The browser drops the lock when the page is hidden, and may refuse it until the first touch.
+        let alwaysOn = false, wakeLock = null, wakePending = false;
+        async function acquireWake() {
+            if (!alwaysOn || wakeLock || wakePending || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+            wakePending = true;
+            try {
+                const lock = await navigator.wakeLock.request('screen');
+                wakeLock = lock;
+                lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+                if (!alwaysOn) lock.release().catch(() => {});
+            } catch (e) { /* retried on the next poll or touch */ }
+            wakePending = false;
+        }
+        function setAlwaysOn(on) {
+            alwaysOn = on;
+            if (on) acquireWake();
+            else if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+        }
+        document.addEventListener('visibilitychange', acquireWake);
+        ['pointerdown', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, acquireWake, { passive: true }));
+
         // --- Kiosk identity: fixed, no per-guest prompt (this is a shared device) ---
         let guestUsername = 'android_kiosk';
 
@@ -943,6 +965,7 @@
                 // no credits, no voting. CSS does the actual hiding; this just toggles
                 // the class so it responds live if the DJ flips it mid-event.
                 document.body.classList.toggle('kiosk-display-only', !!data.displayOnlyMode);
+                setAlwaysOn(!!data.alwaysOn);
 
                 const nameHeader = document.getElementById('event-name-header');
                 const newName = (data.eventName && data.eventName.trim() !== '') ? data.eventName.trim() : 'Cuelistr';
