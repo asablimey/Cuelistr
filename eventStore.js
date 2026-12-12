@@ -207,7 +207,8 @@ function blankEventState(slug, eventName, adminPasswordHash, venue) {
             spotifyConnectEnabled: false,
             maxCredits: 3,
             countdownLength: 60,
-            displayOnlyMode: false
+            displayOnlyMode: false,
+            alwaysOn: false
         },
 
         activeQueue: [],
@@ -264,11 +265,7 @@ function blankEventState(slug, eventName, adminPasswordHash, venue) {
 
         lastSyncedNowPlayingId: null,
 
-        // Which track (if any) has already been pushed one-ahead into
-        // Spotify's real playback queue - see pushNextTrackToSpotifyIfNeeded
-        // in server.js. Cleared back to null once that track leaves
-        // activeQueue (i.e. it started playing), so the next check knows to
-        // stage whatever's now on top.
+        // Old one-song-ahead marker; only read to carry over a queue saved by an earlier version.
         pushedNextTrackId: null,
         cachedNowPlaying: {
             connected: false, isPlaying: false, trackId: null, title: null,
@@ -674,6 +671,7 @@ function applyTemplateConfig(event, templateConfig) {
         if (Number.isFinite(parseInt(kiosk.countdownLength))) event.kioskConfigs.countdownLength = parseInt(kiosk.countdownLength);
         if (typeof kiosk.spotifyConnectEnabled === 'boolean') event.kioskConfigs.spotifyConnectEnabled = kiosk.spotifyConnectEnabled;
         if (typeof kiosk.displayOnlyMode === 'boolean') event.kioskConfigs.displayOnlyMode = kiosk.displayOnlyMode;
+        if (typeof kiosk.alwaysOn === 'boolean') event.kioskConfigs.alwaysOn = kiosk.alwaysOn;
     }
 }
 
