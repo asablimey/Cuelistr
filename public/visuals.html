@@ -2370,7 +2370,7 @@
                 pendingSlot = slot; pendingVideoId = videoId; pendingTrackId = trackId; pendingReadySince = null;
                 clearTimeout(pendingLoadTimeout);
                 pendingLoadTimeout = setTimeout(() => {
-                    if (pendingSlot === slot && pendingTrackId === trackId) {
+                    if (!mvFromCatalog && pendingSlot === slot && pendingTrackId === trackId) {
                         pendingSlot = null; pendingVideoId = null; pendingTrackId = null; pendingReadySince = null; warm = null;
                     }
                 }, MV_HANDOFF_TIMEOUT_MS);
@@ -2385,7 +2385,7 @@
                 mvFlaggedBad = false; mvErrorRetries = 0; mvSoftMissSince = null; mvRevealReadySince = null;
                 clearTimeout(mvLoadTimeout);
                 mvLoadTimeout = setTimeout(() => {
-                    if (!musicVideoActive || mvRevealed) return;
+                    if (mvFromCatalog || !musicVideoActive || mvRevealed) return;
                     warm = null;
                     stopMusicVideo();
                 }, MV_LOAD_TIMEOUT_MS);
@@ -3420,7 +3420,8 @@
                 return;
             }
             if (mvFromCatalog && Date.now() - mvStartedAt > 12000) {
-                try { if (players[pendingSlot].yt.getPlayerState() === YT.PlayerState.PLAYING) { completeHandoff(); return; } } catch (e) { /* fall through to the normal check */ }
+                try { if (players[pendingSlot].yt.getPlayerState() === YT.PlayerState.PLAYING) { completeHandoff(); return; } } catch (e) { /* not ready yet */ }
+                return;   // no more seeking: let it finish buffering
             }
             const result = checkSlotConfirmedInSync(pendingSlot, pendingReadySince);
             pendingReadySince = result.readySince;
@@ -3450,7 +3451,7 @@
             // Catalog video: the instant it is playing, show it. No waiting on sync.
             // Catalog video: stays hidden until it is lined up (see checkSlotConfirmedInSync). Safety net only:
             // if it somehow cannot line up within 12s, show it rather than never showing it.
-            if (mvFromCatalog && Date.now() - mvStartedAt > 12000) { revealMusicVideo(); if (mvRevealed) return; }
+            if (mvFromCatalog && Date.now() - mvStartedAt > 12000) { revealMusicVideo(); return; }
             const result = checkSlotConfirmedInSync(activeSlot, mvRevealReadySince);
             mvRevealReadySince = result.readySince;
             if (result.confirmed) revealMusicVideo();
@@ -3575,7 +3576,7 @@
                 loadIntoSlot(slot, videoId);
                 clearTimeout(pendingLoadTimeout);
                 pendingLoadTimeout = setTimeout(() => {
-                    if (pendingSlot === slot && pendingTrackId === trackId) {
+                    if (!mvFromCatalog && pendingSlot === slot && pendingTrackId === trackId) {
                         const failedTrackId = pendingTrackId, failedVideoId = pendingVideoId;
                         // Only the PLAYER being ready and still not settling
                         // into sync means the video itself is the problem -
@@ -3586,7 +3587,7 @@
                         // attempt - the current video simply keeps playing.
                         const playerWasReady = players[slot].ready;
                         pendingSlot = null; pendingVideoId = null; pendingTrackId = null; pendingReadySince = null;
-                        if (playerWasReady && !mvFromCatalog) reportSyncFailed(failedTrackId, failedVideoId);
+                        if (playerWasReady) reportSyncFailed(failedTrackId, failedVideoId);
                     }
                 }, MV_HANDOFF_TIMEOUT_MS);
                 return;
@@ -3618,9 +3619,9 @@
             // comes up mid-wait).
             clearTimeout(mvLoadTimeout);
             mvLoadTimeout = setTimeout(() => {
-                if (!musicVideoActive || mvRevealed) return;
+                if (mvFromCatalog || !musicVideoActive || mvRevealed) return;
                 { let ps = 'n/a'; try { ps = players[activeSlot].yt.getPlayerState(); } catch (e) {} reportPlayerEvent('load_timeout', 'player ready=' + players[activeSlot].ready + ', state=' + ps + ' (-1 unstarted, 1 playing, 3 buffering, 5 cued)'); }
-                if (players[activeSlot].ready && !mvFromCatalog) {
+                if (players[activeSlot].ready) {
                     reportVideoFailureAndStop();
                 } else {
                     stopMusicVideo();
