@@ -1517,6 +1517,7 @@ body.has-player #player { position: absolute; }
                 <p class="settings-card-hint" style="margin-top:0;"><strong>Display-only mode</strong> turns the kiosk page into a full-screen, read-only "now playing" board with no search, credits or voting.</p>
                 <div class="row-set"><div><div class="rl">Kiosk requests open</div></div><button type="button" class="switch" id="sw-kreq" role="switch" aria-checked="false" aria-label="Kiosk requests open" onclick="toggleSwitch('kreq')"></button></div>
                 <div class="row-set"><div><div class="rl">Display-only mode</div></div><button type="button" class="switch" id="sw-kdisp" role="switch" aria-checked="false" aria-label="Display-only mode" onclick="toggleSwitch('kdisp')"></button></div>
+                <div class="row-set"><div><div class="rl">Kiosk always on</div></div><button type="button" class="switch" id="sw-kon" role="switch" aria-checked="false" aria-label="Kiosk always on" onclick="toggleSwitch('kon')"></button></div>
                 <div class="config-dashboard" style="margin:6px 0 16px;">
                     <div class="input-group" style="flex:1 1 120px;"><label>Kiosk Max Credit Bank</label><input type="number" id="input-kiosk-max-credits" min="1" style="width:100%;"></div>
                     <div class="input-group" style="flex:1 1 120px;"><label>Kiosk Credit Cooldown (Secs)</label><input type="number" id="input-kiosk-countdown" min="5" style="width:100%;"></div>
@@ -2079,6 +2080,7 @@ body.has-player #player { position: absolute; }
             loclock:  { el: 'sw-loclock',  path: '/api/admin/toggle-location-lock',            body: v => ({ enabled: v }) },
             kreq:     { el: 'sw-kreq',     path: '/api/admin/kiosk/toggle',                    body: v => ({ allow: v }) },
             kdisp:    { el: 'sw-kdisp',    path: '/api/admin/kiosk/toggle-display-only',       body: v => ({ enabled: v }) },
+            kon:      { el: 'sw-kon',      path: '/api/admin/kiosk/toggle-always-on',          body: v => ({ enabled: v }) },
             vmute:    { el: 'sw-vmute',    path: '/api/admin/visuals/toggle-mute',             body: v => ({ enabled: v }) },
             vmuteall: { el: 'sw-vmuteall', path: '/api/admin/visuals/toggle-mute-all',         body: v => ({ enabled: v }) },
             vclock:   { el: 'sw-vclock',   path: '/api/admin/visuals/toggle-show-clock',      body: v => ({ enabled: v }) },
@@ -3193,6 +3195,7 @@ body.has-player #player { position: absolute; }
                 if (data.kiosk) {
                     setSwitchFromServer('kreq', !!data.kiosk.requestsAllowed);
                     setSwitchFromServer('kdisp', !!data.kiosk.displayOnlyMode);
+                    setSwitchFromServer('kon', !!data.kiosk.alwaysOn);
                     setIfIdle('input-kiosk-max-credits', data.kiosk.maxCredits);
                     setIfIdle('input-kiosk-countdown', data.kiosk.countdownLength);
                 }
