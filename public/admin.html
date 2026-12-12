@@ -1493,6 +1493,7 @@ if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
                             <div class="control-bar" style="margin-bottom: 20px;">
                                 <button id="toggle-kiosk-requests" class="toggle-btn open-status" onclick="toggleKioskRequests()">Kiosk Requests: OPEN</button>
                                 <button id="toggle-kiosk-display-only" class="toggle-btn closed-status" onclick="toggleKioskDisplayOnly()">Display-Only Mode: OFF</button>
+                                <button id="toggle-kiosk-always-on" class="toggle-btn closed-status" onclick="toggleKioskAlwaysOn()">Always On: OFF</button>
                                 <button class="toggle-btn neutral-status" onclick="openKioskPage()">Open Kiosk Page</button>
                             </div>
                             <p class="settings-card-hint" style="margin-top: -10px;">
@@ -1881,6 +1882,7 @@ if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
         let locationLockEnabled = true;
         let kioskRequestsAllowed = true;
         let kioskDisplayOnlyMode = false;
+        let kioskAlwaysOn = false;
         let visualsMuted = false;
         let visualsMuteAll = false;
         let visualsShowQueue = false;
@@ -2776,6 +2778,16 @@ async function verifyPassword() {
             updateDashboard();
         }
 
+        async function toggleKioskAlwaysOn() {
+            if (!isAuthorized) return;
+            await fetch(eventUrl('/api/admin/kiosk/toggle-always-on'), {
+                method: 'POST',
+                headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ enabled: !kioskAlwaysOn })
+            });
+            updateDashboard();
+        }
+
         function syncQuickControls() {
             const r = document.getElementById('quick-requests');
             if (r) {
@@ -3592,6 +3604,11 @@ async function verifyPassword() {
                     kioskDisplayOnlyMode = data.kiosk.displayOnlyMode || false;
                     kioskDisplayBtn.innerText = kioskDisplayOnlyMode ? "Display-Only Mode: ON" : "Display-Only Mode: OFF";
                     kioskDisplayBtn.className = kioskDisplayOnlyMode ? "toggle-btn open-status" : "toggle-btn closed-status";
+
+                    const kioskOnBtn = document.getElementById('toggle-kiosk-always-on');
+                    kioskAlwaysOn = !!data.kiosk.alwaysOn;
+                    kioskOnBtn.innerText = kioskAlwaysOn ? "Always On: ON" : "Always On: OFF";
+                    kioskOnBtn.className = kioskAlwaysOn ? "toggle-btn open-status" : "toggle-btn closed-status";
 
                     if (document.activeElement !== document.getElementById('input-kiosk-max-credits')) {
                         document.getElementById('input-kiosk-max-credits').value = data.kiosk.maxCredits;
