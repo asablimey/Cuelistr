@@ -2797,18 +2797,9 @@ function playlistIsAlreadyPlaying(event, uri) {
 // waiting on that instead).
 const schedulerBoundaryWatch = new Map();
 
-// True while a guest request is still waiting to play. pushedNextTrackId only means something
-// while that track is still in the queue: once the queue is empty, a leftover id (the track was
-// removed or already played, or Auto-queue was off so nothing ever cleared it) is stale. It used
-// to hold every scheduled playlist switch back forever, with the log saying "waiting for 0
-// guest-requested song(s)".
+// True while a guest request is still waiting to play.
 function guestRequestsPending(event) {
-    if (event.activeQueue.length > 0) return true;
-    if (event.pushedNextTrackId) {
-        event.pushedNextTrackId = null;
-        events.scheduleSave(event.slug);
-    }
-    return false;
+    return event.activeQueue.length > 0;
 }
 // Per-slug { inFlight, retryAt } for the playlist switch call. Kept in memory only (not on the event,
 // which is saved to Redis) so a restart can never leave a switch stuck as "in flight".
@@ -3726,55 +3717,58 @@ function buildSortedQueueForAdmin(event) {
     })).sort((a, b) => (a.order || 0) - (b.order || 0));
 }
 
-// Ensures at most one upcoming track is ever sitting in Spotify's real
-// playback queue - "the next song that should play", rather than every
-// accepted request getting pushed the moment it's accepted. Called right
-// after a track leaves activeQueue as played (see markTrackPlayedByIndex,
-// which covers both the admin "Played" button and the auto-sync poller
-// noticing the current track changed) and after a new request lands
-// (buildRequestHandler below), so the first request into a previously-empty
-// queue still gets staged even though nothing "just finished playing".
-//
-// event.pushedNextTrackId records which track (if any) has already been
-// pushed, so the same one never gets pushed twice and a newly-voted-to-top
-// track doesn't jump the queue while something is already staged. A staged
-// track is considered done/consumed once it's no longer in activeQueue
-// (because it started playing and was spliced out) - at that point the next
-// call here treats the slot as free and stages whatever is now on top of
-// buildSortedQueue().
-//
-// The "is anything staged" check and the "claim this track" write both
-// happen synchronously, with no await in between - so if this fires more
-// than once in quick succession (e.g. the 4s auto-sync poller ticking again
-// before a prior call's queueTrackOnSpotify() has resolved), only the first
-// call can ever see an empty slot and reach the network; every other call
-// sees the slot already claimed and returns immediately.
-async function pushNextTrackToSpotifyIfNeeded(event) {
-    if (!event.systemConfigs.spotifyAutoQueueEnabled) return 'disabled';
+// Every request goes into Spotify's playback queue as soon as it is in the live queue.
+// track.spotifyAt records when it was sent, so it is never sent twice. Sends run one at a time per
+// event so Spotify receives them in order; a failed send (no active device etc) is retried by the
+// next request, track change or poll.
+// Spotify has no way to reorder or remove queued songs, so a removed one is noted in
+// event.spotifySkips and skipped when it comes on (see syncNowPlayingForEvent).
+const spotifyPushChains = new Map();
+const spotifyPushTriedAt = new Map();
+const SPOTIFY_SKIP_TTL_MS = 3 * 60 * 60 * 1000;
 
-    if (event.pushedNextTrackId) {
-        const stillStaged = event.activeQueue.some(t => t.id === event.pushedNextTrackId);
-        if (stillStaged) return 'already-staged'; // something's already lined up - leave it alone
-        event.pushedNextTrackId = null;
-    }
+function pushQueueToSpotify(event) {
+    const run = async () => {
+        if (!event.systemConfigs.spotifyAutoQueueEnabled) return 'disabled';
+        spotifyPushTriedAt.set(event.slug, Date.now());
+        if (event.pushedNextTrackId) {   // sent by the previous version of this server
+            const old = event.activeQueue.find(t => t.id === event.pushedNextTrackId);
+            if (old) old.spotifyAt = old.spotifyAt || Date.now();
+            event.pushedNextTrackId = null;
+        }
+        let sent = 0;
+        for (const { id } of buildSortedQueueForAdmin(event)) {
+            const track = event.activeQueue.find(t => t.id === id);
+            if (!track || track.spotifyAt) continue;
+            if (event.spotifySkips && event.spotifySkips[id]) {   // removed, then requested again: the first copy is still there
+                delete event.spotifySkips[id];
+                track.spotifyAt = Date.now();
+                continue;
+            }
+            track.spotifyAt = Date.now();   // claimed before the await
+            if (!(await queueTrackOnSpotify(event, id))) {
+                delete track.spotifyAt;
+                return 'failed';
+            }
+            sent++;
+            events.scheduleSave(event.slug);
+        }
+        if (sent) syncNowPlayingForEvent(event).catch(() => {});   // screens show it straight away
+        return sent ? 'queued' : 'empty';
+    };
+    const next = (spotifyPushChains.get(event.slug) || Promise.resolve()).then(run).catch(err => {
+        console.error(`[SPOTIFY QUEUE] (${event.slug}) Failed to queue:`, err.message);
+        return 'failed';
+    });
+    spotifyPushChains.set(event.slug, next);
+    return next;
+}
 
-    const top = buildSortedQueue(event)[0];
-    if (!top) return 'empty'; // queue's empty - nothing to stage
-
-    // Claim the slot before awaiting the network call, not after, so a
-    // second call landing while this one is still in flight sees it as
-    // already taken instead of also picking the same (or another) track.
-    event.pushedNextTrackId = top.id;
-    events.scheduleSave(event.slug);
-
-    const pushed = await queueTrackOnSpotify(event, top.id);
-    if (!pushed && event.pushedNextTrackId === top.id) {
-        // Spotify rejected it (no active device, not Premium, etc) - release
-        // the slot so the next trigger retries instead of leaving the event
-        // with nothing queued on Spotify for the rest of the night.
-        event.pushedNextTrackId = null;
-    }
-    return pushed ? 'queued' : 'failed';
+// Call when a request is taken out of the live queue without being played.
+function skipWhenItPlays(event, track) {
+    if (!track.spotifyAt && event.pushedNextTrackId !== track.id) return;
+    if (!event.spotifySkips) event.spotifySkips = {};
+    event.spotifySkips[track.id] = Date.now();
 }
 
 // playedHistory holds BOTH live requests (source 'request') and songs Spotify
@@ -3846,9 +3840,7 @@ function markTrackPlayedByIndex(event, trackIndex) {
     // Fire-and-forget: whoever called markTrackPlayedByIndex (the admin
     // action route, or syncNowPlayingForEvent below) doesn't need to wait on
     // Spotify before finishing its own response/poll tick.
-    pushNextTrackToSpotifyIfNeeded(event).catch(err => {
-        console.error(`[SPOTIFY QUEUE] (${event.slug}) Failed to stage next track:`, err.message);
-    });
+    pushQueueToSpotify(event);
     return track;
 }
 
@@ -5531,12 +5523,7 @@ function enqueueApprovedRequest(event, p) {
             requesters: names,
             order: nextQueueOrder(event)
         });
-        // Only the one track that's actually next ever gets pushed to
-        // Spotify (see pushNextTrackToSpotifyIfNeeded).
-        spotifyPush = pushNextTrackToSpotifyIfNeeded(event).catch(err => {
-            console.error(`[SPOTIFY QUEUE] (${event.slug}) Failed to stage next track:`, err.message);
-            return 'failed';
-        });
+        spotifyPush = pushQueueToSpotify(event);
     }
 
     // This track is now sitting in a queue - start music-video verification now.
@@ -5727,6 +5714,7 @@ app.get('/e/:slug/kiosk-data', publicReadLimiter, voterIdentityMiddleware, (req,
         decadeFilter: event.systemConfigs.decadeFilter || [],
         spotifyConnectEnabled: event.kioskConfigs.spotifyConnectEnabled,
         displayOnlyMode: event.kioskConfigs.displayOnlyMode,
+        alwaysOn: !!event.kioskConfigs.alwaysOn,
         queue: publicQueueForVoter(event, req.serverVoterId),
         history: event.playedHistory.filter(h => h.source !== 'spotify'),
         blocked: isVoterBlocked(event, req.serverVoterId)
@@ -6483,7 +6471,10 @@ app.post('/e/:slug/api/admin/playback/play-next', async (req, res) => {
     if (typeof trackId !== 'string' || !/^[A-Za-z0-9]{22}$/.test(trackId)) {
         return res.status(400).json({ success: false, error: 'Invalid track ID.' });
     }
+    const queued = req.event.activeQueue.find(t => t.id === trackId);
+    if (queued && queued.spotifyAt) return res.status(409).json({ success: false, error: 'That song is already in Spotify’s queue.' });
     const ok = await queueTrackOnSpotify(req.event, trackId);
+    if (ok && queued) { queued.spotifyAt = Date.now(); events.scheduleSave(req.event.slug); }
     res.status(ok ? 200 : 400).json(ok ? { success: true } : { success: false, error: 'Spotify would not queue that song.' });
 });
 
@@ -6528,11 +6519,15 @@ app.post('/e/:slug/api/admin/playback/play-track', async (req, res) => {
         return res.status(400).json({ success: false, error: `Spotify rejected the request (status ${status}).` });
     };
     // How many songs sit ahead of this one in Spotify's up-next: -1 if it isn't there, null if it can't be read.
+    let aheadIds = [];   // what Spotify has queued in front of it (these get skipped past)
     const placeInSpotifyQueue = async () => {
         const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: auth });
         if (r.status !== 200) return null;
         const data = await r.json();
-        return (data.queue || []).findIndex(t => t && (t.id === trackId || t.linked_from?.id === trackId));
+        const list = data.queue || [];
+        const i = list.findIndex(t => t && (t.id === trackId || t.linked_from?.id === trackId));
+        aheadIds = list.slice(0, Math.max(0, i)).map(t => t.id);
+        return i;
     };
     const done = async () => {
         // The chosen request is playing now, so take it off the waiting list here. Spotify can take a
@@ -6561,10 +6556,12 @@ app.post('/e/:slug/api/admin/playback/play-track', async (req, res) => {
         }
 
         const isRequest = event.activeQueue.some(t => t.id === trackId);
-        const staged = event.pushedNextTrackId;
-        // A request that hasn't been staged yet is added first, even if the same song also
+        // Requests already sent to Spotify, in the order they went.
+        const sentOrder = event.activeQueue.filter(t => t.spotifyAt).sort((a, b) => a.spotifyAt - b.spotifyAt).map(t => t.id);
+        const alreadySent = sentOrder.includes(trackId);
+        // A request that hasn't been sent yet is added first, even if the same song also
         // appears further down the playlist.
-        let ahead = (isRequest && staged !== trackId) ? -1 : await placeInSpotifyQueue();
+        let ahead = (isRequest && !alreadySent) ? -1 : await placeInSpotifyQueue();
 
         const ctx = state.context;
         if (!isRequest && ahead >= PLAY_NOW_MAX_SKIPS && ctx && (ctx.type === 'playlist' || ctx.type === 'album')) {
@@ -6574,13 +6571,16 @@ app.post('/e/:slug/api/admin/playback/play-track', async (req, res) => {
             return await done();
         }
 
-        // Already staged: it may just not show in Spotify's up-next yet. Wait rather than add a second copy.
-        if (isRequest && staged === trackId) {
+        // Already sent: it may just not show in Spotify's up-next yet. Wait rather than add a second copy.
+        if (alreadySent) {
             for (let i = 0; i < 3 && ahead === -1; i++) {
                 await sleep(500);
                 ahead = await placeInSpotifyQueue();
             }
-            if (ahead === null) ahead = 0;
+            if (ahead === null || ahead === -1) {
+                ahead = sentOrder.indexOf(trackId);
+                aheadIds = sentOrder.slice(0, ahead);
+            }
         }
 
         if (ahead === -1 || ahead === null) {
@@ -6592,8 +6592,8 @@ app.post('/e/:slug/api/admin/playback/play-track', async (req, res) => {
                 await sleep(500);
                 ahead = await placeInSpotifyQueue();
             }
-            // Up-next couldn't be read: the only thing we know of ahead of it is a staged request.
-            if (ahead === -1 || ahead === null) ahead = (staged && staged !== trackId) ? 1 : 0;
+            // Up-next couldn't be read: all we know of ahead of it are the requests already sent.
+            if (ahead === -1 || ahead === null) { ahead = sentOrder.length; aheadIds = sentOrder; }
         }
 
         for (let i = 0; i <= ahead; i++) {
@@ -6603,14 +6603,15 @@ app.post('/e/:slug/api/admin/playback/play-track', async (req, res) => {
         }
         if (!state.is_playing) await play();   // was paused: make sure the chosen song starts
 
-        // A staged request we skipped past is no longer in Spotify's queue, so let it be staged again.
-        if (staged && staged !== trackId && event.pushedNextTrackId === staged) {
-            event.pushedNextTrackId = null;
-            events.scheduleSave(event.slug);
+        // Requests we skipped past are no longer in Spotify's queue, so send them again.
+        for (const id of aheadIds) {
+            const passed = event.activeQueue.find(t => t.id === id && id !== trackId);
+            if (passed) delete passed.spotifyAt;
+            if (event.spotifySkips) delete event.spotifySkips[id];
         }
         jumpingEvents.delete(event.slug);
         await done();
-        pushNextTrackToSpotifyIfNeeded(event).catch(err => console.error(`[SPOTIFY QUEUE] (${event.slug}) Failed to stage next track:`, err.message));
+        pushQueueToSpotify(event);
     } catch (err) {
         console.error(`[SPOTIFY PLAYER] (${event.slug}) play-track request failed:`, err.message);
         if (!res.headersSent) res.status(400).json({ success: false, error: 'Request to Spotify failed.' });
@@ -6724,6 +6725,13 @@ app.post('/e/:slug/api/admin/kiosk/toggle-spotify', (req, res) => {
 app.post('/e/:slug/api/admin/kiosk/toggle-display-only', (req, res) => {
     const { enabled } = req.body;
     if (typeof enabled === 'boolean') req.event.kioskConfigs.displayOnlyMode = enabled;
+    events.scheduleSave(req.event.slug);
+    res.json({ success: true });
+});
+
+app.post('/e/:slug/api/admin/kiosk/toggle-always-on', (req, res) => {
+    const { enabled } = req.body;
+    if (typeof enabled === 'boolean') req.event.kioskConfigs.alwaysOn = enabled;
     events.scheduleSave(req.event.slug);
     res.json({ success: true });
 });
@@ -7356,11 +7364,7 @@ async function addTrackToEventQueue(event, trackId, labelRaw) {
             requesters: [requesterName],
             order: nextQueueOrder(event)
         });
-        // Same one-at-a-time staging as a guest request. Queueing on Spotify directly here left no record
-        // of it, so Play now (or the next staging) added the same song a second time.
-        pushNextTrackToSpotifyIfNeeded(event).catch(err => {
-            console.error(`[SPOTIFY QUEUE] (${event.slug}) Failed to stage next track:`, err.message);
-        });
+        pushQueueToSpotify(event);
     }
 
     // Item 1: same eager verification trigger as the guest-request route -
@@ -7416,7 +7420,8 @@ app.get('/e/:slug/api/admin/export-template', (req, res) => {
             maxCredits: kc.maxCredits,
             countdownLength: kc.countdownLength,
             spotifyConnectEnabled: kc.spotifyConnectEnabled,
-            displayOnlyMode: kc.displayOnlyMode
+            displayOnlyMode: kc.displayOnlyMode,
+            alwaysOn: !!kc.alwaysOn
         }
     });
 });
@@ -7425,7 +7430,7 @@ app.post('/e/:slug/api/admin/action', (req, res) => {
     const event = req.event;
     const { id, action } = req.body;
     if (action === 'clearQueue') {
-        event.activeQueue.forEach(t => markRequestLogStatus(event, t.id, 'removed'));
+        event.activeQueue.forEach(t => { skipWhenItPlays(event, t); markRequestLogStatus(event, t.id, 'removed'); });
         event.activeQueue = [];
         events.scheduleSave(event.slug);
         return res.json({ success: true });
@@ -7474,6 +7479,7 @@ app.post('/e/:slug/api/admin/action', (req, res) => {
             markTrackPlayedByIndex(event, trackIndex);
         } else if (action === 'remove') {
             const [track] = event.activeQueue.splice(trackIndex, 1);
+            skipWhenItPlays(event, track);
             markRequestLogStatus(event, track.id, 'removed');
             logDepartedTrack(event, track, 'dropped');
         }
@@ -7659,7 +7665,7 @@ async function syncNowPlayingForEvent(event) {
 
             // Item 1: a track can reach Spotify's own queue without ever
             // passing through this app's guest-request route (queued
-            // directly in Spotify, or staged by pushNextTrackToSpotifyIfNeeded
+            // directly in Spotify, or staged by pushQueueToSpotify
             // itself) - diff against what the PREVIOUS poll saw so eager
             // verification fires exactly once per track as it first appears,
             // not on every single poll it happens to still be sitting there.
@@ -7697,11 +7703,27 @@ async function syncNowPlayingForEvent(event) {
             contextUri: data.context?.uri || null
         };
 
+        // A request that could not be sent earlier (no active device) goes as soon as music is playing.
+        if (data.is_playing && event.activeQueue.some(t => !t.spotifyAt) && Date.now() - (spotifyPushTriedAt.get(event.slug) || 0) > 15000) {
+            pushQueueToSpotify(event);
+        }
+
         const nowPlayingId = item?.id;
         if (!nowPlayingId || nowPlayingId === event.lastSyncedNowPlayingId) return;
         event.lastSyncedNowPlayingId = nowPlayingId;
 
         const trackIndex = findQueueIndexForPlaying(event.activeQueue, item);
+        const skips = event.spotifySkips || {};
+        const skipId = [item.id, item.linked_from?.id].find(id => id && skips[id]);
+        if (skipId) {
+            const recent = Date.now() - skips[skipId] < SPOTIFY_SKIP_TTL_MS;
+            delete skips[skipId];
+            events.scheduleSave(event.slug);
+            if (recent && trackIndex === -1 && data.is_playing) {
+                await spotifyPlayerCommand(event, 'POST', '/next');
+                return;
+            }
+        }
         if (trackIndex !== -1) {
             const track = markTrackPlayedByIndex(event, trackIndex);
             events.scheduleSave(event.slug);
