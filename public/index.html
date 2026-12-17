@@ -8,8 +8,7 @@
         document.querySelector('meta[name="viewport"]').content += ', maximum-scale=1';
     }</script>
     <link rel="icon" type="image/svg+xml" href="/assets/cuelistr-icon.svg">
-    <link rel="icon" type="image/png" href="/assets/favicon.png">
-    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+    <link rel="apple-touch-icon" href="/assets/icon-512.png">
     <link rel="manifest" href="/manifest-guest.webmanifest">
     <meta name="theme-color" content="#121212">
     <script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); }); }</script>
@@ -26,7 +25,7 @@
     <meta property="og:title" content="Cuelistr — Live Venue Song Request &amp; Crowd Voting App" />
     <meta property="og:description" content="Let guests request songs, vote on the live playlist, and watch music videos at your venue or event." />
     <meta property="og:url" content="https://cuelistr.onrender.com/" />
-    <meta property="og:image" content="https://cuelistr.onrender.com/assets/apple-touch-icon.png" />
+    <meta property="og:image" content="https://cuelistr.onrender.com/assets/icon-512.png" />
     <script type="application/ld+json">
     [
       {
@@ -44,7 +43,7 @@
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "Web",
         "url": "https://cuelistr.onrender.com/",
-        "image": "https://cuelistr.onrender.com/assets/apple-touch-icon.png",
+        "image": "https://cuelistr.onrender.com/assets/icon-512.png",
         "description": "Cuelistr is a free, browser-based song request and crowd voting app for DJs, bars, venues and live events. Guests scan a QR code, search for a song and request it with no app download. Votes and requests build a live queue that plays through the host's Spotify, with optional music videos on a venue screen.",
         "featureList": [
           "Guests request songs from their phone with no app download",
@@ -1032,7 +1031,7 @@
             border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.5);
             /* The logo IS the marker: it fills the whole round pin edge to edge (no smaller
                logo sitting inside a darker circle). The dark colour only shows if the image fails to load. */
-            cursor: pointer; background: url('/assets/favicon.png') center/cover no-repeat var(--spotify-black);
+            cursor: pointer; background: url('/assets/cuelistr-icon.svg') center/cover no-repeat var(--spotify-black);
         }
 
         /* The guest's own location - a plain blue dot (not clickable, no
