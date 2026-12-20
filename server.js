@@ -3729,7 +3729,7 @@ const SPOTIFY_SKIP_TTL_MS = 3 * 60 * 60 * 1000;
 
 function pushQueueToSpotify(event) {
     const run = async () => {
-        if (!event.systemConfigs.spotifyAutoQueueEnabled) return 'disabled';
+        if (isBasicMode(event) || !event.systemConfigs.spotifyAutoQueueEnabled) return 'disabled';
         spotifyPushTriedAt.set(event.slug, Date.now());
         if (event.pushedNextTrackId) {   // sent by the previous version of this server
             const old = event.activeQueue.find(t => t.id === event.pushedNextTrackId);
@@ -4211,9 +4211,9 @@ app.param('slug', async (req, res, next, slug) => {
 function isBasicMode(event) { return !!(event && event.systemConfigs && event.systemConfigs.siteMode === 'basic'); }
 
 // Paths (relative to /e/:slug) still available in Basic mode.
-const BASIC_ALLOWED_PUBLIC = /^\/(?:$|data$|api\/(?:public-config|site-config|search|request|set-username|now-playing|verify-code|show-code)$)/;
-const BASIC_ALLOWED_ADMIN = /^\/(?:session|session-end|data|config|toggle|toggle-explicit|toggle-location-lock|toggle-spotify-auto-queue|action|reorder|site-mode|listing-visibility|spotify-login-ticket|spotify-disconnect|playback\/(?:play|pause|next|previous|volume|seek|play-track))$/;
-const BASIC_ALLOWED_PAGES = /^\/(?:(?:admin(?:\/spotify-login)?|manager))?\/?$/;
+const BASIC_ALLOWED_PUBLIC = /^\/(?:$|data$|api\/(?:public-config|site-config|search|request|set-username|verify-code|show-code)$)/;
+const BASIC_ALLOWED_ADMIN = /^\/(?:session|session-end|data|config|toggle|toggle-explicit|toggle-location-lock|action|reorder|listing-visibility)$/;
+const BASIC_ALLOWED_PAGES = /^\/(?:(?:admin|manager))?\/?$/;
 
 function basicBlockedPage(res) {
     res.status(403).type('html').send('<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Not available</title><style>body{background:#121212;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:24px;text-align:center}p{color:#a7a7a7;max-width:360px;line-height:1.5}</style></head><body><div><h2>Not available in Basic mode</h2><p>This page is turned off while the event is in Basic mode. The DJ can switch to Full mode from Admin, Settings.</p></div></body></html>');
@@ -7833,10 +7833,10 @@ async function syncAllLoadedEvents() {
     syncAllStartedAt = Date.now();
     try {
         const loaded = events.getLoadedEvents();
-        const connected = loaded.filter(e => e.spotify.djRefreshToken);
+        const connected = loaded.filter(e => e.spotify.djRefreshToken && !isBasicMode(e));
         // Say so (every 5 minutes) when an event is skipped for having no saved Spotify
         // login - otherwise now-playing just silently never updates.
-        loaded.filter(e => !e.spotify.djRefreshToken).forEach(e => {
+        loaded.filter(e => !e.spotify.djRefreshToken && !isBasicMode(e)).forEach(e => {
             if (Date.now() - (noSpotifyLoginLoggedAt.get(e.slug) || 0) > 300000) {
                 noSpotifyLoginLoggedAt.set(e.slug, Date.now());
                 console.log(`[SPOTIFY SYNC] (${e.slug}) No saved Spotify login for this event - now playing is not being read. Connect Spotify in Admin -> Settings.`);
