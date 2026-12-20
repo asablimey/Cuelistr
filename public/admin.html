@@ -69,12 +69,15 @@
         body.basic-mode #settings-category-visuals,
         body.basic-mode .settings-sidebar { display: none !important; }
         /* Settings is one screen in Basic: every remaining section stacked, no tabs. */
-        /* ...and it's all in one box: sections sit side by side, split by thin lines. */
+        /* ...and it's all in one box, two columns:
+           left  = Event Details, Guest Credits, Visibility
+           right = Requests / Explicit lock / Check-in distance
+           below = QR code, then Danger Zone. */
         body.basic-mode .settings-category-panel { display: contents; }
         body.basic-mode .settings-layout { display: block; }
         body.basic-mode .settings-content {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             background: var(--card-bg);
             border: 1px solid var(--hover-bg);
             border-radius: 12px;
@@ -91,17 +94,31 @@
         }
         body.basic-mode .settings-content .settings-card .settings-section-label { margin-bottom: 10px; }
         body.basic-mode .settings-content .settings-card-hint { margin-bottom: 10px; }
-        body.basic-mode #basic-req-col { display: flex; flex-direction: column; border-right: 1px solid var(--hover-bg); border-bottom: 1px solid var(--hover-bg); margin: 0 -1px -1px 0; }
-        body.basic-mode #basic-req-col { gap: 10px; padding: 14px 18px; }
+        body.basic-mode .settings-content .settings-card:has(#input-event-name) { grid-column: 1; grid-row: 1; }
+        body.basic-mode .settings-content .settings-card:has(#input-max-credits) { grid-column: 1; grid-row: 2; }
+        body.basic-mode .settings-content .settings-card:has(#listing-seg) { grid-column: 1; grid-row: 3; }
+        body.basic-mode #basic-req-col {
+            grid-column: 2; grid-row: 1 / span 3;
+            display: flex; flex-direction: column; gap: 10px; padding: 14px 18px;
+            border-bottom: 1px solid var(--hover-bg); margin: 0 -1px -1px 0;
+        }
         body.basic-mode #basic-req-col .settings-card { border: 0; margin: 0; padding: 0; }
         body.basic-mode #basic-req-col .settings-section-label,
         body.basic-mode #basic-req-col .settings-card-hint { display: none; }
-        body.basic-mode #basic-req-col .toggle-btn { width: 100%; }
-        body.basic-mode #basic-req-col .config-dashboard { margin: 0; }
-        body.basic-mode .settings-content .settings-card:has(#guest-qr-code) { grid-column: span 2; }
-        @media (max-width: 700px) { body.basic-mode .settings-content .settings-card:has(#guest-qr-code) { grid-column: auto; } }
-        body.basic-mode .settings-content .settings-card.danger-zone { grid-column: 1 / -1; }
-        body.basic-mode .settings-content .settings-card.danger-zone { background: rgba(233, 20, 41, 0.05); }
+        body.basic-mode #basic-req-col .toggle-btn { width: 100%; max-width: 300px; padding: 11px 18px; font-size: 0.95rem; }
+        body.basic-mode #basic-req-col .config-dashboard { margin: 4px 0 0; }
+        body.basic-mode .settings-content .settings-card:has(#guest-qr-code) { grid-column: 1 / -1; grid-row: 4; }
+        body.basic-mode .settings-content .settings-card.danger-zone { grid-column: 1 / -1; grid-row: 5; background: rgba(233, 20, 41, 0.05); }
+        body.basic-mode .qr-card-body { gap: 18px; }
+        body.basic-mode .qr-code-box { width: 128px; height: 128px; padding: 8px; }
+        body.basic-mode .qr-code-box img, body.basic-mode .qr-code-box canvas { width: 100% !important; height: 100% !important; }
+        body.basic-mode .danger-zone p { display: none; }
+        @media (max-width: 760px) {
+            body.basic-mode .settings-content { grid-template-columns: minmax(0, 1fr); }
+            body.basic-mode .settings-content > *,
+            body.basic-mode .settings-category-panel > .settings-card { grid-column: auto !important; grid-row: auto !important; }
+            body.basic-mode #basic-req-col .toggle-btn { max-width: none; }
+        }
 
 
         html { overflow-x: hidden; background-color: var(--spotify-black); }
