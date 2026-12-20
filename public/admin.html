@@ -58,6 +58,18 @@
         body.basic-mode #settings-nav-visuals,
         body.basic-mode #toggle-radio-edits,
         body.basic-mode #toggle-guest-spotify { display: none !important; }
+        /* Basic = requests only: no playback, Spotify account, videos, lyrics or screens. */
+        body.basic-mode #player,
+        body.basic-mode #now-playing-bar,
+        body.basic-mode #sidebar-nav-setup,
+        body.basic-mode #quick-mute-visuals,
+        body.basic-mode #quick-mute-all,
+        body.basic-mode #settings-category-spotify,
+        body.basic-mode #settings-category-kiosk,
+        body.basic-mode #settings-category-visuals,
+        body.basic-mode .settings-sidebar { display: none !important; }
+        /* Settings is one screen in Basic: every remaining section stacked, no tabs. */
+        body.basic-mode .settings-category-panel { display: block; }
 
 
         html { overflow-x: hidden; background-color: var(--spotify-black); }
@@ -3428,12 +3440,13 @@ async function verifyPassword() {
         }
         function applyAdminMode(mode) {
             const basic = mode === 'basic';
-            markSeg('site-mode-seg', basic ? 'basic' : 'full');
+            const qNav = document.getElementById('sidebar-nav-queue');
+            if (qNav) qNav.textContent = basic ? 'Requests' : 'Playback and live queue';
             if (basic === adminBasicMode && document.body.classList.contains('basic-mode') === basic) return;
             adminBasicMode = basic;
             document.body.classList.toggle('basic-mode', basic);
             if (basic) {
-                const hiddenTabs = ['history', 'stats', 'blocked'];
+                const hiddenTabs = ['history', 'stats', 'blocked', 'setup'];
                 const activeTab = TAB_NAMES.find(n => document.getElementById('tab-panel-' + n).classList.contains('active-content'));
                 if (hiddenTabs.includes(activeTab)) switchTab('queue');
                 const active = SETTINGS_CATEGORIES.find(n => document.getElementById('settings-category-' + n).classList.contains('active-category'));
@@ -4894,6 +4907,7 @@ async function verifyPassword() {
         }
 
         async function pollNowPlaying() {
+            if (adminBasicMode) return;
             try {
                 const res = await fetch(eventUrl('/api/now-playing'));
                 if (!res.ok) return;
