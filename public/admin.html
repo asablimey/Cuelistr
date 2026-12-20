@@ -1,6 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <!-- Learn the event's mode BEFORE first paint, so a Basic event never flashes the Full layout. -->
+    <style>html:not(.mode-known) body { visibility: hidden; }</style>
+    <script>(function () {
+        var d = document.documentElement, m = location.pathname.match(/^\/e\/([^\/]+)/), done = false;
+        function reveal(mode) {
+            if (done) return; done = true;
+            function go() { if (mode === 'basic') document.body.classList.add('basic-mode'); d.classList.add('mode-known'); }
+            if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+        }
+        if (!m) { d.classList.add('mode-known'); return; }
+        fetch('/e/' + m[1] + '/api/site-config', { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (j) { reveal(j && j.siteMode); })
+            .catch(function () { reveal('full'); });
+        setTimeout(function () { reveal('full'); }, 2000);
+    })();</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script>/* iOS zooms in when you tap a field with text under 16px, and stays zoomed. maximum-scale=1 stops that; pinch zoom still works on iOS. */
