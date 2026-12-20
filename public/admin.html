@@ -3473,16 +3473,17 @@ async function verifyPassword() {
             if (basic && !basicColMoved.length) {
                 const col = document.createElement('div');
                 col.id = 'basic-req-col';
+                let anchored = false;
                 ['Access Controls', 'Song Filters', 'Location Lock'].forEach(label => {
                     const card = [...content.querySelectorAll('.settings-card')].find(c => {
                         const l = c.querySelector('.settings-section-label');
                         return l && l.textContent.trim() === label;
                     });
                     if (!card) return;
+                    if (!anchored) { card.parentNode.insertBefore(col, card); anchored = true; }
                     basicColMoved.push({ card, parent: card.parentNode, next: card.nextSibling });
                     col.appendChild(card);
                 });
-                if (basicColMoved.length) content.insertBefore(col, content.firstChild);
             } else if (!basic && basicColMoved.length) {
                 basicColMoved.slice().reverse().forEach(m => m.parent.insertBefore(m.card, m.next));
                 basicColMoved = [];
