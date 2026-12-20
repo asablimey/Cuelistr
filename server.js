@@ -4212,7 +4212,7 @@ function isBasicMode(event) { return !!(event && event.systemConfigs && event.sy
 
 // Paths (relative to /e/:slug) still available in Basic mode.
 const BASIC_ALLOWED_PUBLIC = /^\/(?:$|data$|api\/(?:public-config|site-config|search|request|set-username|verify-code|show-code)$)/;
-const BASIC_ALLOWED_ADMIN = /^\/(?:session|session-end|data|config|toggle|toggle-explicit|toggle-location-lock|action|reorder|listing-visibility)$/;
+const BASIC_ALLOWED_ADMIN = /^\/(?:session|session-end|data|config|toggle|toggle-explicit|toggle-location-lock|location-radius|action|reorder|listing-visibility)$/;
 const BASIC_ALLOWED_PAGES = /^\/(?:(?:admin|manager))?\/?$/;
 
 function basicBlockedPage(res) {
