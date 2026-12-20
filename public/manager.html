@@ -60,6 +60,19 @@
         body.basic-mode #settings-nav-visuals,
         body.basic-mode #toggle-radio-edits,
         body.basic-mode #toggle-guest-spotify { display: none !important; }
+        /* Basic = requests only: no playback, Spotify account, videos, lyrics or screens. */
+        body.basic-mode #player,
+        body.basic-mode #now-playing-bar,
+        body.basic-mode #mix-strip,
+        body.basic-mode #nav-setup,
+        body.basic-mode #nav-blk,
+        body.basic-mode #nav-dsp,
+        body.basic-mode .quick-row:has(#qsw-vmute),
+        body.basic-mode .quick-row:has(#qsw-vmuteall),
+        body.basic-mode .row-set:has(#sw-remix),
+        body.basic-mode .row-set:has(#sw-live),
+        body.basic-mode .settings-card:has(#input-screensaver-value),
+        body.basic-mode #screensaver { display: none !important; }
 
 
         html { overflow-x: hidden; background-color: var(--spotify-black); }
@@ -1857,7 +1870,7 @@ body.has-player #player { position: absolute; }
         ];
 
         function go(view) {
-            if (managerBasicMode && (view === 'blk' || view === 'dsp')) view = 'play';
+            if (managerBasicMode && (view === 'blk' || view === 'dsp' || view === 'setup')) view = 'play';
             currentView = view;
             VIEWS.forEach(v => {
                 $('page-' + v).classList.toggle('active', v === view);
@@ -2194,11 +2207,11 @@ body.has-player #player { position: absolute; }
         }
         function applyAdminMode(mode) {
             const basic = mode === 'basic';
-            markSeg('site-mode-seg', basic ? 'basic' : 'full');
+            $('nav-play').textContent = basic ? 'Requests' : 'Playback and live queue';
             if (basic === managerBasicMode && document.body.classList.contains('basic-mode') === basic) return;
             managerBasicMode = basic;
             document.body.classList.toggle('basic-mode', basic);
-            if (basic && (currentView === 'blk' || currentView === 'dsp')) go('play');
+            if (basic && (currentView === 'blk' || currentView === 'dsp' || currentView === 'setup')) go('play');
         }
         let listingLockUntil = 0;
         async function setListingVisibility(mode) {
@@ -3640,7 +3653,7 @@ body.has-player #player { position: absolute; }
             renderQueueList();
         }
         async function pollNowPlaying() {
-            if (!EVENT_SLUG) return;
+            if (!EVENT_SLUG || managerBasicMode) return;
             try {
                 const res = await fetch(eventUrl('/api/now-playing'));
                 if (!res.ok) return;
@@ -3819,7 +3832,7 @@ body.has-player #player { position: absolute; }
             let pollTimer = null;
 
             async function show() {
-                if (active) return;
+                if (active || managerBasicMode) return;
                 active = true;
                 // Fetch first so the board never flashes up empty; don't wait forever on a slow network.
                 await Promise.race([poll(), new Promise(r => setTimeout(r, 1500))]);
