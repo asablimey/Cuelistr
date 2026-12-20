@@ -69,7 +69,31 @@
         body.basic-mode #settings-category-visuals,
         body.basic-mode .settings-sidebar { display: none !important; }
         /* Settings is one screen in Basic: every remaining section stacked, no tabs. */
-        body.basic-mode .settings-category-panel { display: block; }
+        /* ...and it's all in one box: sections sit side by side, split by thin lines. */
+        body.basic-mode .settings-category-panel { display: contents; }
+        body.basic-mode .settings-layout { display: block; }
+        body.basic-mode .settings-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            background: var(--card-bg);
+            border: 1px solid var(--hover-bg);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        body.basic-mode .settings-content .settings-card {
+            background: none;
+            border: 0;
+            border-right: 1px solid var(--hover-bg);
+            border-bottom: 1px solid var(--hover-bg);
+            border-radius: 0;
+            margin: 0 -1px -1px 0;
+            padding: 14px 18px;
+        }
+        body.basic-mode .settings-content .settings-card .settings-section-label { margin-bottom: 10px; }
+        body.basic-mode .settings-content .settings-card-hint { margin-bottom: 10px; }
+        body.basic-mode .settings-content .settings-card:has(#guest-qr-code),
+        body.basic-mode .settings-content .settings-card.danger-zone { grid-column: 1 / -1; }
+        body.basic-mode .settings-content .settings-card.danger-zone { background: rgba(233, 20, 41, 0.05); }
 
 
         html { overflow-x: hidden; background-color: var(--spotify-black); }
