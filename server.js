@@ -4428,6 +4428,19 @@ app.get('/api/master/events', masterAuthLimiter, async (req, res) => {
     }
 });
 
+app.post('/api/master/events/:slug/site-mode', masterAuthLimiter, async (req, res) => {
+    if (!verifyMasterPassword(req.headers['x-admin-password'])) {
+        return res.status(401).json({ error: 'Unauthorized.' });
+    }
+    const { mode } = req.body || {};
+    if (mode !== 'basic' && mode !== 'full') return res.status(400).json({ error: 'mode must be "basic" or "full".' });
+    const event = await events.getEvent(req.params.slug);
+    if (!event) return res.status(404).json({ error: 'Event not found.' });
+    event.systemConfigs.siteMode = mode;
+    events.scheduleSave(event.slug);
+    res.json({ success: true, siteMode: mode });
+});
+
 // Generates a brand new admin password for an event the master password
 // holder is helping recover access to - everything else about the event
 // (queue, history, Spotify connection, settings) is left untouched. The new
@@ -6624,14 +6637,6 @@ app.post('/e/:slug/api/admin/playback/play-track', async (req, res) => {
 // ADMIN: SITE TOGGLES & KIOSK SETTINGS
 // Basic/Full mode, content filters, location lock, kiosk
 // =========================================================
-
-app.post('/e/:slug/api/admin/site-mode', (req, res) => {
-    const { mode } = req.body || {};
-    if (mode !== 'basic' && mode !== 'full') return res.status(400).json({ error: 'mode must be "basic" or "full".' });
-    req.event.systemConfigs.siteMode = mode;
-    events.scheduleSave(req.event.slug);
-    res.json({ success: true, siteMode: mode });
-});
 
 app.post('/e/:slug/api/admin/listing-visibility', (req, res) => {
     const { visibility } = req.body || {};

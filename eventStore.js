@@ -183,7 +183,7 @@ function blankEventState(slug, eventName, adminPasswordHash, venue) {
             // 'full' = everything; 'basic' = guests search + request, DJ sees
             // the queue and plays it. Enforced server-side (see siteModeGate
             // in server.js), not just hidden in the UI.
-            siteMode: 'full',
+            siteMode: 'basic',
             // 'public' = listed on the guest map and venues page; 'link' = only
             // reachable by the event's own link/QR code. Enforced in
             // getActiveEventsSummary, so it never leaves the server.
@@ -882,7 +882,8 @@ async function getAllEventsForMaster() {
                 eventName: (data.systemConfigs && data.systemConfigs.eventName) || data.slug || slug,
                 venueName: data.venueName || null,
                 createdAt: typeof data.createdAt === 'number' ? data.createdAt : null,
-                requestsAllowed: !!(data.systemConfigs && data.systemConfigs.requestsAllowed)
+                requestsAllowed: !!(data.systemConfigs && data.systemConfigs.requestsAllowed),
+                siteMode: (data.systemConfigs && data.systemConfigs.siteMode === 'basic') ? 'basic' : 'full'
             });
         } catch (err) {
             console.error(`[EVENTS] Skipping unreadable event "${slug}" in master list:`, err.message);
