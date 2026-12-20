@@ -662,6 +662,7 @@
                         </div>
                         <div class="card-actions">
                             <a class="btn btn-admin" href="/e/${slug}/admin" target="_blank" rel="noopener">Open Admin</a>
+                            <button class="btn btn-admin" onclick="setSiteMode('${slug}', '${ev.siteMode === 'full' ? 'basic' : 'full'}')">${ev.siteMode === 'full' ? 'Full access: ON' : 'Full access: off'}</button>
                             <button class="btn btn-admin" onclick="resetPassword('${slug}', '${name.replace(/'/g, "\\'")}')">Reset Password</button>
                             <button class="btn btn-close" onclick="closeEvent('${slug}', '${name.replace(/'/g, "\\'")}')">Close</button>
                         </div>
@@ -692,6 +693,19 @@
             } catch (e) {
                 showToast('Could not reach the server. Try again.', 'error');
             }
+        }
+
+        async function setSiteMode(slug, mode) {
+            try {
+                const res = await fetch(`/api/master/events/${slug}/site-mode`, {
+                    method: 'POST',
+                    headers: { 'x-admin-password': masterPassword, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode })
+                });
+                if (!res.ok) { showToast('Could not change access.', 'error'); return; }
+                showToast(mode === 'full' ? 'Full access granted.' : 'Set to Basic.', 'success');
+                loadEvents();
+            } catch (e) { showToast('Could not reach the server.', 'error'); }
         }
 
         async function resetPassword(slug, eventName) {

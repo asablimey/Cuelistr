@@ -1432,18 +1432,6 @@ body.has-player #player { position: absolute; }
             <h2>Settings</h2>
 
             <div class="settings-card">
-                <div class="settings-section-label">Site Mode</div>
-                <p class="settings-card-hint" style="margin-top:0;">
-                    <strong>DJ (Basic)</strong> is just search and request: guests search Spotify and send a song, and you see the queue and play it.
-                    <strong>Cuelistr (Full)</strong> turns everything back on exactly as you left it - nothing is deleted when you switch.
-                </p>
-                <div class="theme-seg full" id="site-mode-seg" role="group" aria-label="Site mode">
-                    <button type="button" data-mode="basic" onclick="setSiteMode('basic')">DJ (Basic)</button>
-                    <button type="button" data-mode="full" onclick="setSiteMode('full')">Cuelistr (Full)</button>
-                </div>
-            </div>
-
-            <div class="settings-card">
                 <div class="settings-section-label">Visibility</div>
                 <div class="theme-seg full" id="listing-seg" role="group" aria-label="Event visibility">
                     <button type="button" data-mode="public" onclick="setListingVisibility('public')">Public</button>
@@ -2226,16 +2214,6 @@ body.has-player #player { position: absolute; }
                 if (prev) markSeg('listing-seg', prev.dataset.mode);
                 showToast('Could not change the visibility.', 'error');
             }
-        }
-        async function setSiteMode(mode) {
-            if (mode === 'basic' && !managerBasicMode &&
-                !confirm('Switch to DJ (Basic) mode?\n\nGuests will only be able to search and request. Kiosk, visuals, the scheduler, blocklists, stats and music videos are switched off until you go back to Cuelistr (Full). Nothing is deleted.')) return;
-            try {
-                const res = await adminPost('/api/admin/site-mode', { mode });
-                if (!res.ok) { showToast('Could not change the mode.', 'error'); return; }
-                applyAdminMode(mode);
-                showToast(mode === 'basic' ? 'DJ (Basic) mode on.' : 'Cuelistr (Full) mode on.', 'success');
-            } catch (e) { showToast('Could not reach the server.', 'error'); }
         }
 
         // ---- Music tab ----
