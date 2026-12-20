@@ -2043,6 +2043,10 @@
         let mvClock = null;
         let mvSeekLatencyMs = 800;   // learned: how long a load/seek takes to actually resume - shared by both slots
         let mvLastCorrectionAt = 0;
+        // Set when a person changes this video's start time in the master catalog while it is on screen:
+        // mvCheck then seeks to the new point straight away instead of nudging toward it for ages.
+        let mvOffsetSeen = null;       // { key: 'trackId|videoId', ms } - the start time last read from the server
+        let mvOffsetHotSeek = false;
         // The YouTube player's time reading may update in coarse steps rather
         // than continuously, which would make the video look further behind
         // than it is. So it's sampled often, and the moment the reading last
@@ -3285,6 +3289,7 @@
 
             const driftMs = (cur - mvTargetSec()) * 1000; // positive = video is ahead of the music
             const absMs = Math.abs(driftMs);
+            const hotSeek = mvOffsetHotSeek; mvOffsetHotSeek = false;   // start time was just edited in master
             const settling = Date.now() - mvLastCorrectionAt < (mvFlaggedBad ? MV_FLAGGED_SETTLE_MS : MV_SETTLE_MS);
 
             // TEMP DIAGNOSTIC LOGGING - purely observational, does not affect
@@ -3319,7 +3324,7 @@
             // rate-nudging alone absorbs everything under it, invisibly.
             const seekThreshold = mvRevealed ? (mvFromCatalog ? 5000 : MV_POST_REVEAL_SEEK_THRESHOLD_MS) : (mvFromCatalog ? 1500 : MV_SEEK_THRESHOLD_MS);
 
-            if (absMs > seekThreshold) {
+            if (absMs > seekThreshold || (hotSeek && absMs > 100)) {
                 if (!settling) {
                     mvSetRate(activeSlot, 1);
                     if (mvRevealed) {
@@ -4155,6 +4160,15 @@
                         ? data.introOffsetMs : 0;
                     // A person picked this video in the catalog: never blacklist it for sync/load trouble, just retry.
                     mvFromCatalog = data.source === 'catalog';
+                    // Catalog start time edited in master while this very video is playing: jump to the new point now.
+                    const mvOffKey = data.trackId + '|' + data.videoId;
+                    if (mvFromCatalog && musicVideoActive && mvRevealed && mvOffsetSeen && mvOffsetSeen.key === mvOffKey
+                        && mvOffKey === currentVideoTrackId + '|' + currentVideoId
+                        && Math.abs(mvIntroOffsetMs - mvOffsetSeen.ms) >= 20) {
+                        mvOffsetHotSeek = true;
+                        mvLastCorrectionAt = 0;
+                    }
+                    mvOffsetSeen = { key: mvOffKey, ms: mvIntroOffsetMs };
                 }
 
                 // Show Queue / Mute from the admin are deliberate - they win instantly.
