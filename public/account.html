@@ -487,11 +487,7 @@
                             <input type="number" id="ce-regen" min="5" max="600" value="60" aria-label="Credit Cooldown in seconds"></div>
                     </div>
                     <div class="card">
-                        <h3>Screens and location</h3>
-                        <div class="opt"><div><b>Music videos</b><span class="h">Play the official video for each song on your venue screen.</span></div>
-                            <label class="switch"><input type="checkbox" id="ce-videos" aria-label="Music videos"><i></i></label></div>
-                        <div class="opt hidden" id="ce-rating-row"><div><b>Age limit</b><span class="h">Videos rated above this are held back.</span></div>
-                            <select id="ce-rating" aria-label="Video age limit"><option value="">No limit</option><option value="g">G</option><option value="13">13+</option><option value="16">16+</option><option value="18">18+</option></select></div>
+                        <h3>Location</h3>
                         <div class="opt"><div><b>Location lock</b><span class="h">Guests must be near the venue to request songs.</span></div>
                             <label class="switch"><input type="checkbox" id="ce-lock" checked="" aria-label="Location lock"><i></i></label></div>
                         <div class="opt" id="ce-dist-row"><div><b>Distance</b><span class="h">How many metres from the venue pin guests can be.</span></div>
@@ -872,7 +868,6 @@
             navigator.geolocation.getCurrentPosition(function (pos) { pick(pos.coords.latitude, pos.coords.longitude, 'your current location'); },
                 function () { showMsg('ce-err', 'Couldn’t get your location. Search for the venue instead.'); });
         });
-        $('ce-videos').addEventListener('change', function () { $('ce-rating-row').classList.toggle('hidden', !this.checked); });
         $('ce-lock').addEventListener('change', function () { $('ce-dist-row').classList.toggle('hidden', !this.checked); });
         wire('form-create', 'ce-err', 'Could not create the event.', async function () {
             var name = $('ce-name').value.trim(), pw = $('ce-pass').value;
@@ -880,14 +875,14 @@
             if (pw.length < 4) return showMsg('ce-err', 'Admin password must be at least 4 characters.');
             if (lat === null) return showMsg('ce-err', 'Search for your venue and pick it from the list so guests can find it.');
             var credits = parseInt($('ce-credits').value, 10), regen = parseInt($('ce-regen').value, 10), dist = parseInt($('ce-dist').value, 10);
-            var lock = $('ce-lock').checked, vids = $('ce-videos').checked;
+            var lock = $('ce-lock').checked;
             if (!(credits >= 1 && credits <= 20)) return showMsg('ce-err', 'Starting credits must be between 1 and 20.');
             if (!(regen >= 5 && regen <= 600)) return showMsg('ce-err', 'The credit cooldown must be between 5 and 600 seconds.');
             if (lock && !(dist >= 10 && dist <= 5000)) return showMsg('ce-err', 'Distance must be between 10 and 5000 metres.');
             var sys = { listingVisibility: $('ce-listing').value, maxCredits: credits, countdownLength: regen, locationLockEnabled: lock };
             if (lock) sys.locationRadiusMeters = dist;
             var r = await post('/api/events', { eventName: name, adminPassword: pw, latitude: lat, longitude: lng, venueName: $('ce-venue').value.trim(),
-                templateConfig: { systemConfigs: sys, visualsConfigs: { musicVideosEnabled: vids, maxVideoRating: vids ? $('ce-rating').value : '' } } });
+                templateConfig: { systemConfigs: sys } });
             if (!r.ok) return showMsg('ce-err', r.data.error || 'Could not create the event.');
             location.href = '/e/' + r.data.slug + '/admin';
         });
