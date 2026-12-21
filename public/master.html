@@ -334,6 +334,50 @@
             position: sticky; top: 0; z-index: 300; background: var(--spotify-black);
             margin: 0 0 8px 0; padding: calc(10px + env(safe-area-inset-top, 0px)) 0 12px 0;
         }
+
+        /* ---- Home: event list + stats/detail ---- */
+        .tabs.subnav { margin-bottom: 16px; }
+        .tabs.subnav .tab-btn { padding: 6px 14px; font-size: 0.82rem; }
+        .home-grid { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: var(--page-gap, 16px); align-items: start; }
+        .home-left { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 72px; max-height: calc(100vh - 100px); min-height: 0; }
+        .home-controls { display: flex; gap: 8px; }
+        .home-input { background: var(--card-bg); border: 1px solid #333; color: white; border-radius: 8px; padding: 10px 12px; font-size: 16px; outline: none; min-width: 0; }
+        .home-input:focus { border-color: var(--spotify-green); }
+        #home-search { flex: 1 1 auto; }
+        #home-sort { flex: 0 0 auto; max-width: 48%; }
+        .home-count { color: #a7a7a7; font-size: 0.8rem; padding: 0 2px; }
+        #events-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; padding-right: 2px; }
+        .ev-row { display: flex; align-items: center; gap: 10px; background: var(--panel-bg); border: 1px solid #282828; border-radius: 10px; padding: 9px 12px; cursor: pointer; text-align: left; color: white; width: 100%; font: inherit; }
+        .ev-row:hover { border-color: #444; }
+        .ev-row.sel { border-color: var(--spotify-green); background: rgba(29,185,84,0.10); }
+        .ev-dot { width: 8px; height: 8px; border-radius: 50%; background: #555; flex: none; }
+        .ev-dot.on { background: var(--spotify-green); }
+        .ev-row .nm { flex: 1; min-width: 0; font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ev-row .ct { color: #a7a7a7; font-size: 0.75rem; flex: none; }
+        .home-right { background: var(--panel-bg); border: 1px solid #282828; border-radius: 12px; padding: var(--card-pad, 20px); min-width: 0; }
+        .home-right h2 { margin: 0 0 4px; font-size: 1.2rem; }
+        .home-right h3 { margin: 22px 0 10px; font-size: 0.95rem; color: #d0d0d0; }
+        .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 16px; }
+        .tile { background: var(--card-bg); border-radius: 10px; padding: 12px 14px; }
+        .tile .v { font-size: 1.5rem; font-weight: 800; }
+        .tile .l { color: #a7a7a7; font-size: 0.75rem; margin-top: 2px; }
+        .stat-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 24px; }
+        .rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+        .rank li { display: flex; align-items: center; gap: 10px; background: var(--card-bg); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; }
+        .rank li.clk { cursor: pointer; }
+        .rank li.clk:hover { outline: 1px solid #444; }
+        .rank .n { color: #a7a7a7; width: 1.2em; flex: none; }
+        .rank .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rank .c { color: var(--spotify-green); font-weight: 700; flex: none; }
+        .muted { color: #a7a7a7; font-size: 0.85rem; }
+        .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+        .detail-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+        .detail-top code { background: var(--card-bg); padding: 2px 6px; border-radius: 4px; font-size: 0.78rem; }
+        @media (max-width: 820px) {
+            .home-grid { grid-template-columns: 1fr; }
+            .home-left { position: static; max-height: none; }
+            #events-list { max-height: 38vh; }
+        }
     </style>
 <script>
 /* Drag-selecting text inside a field (e.g. an autofilled password) and letting go outside the popup
@@ -367,42 +411,63 @@
 
     <div id="dashboard">
         <div class="tabs">
-            <button class="tab-btn active" id="tabbtn-events" onclick="switchTab('events')">Events</button>
-            <button class="tab-btn" id="tabbtn-videos" onclick="switchTab('videos')">Videos</button>
-            <button class="tab-btn" id="tabbtn-playlists" onclick="switchTab('playlists')">Playlists</button>
-            <button class="tab-btn" id="tabbtn-karaoke" onclick="switchTab('karaoke')">Karaoke</button>
-            <button class="tab-btn" id="tabbtn-visuals" onclick="switchTab('visuals')">Visuals</button>
+            <button class="tab-btn active" id="tabbtn-home" onclick="switchTab('home')">Home</button>
+            <button class="tab-btn" id="tabbtn-content" onclick="switchTab('content')">Content</button>
+            <button class="tab-btn" id="tabbtn-settings" onclick="switchTab('settings')">Settings</button>
         </div>
-        <div id="tab-events">
-        <div class="account-recovery-panel" id="pending-panel" style="display:none; margin-bottom: 22px;">
-            <h2>Accounts waiting for approval</h2>
-            <p class="subtitle" style="margin: 0 0 14px 0;">Approving emails them at the address they signed up with.</p>
-            <div class="panel-list" id="pending-list" style="max-height:none;"></div>
-        </div>
-        <div class="header">
-            <div>
-                <h1>All Events</h1>
-                <div class="subtitle" id="event-count-label">Loading...</div>
-            </div>
-            <button class="refresh-btn" onclick="loadEvents()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg> Refresh</button>
-        </div>
-        <div id="events-list"></div>
 
-        <div class="account-recovery-panel">
-            <h2>Account Recovery</h2>
-            <p class="subtitle" style="margin: 0 0 14px 0;">Generates a brand new password for a Song Request Station account (not an event) - use this if someone's locked out and email reset isn't working. Their existing events, and every event's own password, are untouched.</p>
-            <div class="account-recovery-row">
-                <input type="text" id="recovery-username" class="lock-input" style="text-align:left; margin-bottom:0;" placeholder="Username" autocapitalize="off" autocorrect="off">
-                <button class="btn btn-admin" onclick="resetAccountPassword()">Reset Account Password</button>
+        <div id="tab-home">
+            <div class="home-grid">
+                <div class="home-left">
+                    <div class="home-controls">
+                        <input type="text" id="home-search" class="home-input" placeholder="Search events…" oninput="renderHome()">
+                        <select id="home-sort" class="home-input" onchange="renderHome()" title="Sort by">
+                            <option value="newest">Sort: Newest</option>
+                            <option value="oldest">Sort: Oldest</option>
+                            <option value="name">Sort: Name A-Z</option>
+                            <option value="requests">Sort: Most requests</option>
+                            <option value="activity">Sort: Latest activity</option>
+                        </select>
+                    </div>
+                    <div class="home-count" id="event-count-label">Loading...</div>
+                    <div id="events-list"></div>
+                </div>
+                <div class="home-right" id="home-right"></div>
             </div>
         </div>
-        </div><!-- /tab-events -->
 
+        <div id="tab-settings" style="display:none">
+            <div class="account-recovery-panel" id="pending-panel" style="display:none; margin-bottom: 22px;">
+                <h2>Accounts waiting for approval</h2>
+                <p class="subtitle" style="margin: 0 0 14px 0;">Approving emails them at the address they signed up with.</p>
+                <div class="panel-list" id="pending-list" style="max-height:none;"></div>
+            </div>
+            <div class="account-recovery-panel">
+                <h2>Account Recovery</h2>
+                <p class="subtitle" style="margin: 0 0 14px 0;">Generates a brand new password for a Song Request Station account (not an event). Use this if someone is locked out and email reset isn't working. Their existing events are untouched.</p>
+                <div class="account-recovery-row">
+                    <input type="text" id="recovery-username" class="lock-input" style="text-align:left; margin-bottom:0;" placeholder="Username" autocapitalize="off" autocorrect="off">
+                    <button class="btn btn-admin" onclick="resetAccountPassword()">Reset Account Password</button>
+                </div>
+            </div>
+            <div class="account-recovery-panel">
+                <h2>Session</h2>
+                <button class="btn btn-admin" onclick="masterSignOut()">Sign out of Master</button>
+            </div>
+        </div>
+
+        <div id="tab-content" style="display:none">
+        <div class="tabs subnav">
+            <button class="tab-btn active" id="tabbtn-videos" onclick="switchSub('videos')">Videos</button>
+            <button class="tab-btn" id="tabbtn-playlists" onclick="switchSub('playlists')">Playlists</button>
+            <button class="tab-btn" id="tabbtn-karaoke" onclick="switchSub('karaoke')">Karaoke</button>
+            <button class="tab-btn" id="tabbtn-visuals" onclick="switchSub('visuals')">Visuals</button>
+        </div>
         <div id="tab-playlists" style="display:none"></div>
         <div id="tab-karaoke" style="display:none"></div>
         <div id="tab-visuals" style="display:none"></div>
 
-        <div id="tab-videos" style="display:none">
+        <div id="tab-videos">
             <div class="header">
                 <div>
                     <h1>Music Videos</h1>
@@ -467,6 +532,7 @@
                 </table>
             </div>
         </div>
+        </div><!-- /tab-content -->
     </div>
 
     <datalist id="vc-dl-onoff"><option value="ON"><option value="OFF"></datalist>
@@ -535,7 +601,7 @@
                 document.getElementById('lock-screen').style.display = 'none';
                 document.getElementById('dashboard').style.display = 'block';
                 const data = await res.json();
-                renderEvents(data.events || []);
+                renderEvents(data.events || [], data.totals);
                 loadPending();
                 return;
             }
@@ -571,6 +637,7 @@
                 const data = await res.json();
                 const users = data.users || [];
                 panel.style.display = users.length ? 'block' : 'none';
+                document.getElementById('tabbtn-settings').textContent = users.length ? 'Settings (' + users.length + ')' : 'Settings';
                 document.getElementById('pending-list').innerHTML = users.map(function (u) {
                     const when = u.createdAt ? new Date(u.createdAt).toLocaleString() : '';
                     return '<div class="panel-item"><div><b>' + escapeHtml(u.username) + '</b><div class="meta">' + escapeHtml(u.email || '') + (when ? ' &middot; ' + escapeHtml(when) : '') + '</div></div>' +
@@ -600,7 +667,6 @@
         }
 
         async function loadEvents() {
-            document.getElementById('event-count-label').textContent = 'Loading...';
             try {
                 const res = await fetch('/api/master/events', { headers: { 'x-admin-password': masterPassword } });
                 if (!res.ok) {
@@ -608,7 +674,7 @@
                     return;
                 }
                 const data = await res.json();
-                renderEvents(data.events || []);
+                renderEvents(data.events || [], data.totals);
                 loadPending();
             } catch (e) {
                 showToast('Could not reach the server. Try again.', 'error');
@@ -632,43 +698,106 @@
         }
 
         let masterEvents = [];
-        function renderEvents(list) {
-            masterEvents = list;
-            if (typeof vcFillEventSelect === 'function') vcFillEventSelect();
-            const container = document.getElementById('events-list');
-            const countLabel = document.getElementById('event-count-label');
-            countLabel.textContent = list.length === 1 ? '1 event' : `${list.length} events`;
+        let masterTotals = null;
+        let homeSel = null;
 
-            if (list.length === 0) {
-                container.innerHTML = '<div class="empty-state">No events exist right now.</div>';
+        function renderEvents(list, totals) {
+            masterEvents = list;
+            if (totals) masterTotals = totals;
+            if (homeSel && !list.some(e => e.slug === homeSel)) homeSel = null;
+            if (typeof vcFillEventSelect === 'function') vcFillEventSelect();
+            renderHome();
+        }
+
+        function renderHome() {
+            const q = (document.getElementById('home-search').value || '').trim().toLowerCase();
+            const sort = document.getElementById('home-sort').value;
+            let list = masterEvents.filter(e => !q || [e.eventName, e.slug, e.venueName].some(v => (v || '').toLowerCase().includes(q)));
+            const by = {
+                newest: (a, b) => (b.createdAt || 0) - (a.createdAt || 0),
+                oldest: (a, b) => (a.createdAt || 0) - (b.createdAt || 0),
+                name: (a, b) => String(a.eventName || a.slug).localeCompare(String(b.eventName || b.slug)),
+                requests: (a, b) => (b.requestCount || 0) - (a.requestCount || 0),
+                activity: (a, b) => (b.lastRequestAt || 0) - (a.lastRequestAt || 0)
+            };
+            list = list.slice().sort(by[sort] || by.newest);
+            const n = masterEvents.length;
+            document.getElementById('event-count-label').textContent =
+                (q ? list.length + ' of ' : '') + (n === 1 ? '1 event' : n + ' events');
+            document.getElementById('events-list').innerHTML = list.length ? list.map(ev => `
+                <button class="ev-row${ev.slug === homeSel ? ' sel' : ''}" data-slug="${escapeHtml(ev.slug)}" onclick="selectEvent(this.dataset.slug)">
+                    <span class="ev-dot${ev.requestsAllowed ? ' on' : ''}" title="${ev.requestsAllowed ? 'Requests open' : 'Requests off'}"></span>
+                    <span class="nm">${escapeHtml(ev.eventName || ev.slug)}</span>
+                    <span class="ct">${ev.requestCount || 0} req</span>
+                </button>`).join('') : `<div class="empty-state" style="padding:30px 10px">${n ? 'No events match.' : 'No events exist right now.'}</div>`;
+            renderRight();
+        }
+
+        function selectEvent(slug) {
+            homeSel = (homeSel === slug) ? null : slug;
+            renderHome();
+            if (homeSel && window.innerWidth <= 820) document.getElementById('home-right').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function rankList(items, withClick) {
+            if (!items || !items.length) return '<div class="muted">Nothing yet.</div>';
+            return '<ol class="rank">' + items.map((it, i) => `<li${it.slug ? ' class="clk" data-slug="' + escapeHtml(it.slug) + '" onclick="selectEvent(this.dataset.slug)"' : ''}><span class="n">${i + 1}</span><span class="t" title="${escapeHtml(it.label)}">${escapeHtml(it.label)}</span><span class="c">${it.count}</span></li>`).join('') + '</ol>';
+        }
+        const tile = (v, l) => `<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+
+        function renderRight() {
+            const box = document.getElementById('home-right');
+            const ev = masterEvents.find(e => e.slug === homeSel);
+            if (!ev) {
+                const t = masterTotals || {};
+                const sum = k => masterEvents.reduce((a, e) => a + (e[k] || 0), 0);
+                const open = masterEvents.filter(e => e.requestsAllowed).length;
+                const busiest = masterEvents.slice().sort((a, b) => (b.requestCount || 0) - (a.requestCount || 0)).filter(e => e.requestCount).slice(0, 5)
+                    .map(e => ({ label: e.eventName || e.slug, count: e.requestCount, slug: e.slug }));
+                box.innerHTML = `
+                    <h2>Overview</h2><div class="muted">Guest requests across all events. Click an event on the left for details.</div>
+                    <div class="tiles">
+                        ${tile(masterEvents.length, 'Events')}${tile(open, 'Taking requests')}${tile(sum('requestCount'), 'Requests')}
+                        ${tile(t.guestCount != null ? t.guestCount : sum('guestCount'), 'Guests')}${tile(sum('playedCount'), 'Songs played')}
+                    </div>
+                    <div class="stat-cols">
+                        <div><h3>Top 5 requested songs</h3>${rankList(t.topSongs)}</div>
+                        <div><h3>Top 5 requested artists</h3>${rankList(t.topArtists)}</div>
+                        <div><h3>Busiest events</h3>${rankList(busiest)}</div>
+                    </div>`;
                 return;
             }
-
-            container.innerHTML = list.map(ev => {
-                const slug = escapeHtml(ev.slug);
-                const name = escapeHtml(ev.eventName || ev.slug);
-                const venue = ev.venueName ? ` &middot; ${escapeHtml(ev.venueName)}` : '';
-                const statusBadge = ev.requestsAllowed
-                    ? '<span class="badge open">Requests open</span>'
-                    : '<span class="badge closed">Requests off</span>';
-                return `
-                    <div class="event-card" id="card-${slug}">
-                        <div class="event-info">
-                            <div class="event-name">${name}${statusBadge}</div>
-                            <div class="event-meta">
-                                <code>/e/${slug}</code>${venue}<br>
-                                Created ${formatDate(ev.createdAt)}
-                            </div>
-                        </div>
-                        <div class="card-actions">
-                            <a class="btn btn-admin" href="/e/${slug}/admin" target="_blank" rel="noopener">Open Admin</a>
-                            <button class="btn btn-admin" onclick="setSiteMode('${slug}', '${ev.siteMode === 'full' ? 'basic' : 'full'}')">${ev.siteMode === 'full' ? 'Full access: ON' : 'Full access: off'}</button>
-                            <button class="btn btn-admin" onclick="resetPassword('${slug}', '${name.replace(/'/g, "\\'")}')">Reset Password</button>
-                            <button class="btn btn-close" onclick="closeEvent('${slug}', '${name.replace(/'/g, "\\'")}')">Close</button>
-                        </div>
+            const slug = escapeHtml(ev.slug);
+            const last = ev.lastRequestAt ? formatDate(ev.lastRequestAt) : 'No requests yet';
+            const recent = (ev.recent || []).length ? '<ol class="rank">' + ev.recent.map(r => `<li><span class="t">${escapeHtml(r.title)} <span class="muted">- ${escapeHtml(r.artist)}</span></span><span class="muted">${escapeHtml(r.username || '')}</span></li>`).join('') + '</ol>' : '<div class="muted">Nothing yet.</div>';
+            box.innerHTML = `
+                <div class="detail-top">
+                    <div>
+                        <h2>${escapeHtml(ev.eventName || ev.slug)} <span class="badge ${ev.requestsAllowed ? 'open' : 'closed'}">${ev.requestsAllowed ? 'Requests open' : 'Requests off'}</span></h2>
+                        <div class="muted"><code>/e/${slug}</code>${ev.venueName ? ' &middot; ' + escapeHtml(ev.venueName) : ''} &middot; Created ${formatDate(ev.createdAt)}</div>
                     </div>
-                `;
-            }).join('');
+                    <button class="btn btn-admin" onclick="selectEvent('${slug}')">&larr; Overview</button>
+                </div>
+                <div class="detail-actions" data-slug="${slug}">
+                    <a class="btn btn-admin" href="/e/${slug}/admin" target="_blank" rel="noopener">Open Admin</a>
+                    <button class="btn btn-admin" onclick="setSiteMode(this.parentNode.dataset.slug, '${ev.siteMode === 'full' ? 'basic' : 'full'}')">${ev.siteMode === 'full' ? 'Full access: ON' : 'Full access: off'}</button>
+                    <button class="btn btn-admin" onclick="resetPassword(this.parentNode.dataset.slug, evName(this.parentNode.dataset.slug))">Reset Password</button>
+                    <button class="btn btn-close" id="ev-close" onclick="closeEvent(this.parentNode.dataset.slug, evName(this.parentNode.dataset.slug))">Close event</button>
+                </div>
+                <div class="tiles">
+                    ${tile(ev.requestCount || 0, 'Requests')}${tile(ev.guestCount || 0, 'Guests')}${tile(ev.playedCount || 0, 'Songs played')}${tile(escapeHtml(last), 'Last request')}
+                </div>
+                <div class="stat-cols">
+                    <div><h3>Top 5 songs</h3>${rankList(ev.topSongs)}</div>
+                    <div><h3>Top 5 artists</h3>${rankList(ev.topArtists)}</div>
+                    <div><h3>Recent requests</h3>${recent}</div>
+                </div>`;
+        }
+        function evName(slug) { const e = masterEvents.find(x => x.slug === slug); return e ? (e.eventName || e.slug) : slug; }
+
+        function masterSignOut() {
+            localStorage.removeItem('cuelistr_master_session');
+            location.reload();
         }
 
         async function resetAccountPassword() {
@@ -732,8 +861,7 @@
             const confirmed = confirm(`Permanently close "${eventName}" (/e/${slug})?\n\nThis deletes its queue, history, settings, and Spotify connection. This can't be undone, and the URL becomes free for anyone to reuse.`);
             if (!confirmed) return;
 
-            const card = document.getElementById(`card-${slug}`);
-            const closeBtn = card ? card.querySelector('.btn-close') : null;
+            const closeBtn = document.getElementById('ev-close');
             if (closeBtn) { closeBtn.disabled = true; closeBtn.textContent = 'Closing...'; }
 
             try {
@@ -743,12 +871,10 @@
                 });
                 if (res.ok) {
                     showToast(`Closed "${eventName}".`);
-                    if (card) card.remove();
-                    const remaining = document.querySelectorAll('.event-card').length;
-                    document.getElementById('event-count-label').textContent = remaining === 1 ? '1 event' : `${remaining} events`;
-                    if (remaining === 0) {
-                        document.getElementById('events-list').innerHTML = '<div class="empty-state">No events exist right now.</div>';
-                    }
+                    masterEvents = masterEvents.filter(e => e.slug !== slug);
+                    homeSel = null;
+                    renderHome();
+                    loadEvents();
                 } else {
                     showToast('Could not close the event. Try again.', 'error');
                     if (closeBtn) { closeBtn.disabled = false; closeBtn.textContent = 'Close'; }
@@ -771,8 +897,18 @@
         let vcPanel = null;         // the one open sub-panel: { tr, el, kind, player, timer }
         let vcToastTimer = null;
 
+        let curSub = 'videos';
         function switchTab(tab) {
-            ['events', 'videos', 'playlists', 'karaoke', 'visuals'].forEach(t => {
+            ['home', 'content', 'settings'].forEach(t => {
+                document.getElementById('tab-' + t).style.display = tab === t ? 'block' : 'none';
+                document.getElementById('tabbtn-' + t).classList.toggle('active', tab === t);
+            });
+            if (tab === 'content') switchSub(curSub);
+            else document.getElementById('dashboard').classList.remove('wide');
+        }
+        function switchSub(tab) {
+            curSub = tab;
+            ['videos', 'playlists', 'karaoke', 'visuals'].forEach(t => {
                 document.getElementById('tab-' + t).style.display = tab === t ? 'block' : 'none';
                 document.getElementById('tabbtn-' + t).classList.toggle('active', tab === t);
             });
