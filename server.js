@@ -4422,7 +4422,7 @@ app.get('/api/master/events', masterAuthLimiter, async (req, res) => {
     }
     try {
         const list = await events.getAllEventsForMaster();
-        res.json({ events: list });
+        res.json({ events: list, totals: list.totals });
     } catch (err) {
         res.status(500).json({ error: 'Could not load events.' });
     }
