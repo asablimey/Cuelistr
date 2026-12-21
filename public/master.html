@@ -12,7 +12,6 @@
     <link rel="icon" type="image/svg+xml" href="/assets/cuelistr-icon.svg">
     <link rel="apple-touch-icon" href="/assets/icon-512.png">
     <title>Cuelistr Master</title>
-    <link rel="stylesheet" href="/assets/fonts/fonts.css">
 
     <style>
         /* No blue tap/click highlight on buttons (keyboard focus rings are kept for accessibility) */
@@ -70,6 +69,9 @@
         /* Master is one full-width frame (screen width minus the page gutter) on
            every tab, so the header, tabs and the video table all line up. */
         #dashboard { display: none; max-width: none; margin: 0 auto; }
+        #events-list { display: grid; gap: var(--page-gap, 14px); grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); align-items: start; }
+        #events-list .event-card { margin-bottom: 0; }
+        #events-list .empty-state { grid-column: 1 / -1; }
         .header { display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap; border-bottom: 1px solid #282828; padding-bottom: 20px; margin-bottom: 20px; }
         h1 { margin: 0; font-size: var(--h1-size, 1.8rem); font-weight: 800; letter-spacing: -0.5px; }
         .subtitle { color: #a7a7a7; font-size: 0.85rem; margin-top: 4px; }
@@ -332,42 +334,6 @@
             position: sticky; top: 0; z-index: 300; background: var(--spotify-black);
             margin: 0 0 8px 0; padding: calc(10px + env(safe-area-inset-top, 0px)) 0 12px 0;
         }
-
-        .tabs.sub .tab-btn { padding: 6px 14px; font-size: 0.82rem; }
-        #dashboard > .tabs:first-child { align-items: center; margin-bottom: 14px; }
-        #home-tools { margin-left: auto; margin-right: 44px; display: flex; gap: 12px; align-items: center; flex: none; }
-        #home-tools .subtitle { margin: 0; }
-        #home { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); gap: 14px; min-height: 440px; }
-        .pane, #side { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel-bg); border: 1px solid #282828; border-radius: 12px; padding: 16px; }
-        .list-bar { display: flex; gap: 8px; margin-bottom: 12px; }
-        .list-bar input, .list-bar select { height: 40px; box-sizing: border-box; background: var(--card-bg); color: white; border: 1px solid #333; border-radius: 8px; padding: 0 12px; font: inherit; font-size: 0.9rem; }
-        .list-bar input { flex: 1; min-width: 0; }
-        #events-list { flex: 1; min-height: 0; overflow-y: auto; }
-        .ev-row { display: flex; align-items: center; gap: 12px; width: 100%; height: 108px; box-sizing: border-box; padding: 0 16px; margin-bottom: 8px; text-align: left; font: inherit; color: white; background: var(--card-bg); border: 1px solid #333; border-radius: 8px; cursor: pointer; }
-        .ev-row:hover { border-color: #666; }
-        .ev-row.sel { border-color: var(--spotify-green); box-shadow: inset 4px 0 0 var(--spotify-green); }
-        .ev-dot { width: 8px; height: 8px; border-radius: 50%; background: #555; flex: none; }
-        .ev-dot.on { background: var(--spotify-green); }
-        .ev-name { flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.5; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-        .ev-name small { display: block; overflow: hidden; text-overflow: ellipsis; }
-        .ev-name small, .ev-count, .muted { color: #a7a7a7; font-weight: 400; font-size: 0.82rem; }
-        #side { overflow-y: auto; }
-        #side > * { flex-shrink: 0; }
-        #side h2 { margin: 0; font-size: 1.3rem; line-height: 40px; }
-        #side h3 { margin: 0 0 8px; font-size: 0.95rem; }
-        .detail-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-        .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-        .nums { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 12px 0 16px; }
-        .nums > div { background: var(--card-bg); border-radius: 8px; padding: 12px 14px; }
-        .nums b { display: block; font-size: 1.6rem; }
-        #side > .cols { flex: 1 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 24px; }
-        .cols > div { display: flex; flex-direction: column; }
-        #side > h3 { margin-top: 20px; }
-        #side .card-actions { margin-top: 14px; }
-        #side a.btn { text-decoration: none; }
-        .rank { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; border-top: 1px solid #282828; font-size: 0.9rem; }
-        .cols .rank { flex: 1; }
-        @media (max-width: 800px) { #home { display: block; } .pane { margin-bottom: 14px; } #events-list { max-height: 50vh; } .nums { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }
     </style>
 <script>
 /* Drag-selecting text inside a field (e.g. an autofilled password) and letting go outside the popup
@@ -401,43 +367,27 @@
 
     <div id="dashboard">
         <div class="tabs">
-            <button class="tab-btn active" id="tabbtn-events" onclick="switchTab('events')">Home</button>
-            <button class="tab-btn" id="tabbtn-content" onclick="switchTab(contentTab)">Content</button>
-            <button class="tab-btn" id="tabbtn-settings" onclick="switchTab('settings')">Settings</button>
-            <div id="home-tools"><div class="subtitle" id="event-count-label">Loading...</div><button class="refresh-btn" onclick="loadEvents()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg> Refresh</button></div>
-        </div>
-        <div class="tabs sub" id="content-tabs" style="display:none">
+            <button class="tab-btn active" id="tabbtn-events" onclick="switchTab('events')">Events</button>
             <button class="tab-btn" id="tabbtn-videos" onclick="switchTab('videos')">Videos</button>
             <button class="tab-btn" id="tabbtn-playlists" onclick="switchTab('playlists')">Playlists</button>
             <button class="tab-btn" id="tabbtn-karaoke" onclick="switchTab('karaoke')">Karaoke</button>
             <button class="tab-btn" id="tabbtn-visuals" onclick="switchTab('visuals')">Visuals</button>
         </div>
         <div id="tab-events">
-        <div id="home">
-            <section class="pane">
-                <div class="list-bar">
-                    <input type="search" id="ev-search" placeholder="Search events" aria-label="Search events" oninput="drawList()">
-                    <select id="ev-sort" aria-label="Sort by" onchange="drawList()">
-                        <option value="new">Newest</option>
-                        <option value="old">Oldest</option>
-                        <option value="name">Name</option>
-                        <option value="requests">Most requests</option>
-                        <option value="active">Latest request</option>
-                        <option value="open">Requests open first</option>
-                    </select>
-                </div>
-                <div id="events-list"></div>
-            </section>
-            <section class="pane" id="side" aria-live="polite"></section>
-        </div>
-        </div><!-- /tab-events -->
-
-        <div id="tab-settings" style="display:none">
         <div class="account-recovery-panel" id="pending-panel" style="display:none; margin-bottom: 22px;">
             <h2>Accounts waiting for approval</h2>
             <p class="subtitle" style="margin: 0 0 14px 0;">Approving emails them at the address they signed up with.</p>
             <div class="panel-list" id="pending-list" style="max-height:none;"></div>
         </div>
+        <div class="header">
+            <div>
+                <h1>All Events</h1>
+                <div class="subtitle" id="event-count-label">Loading...</div>
+            </div>
+            <button class="refresh-btn" onclick="loadEvents()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg> Refresh</button>
+        </div>
+        <div id="events-list"></div>
+
         <div class="account-recovery-panel">
             <h2>Account Recovery</h2>
             <p class="subtitle" style="margin: 0 0 14px 0;">Generates a brand new password for a Song Request Station account (not an event) - use this if someone's locked out and email reset isn't working. Their existing events, and every event's own password, are untouched.</p>
@@ -446,7 +396,7 @@
                 <button class="btn btn-admin" onclick="resetAccountPassword()">Reset Account Password</button>
             </div>
         </div>
-        </div>
+        </div><!-- /tab-events -->
 
         <div id="tab-playlists" style="display:none"></div>
         <div id="tab-karaoke" style="display:none"></div>
@@ -585,7 +535,6 @@
                 document.getElementById('lock-screen').style.display = 'none';
                 document.getElementById('dashboard').style.display = 'block';
                 const data = await res.json();
-                totals = data.totals || {};
                 renderEvents(data.events || []);
                 loadPending();
                 return;
@@ -622,8 +571,6 @@
                 const data = await res.json();
                 const users = data.users || [];
                 panel.style.display = users.length ? 'block' : 'none';
-                fitHome();
-                document.getElementById('tabbtn-settings').textContent = users.length ? `Settings (${users.length})` : 'Settings';
                 document.getElementById('pending-list').innerHTML = users.map(function (u) {
                     const when = u.createdAt ? new Date(u.createdAt).toLocaleString() : '';
                     return '<div class="panel-item"><div><b>' + escapeHtml(u.username) + '</b><div class="meta">' + escapeHtml(u.email || '') + (when ? ' &middot; ' + escapeHtml(when) : '') + '</div></div>' +
@@ -685,100 +632,43 @@
         }
 
         let masterEvents = [];
-        let totals = {};
-        let selectedSlug = null;
-
         function renderEvents(list) {
             masterEvents = list;
             if (typeof vcFillEventSelect === 'function') vcFillEventSelect();
-            document.getElementById('event-count-label').textContent = list.length === 1 ? '1 active event' : `${list.length} active events`;
-            drawList();
-            drawSide();
-        }
+            const container = document.getElementById('events-list');
+            const countLabel = document.getElementById('event-count-label');
+            countLabel.textContent = list.length === 1 ? '1 event' : `${list.length} events`;
 
-        // Stretch Home to the bottom of the window, whatever sits above it.
-        function fitHome() {
-            const home = document.getElementById('home');
-            if (!home.offsetParent) return;
-            if (matchMedia('(max-width: 800px)').matches) { home.style.height = ''; return; }
-            const gap = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
-            home.style.height = (innerHeight - home.getBoundingClientRect().top - scrollY - gap) + 'px';
-        }
-        addEventListener('resize', fitHome);
-
-        function drawList() {
-            fitHome();
-            const q = document.getElementById('ev-search').value.trim().toLowerCase();
-            const name = e => String(e.eventName || e.slug);
-            const sorts = {
-                new: (a, b) => (b.createdAt || 0) - (a.createdAt || 0),
-                old: (a, b) => (a.createdAt || 0) - (b.createdAt || 0),
-                name: (a, b) => name(a).localeCompare(name(b)),
-                requests: (a, b) => b.requestCount - a.requestCount,
-                active: (a, b) => b.lastRequestAt - a.lastRequestAt,
-                open: (a, b) => b.requestsAllowed - a.requestsAllowed
-            };
-            const rows = masterEvents
-                .filter(e => `${name(e)} ${e.slug} ${e.venueName || ''}`.toLowerCase().includes(q))
-                .sort(sorts[document.getElementById('ev-sort').value]);
-            document.getElementById('events-list').innerHTML = rows.map(e => `
-                <button class="ev-row${e.slug === selectedSlug ? ' sel' : ''}" aria-pressed="${e.slug === selectedSlug}" onclick="selectEvent('${escapeHtml(e.slug)}')">
-                    <span class="ev-dot${e.requestsAllowed ? ' on' : ''}" title="${e.requestsAllowed ? 'Requests open' : 'Requests off'}"></span>
-                    <span class="ev-name">${escapeHtml(name(e))} <small>${escapeHtml(e.venueName || '/e/' + e.slug)}</small><small>${e.requestsAllowed ? 'Requests open' : 'Requests off'}</small></span>
-                    <span class="ev-count">${e.requestCount} requests</span>
-                </button>`).join('') || `<div class="empty-state">${masterEvents.length ? 'No events match that search.' : 'No events exist right now.'}</div>`;
-        }
-
-        function selectEvent(slug) {
-            selectedSlug = slug === selectedSlug ? null : slug;
-            drawList();
-            drawSide();
-            if (selectedSlug && matchMedia('(max-width: 800px)').matches) document.getElementById('side').scrollIntoView({ behavior: 'smooth' });
-        }
-
-        function numsHtml(pairs) {
-            return `<div class="nums">${pairs.map(([label, n]) => `<div><b>${n || 0}</b><span class="muted">${label}</span></div>`).join('')}</div>`;
-        }
-
-        function ranksHtml(title, rows) {
-            return `<div><h3>${title}</h3>${(rows || []).map(r => `<div class="rank"><span>${escapeHtml(r.label)}</span><span class="muted">${r.count}</span></div>`).join('') || '<div class="muted">No requests yet.</div>'}</div>`;
-        }
-
-        function drawSide() {
-            const side = document.getElementById('side');
-            const ev = masterEvents.find(e => e.slug === selectedSlug);
-            if (!ev) {
-                selectedSlug = null;
-                const sum = k => masterEvents.reduce((n, e) => n + (e[k] || 0), 0);
-                side.innerHTML = `<h2>Stats</h2><div class="muted">Guest requests across active events</div>
-                    ${numsHtml([['Events', masterEvents.length], ['Requests open', masterEvents.filter(e => e.requestsAllowed).length], ['Requests', sum('requestCount')], ['Guests', totals.guestCount], ['Songs played', sum('playedCount')]])}
-                    <div class="cols">${ranksHtml('Top 5 songs', totals.topSongs)}${ranksHtml('Top 5 artists', totals.topArtists)}</div>`;
+            if (list.length === 0) {
+                container.innerHTML = '<div class="empty-state">No events exist right now.</div>';
                 return;
             }
-            const slug = escapeHtml(ev.slug);
-            const full = ev.siteMode === 'full';
-            side.innerHTML = `
-                <div class="detail-head">
-                    <div><h2>${escapeHtml(ev.eventName || ev.slug)}</h2>
-                        <div class="muted">${ev.venueName ? escapeHtml(ev.venueName) + ', ' : ''}<code>/e/${slug}</code><br>Created ${formatDate(ev.createdAt)}<br>${ev.requestsAllowed ? 'Requests open' : 'Requests off'}</div></div>
-                    <button class="btn btn-admin" onclick="selectEvent('${slug}')">Back to stats</button>
-                </div>
-                <div class="card-actions" style="margin-top:14px">
-                    <a class="btn btn-admin" href="/e/${slug}/admin" target="_blank" rel="noopener">Open Admin</a>
-                    <a class="btn btn-admin" href="/e/${slug}" target="_blank" rel="noopener">Guest page</a>
-                    <button class="btn btn-admin" onclick="setSiteMode('${slug}', '${full ? 'basic' : 'full'}')">Full access: ${full ? 'ON' : 'OFF'}</button>
-                    <button class="btn btn-admin" onclick="resetPassword('${slug}', eventNameOf('${slug}'))">Reset Password</button>
-                    <button class="btn btn-close" onclick="closeEvent('${slug}', eventNameOf('${slug}'))">Close</button>
-                </div>
-                ${numsHtml([['Requests', ev.requestCount], ['Guests', ev.guestCount], ['Songs played', ev.playedCount]])}
-                <div class="cols">${ranksHtml('Top 5 songs', ev.topSongs)}${ranksHtml('Top 5 artists', ev.topArtists)}</div>
-                <h3>Latest requests</h3>
-                ${(ev.recent || []).map(r => `<div class="rank"><span>${escapeHtml(r.title)} - ${escapeHtml(r.artist)}</span><span class="muted">${escapeHtml(r.username || '')}</span></div>`).join('') || '<div class="muted">No requests yet.</div>'}`;
-        }
 
-        function eventNameOf(slug) {
-            const e = masterEvents.find(x => x.slug === slug);
-            return e ? e.eventName || slug : slug;
+            container.innerHTML = list.map(ev => {
+                const slug = escapeHtml(ev.slug);
+                const name = escapeHtml(ev.eventName || ev.slug);
+                const venue = ev.venueName ? ` &middot; ${escapeHtml(ev.venueName)}` : '';
+                const statusBadge = ev.requestsAllowed
+                    ? '<span class="badge open">Requests open</span>'
+                    : '<span class="badge closed">Requests off</span>';
+                return `
+                    <div class="event-card" id="card-${slug}">
+                        <div class="event-info">
+                            <div class="event-name">${name}${statusBadge}</div>
+                            <div class="event-meta">
+                                <code>/e/${slug}</code>${venue}<br>
+                                Created ${formatDate(ev.createdAt)}
+                            </div>
+                        </div>
+                        <div class="card-actions">
+                            <a class="btn btn-admin" href="/e/${slug}/admin" target="_blank" rel="noopener">Open Admin</a>
+                            <button class="btn btn-admin" onclick="setSiteMode('${slug}', '${ev.siteMode === 'full' ? 'basic' : 'full'}')">${ev.siteMode === 'full' ? 'Full access: ON' : 'Full access: off'}</button>
+                            <button class="btn btn-admin" onclick="resetPassword('${slug}', '${name.replace(/'/g, "\\'")}')">Reset Password</button>
+                            <button class="btn btn-close" onclick="closeEvent('${slug}', '${name.replace(/'/g, "\\'")}')">Close</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
 
         async function resetAccountPassword() {
@@ -842,6 +732,10 @@
             const confirmed = confirm(`Permanently close "${eventName}" (/e/${slug})?\n\nThis deletes its queue, history, settings, and Spotify connection. This can't be undone, and the URL becomes free for anyone to reuse.`);
             if (!confirmed) return;
 
+            const card = document.getElementById(`card-${slug}`);
+            const closeBtn = card ? card.querySelector('.btn-close') : null;
+            if (closeBtn) { closeBtn.disabled = true; closeBtn.textContent = 'Closing...'; }
+
             try {
                 const res = await fetch(`/e/${slug}/api/admin`, {
                     method: 'DELETE',
@@ -849,13 +743,19 @@
                 });
                 if (res.ok) {
                     showToast(`Closed "${eventName}".`);
-                    selectedSlug = null;
-                    loadEvents();
+                    if (card) card.remove();
+                    const remaining = document.querySelectorAll('.event-card').length;
+                    document.getElementById('event-count-label').textContent = remaining === 1 ? '1 event' : `${remaining} events`;
+                    if (remaining === 0) {
+                        document.getElementById('events-list').innerHTML = '<div class="empty-state">No events exist right now.</div>';
+                    }
                 } else {
                     showToast('Could not close the event. Try again.', 'error');
+                    if (closeBtn) { closeBtn.disabled = false; closeBtn.textContent = 'Close'; }
                 }
             } catch (e) {
                 showToast('Could not reach the server. Try again.', 'error');
+                if (closeBtn) { closeBtn.disabled = false; closeBtn.textContent = 'Close'; }
             }
         }
     </script>
@@ -871,19 +771,11 @@
         let vcPanel = null;         // the one open sub-panel: { tr, el, kind, player, timer }
         let vcToastTimer = null;
 
-        let contentTab = 'videos';
         function switchTab(tab) {
-            const content = ['videos', 'playlists', 'karaoke', 'visuals'];
-            ['events', 'settings', ...content].forEach(t => {
+            ['events', 'videos', 'playlists', 'karaoke', 'visuals'].forEach(t => {
                 document.getElementById('tab-' + t).style.display = tab === t ? 'block' : 'none';
                 document.getElementById('tabbtn-' + t).classList.toggle('active', tab === t);
             });
-            const inContent = content.includes(tab);
-            if (inContent) contentTab = tab;
-            document.getElementById('content-tabs').style.display = inContent ? 'flex' : 'none';
-            fitHome();
-            document.getElementById('tabbtn-content').classList.toggle('active', inContent);
-            document.getElementById('home-tools').style.display = tab === 'events' ? 'flex' : 'none';
             document.getElementById('dashboard').classList.toggle('wide', tab === 'videos');
             if (tab === 'videos' && !vcLoaded) vcLoad();
             if ((tab === 'playlists' || tab === 'karaoke') && !cpLoaded) cpLoad();
