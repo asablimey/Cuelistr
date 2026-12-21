@@ -872,24 +872,54 @@ async function getAllEventsForMaster() {
         return [];
     }
     const summaries = [];
+    const allRequests = [];
+    const allGuests = new Set();
+    // Top 5 by how often a key appears. Songs match on title + artist.
+    const top = (rows, keyOf, labelOf) => {
+        const m = new Map();
+        for (const r of rows) {
+            const k = String(keyOf(r) || '').trim().toLowerCase();
+            if (!k) continue;
+            const e = m.get(k) || { label: labelOf(r), count: 0 };
+            e.count++;
+            m.set(k, e);
+        }
+        return [...m.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+    };
+    const statsFor = (rows) => ({
+        topSongs: top(rows, r => r.title && `${r.title}|${r.artist}`, r => `${r.title} - ${r.artist}`),
+        topArtists: top(rows, r => r.artist, r => r.artist)
+    });
     await Promise.all(slugs.map(async (slug) => {
         try {
             const raw = await redisGet(eventKey(slug));
             if (raw == null) return; // index entry pointing at a deleted event; skip
             const data = JSON.parse(raw);
+            // Guest requests only: songs the DJ added are left out of the stats.
+            const log = (data.requestLog || []).filter(r => r.voterId !== 'admin-added');
+            const guests = new Set(log.map(r => r.voterId).filter(Boolean));
+            for (const r of log) allRequests.push(r);
+            for (const g of guests) allGuests.add(g);
             summaries.push({
                 slug: data.slug || slug,
                 eventName: (data.systemConfigs && data.systemConfigs.eventName) || data.slug || slug,
                 venueName: data.venueName || null,
                 createdAt: typeof data.createdAt === 'number' ? data.createdAt : null,
                 requestsAllowed: !!(data.systemConfigs && data.systemConfigs.requestsAllowed),
-                siteMode: (data.systemConfigs && data.systemConfigs.siteMode === 'basic') ? 'basic' : 'full'
+                siteMode: (data.systemConfigs && data.systemConfigs.siteMode === 'basic') ? 'basic' : 'full',
+                requestCount: log.length,
+                guestCount: guests.size,
+                playedCount: (data.playedHistory || []).length,
+                lastRequestAt: log.reduce((m, r) => Math.max(m, r.requestedAt || 0), 0),
+                recent: log.slice(-8).reverse().map(r => ({ title: r.title, artist: r.artist, username: r.username })),
+                ...statsFor(log)
             });
         } catch (err) {
             console.error(`[EVENTS] Skipping unreadable event "${slug}" in master list:`, err.message);
         }
     }));
     summaries.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); // newest first
+    summaries.totals = { guestCount: allGuests.size, ...statsFor(allRequests) };
     return summaries;
 }
 
