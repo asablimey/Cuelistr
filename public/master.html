@@ -12,6 +12,7 @@
     <link rel="icon" type="image/svg+xml" href="/assets/cuelistr-icon.svg">
     <link rel="apple-touch-icon" href="/assets/icon-512.png">
     <title>Cuelistr Master</title>
+    <link rel="stylesheet" href="/assets/fonts/fonts.css">
 
     <style>
         /* No blue tap/click highlight on buttons (keyboard focus rings are kept for accessibility) */
@@ -333,28 +334,40 @@
         }
 
         .tabs.sub .tab-btn { padding: 6px 14px; font-size: 0.82rem; }
-        #home { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; height: calc(100vh - 230px); min-height: 420px; }
-        .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-        .list-bar { display: flex; gap: 8px; margin-bottom: 10px; }
-        .list-bar input, .list-bar select { background: var(--card-bg); color: white; border: 1px solid #333; border-radius: 8px; padding: 9px 12px; font: inherit; }
+        #dashboard > .tabs:first-child { align-items: center; margin-bottom: 14px; }
+        #home-tools { margin-left: auto; margin-right: 44px; display: flex; gap: 12px; align-items: center; flex: none; }
+        #home-tools .subtitle { margin: 0; }
+        #home { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); gap: 14px; min-height: 440px; }
+        .pane, #side { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel-bg); border: 1px solid #282828; border-radius: 12px; padding: 16px; }
+        .list-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+        .list-bar input, .list-bar select { height: 40px; box-sizing: border-box; background: var(--card-bg); color: white; border: 1px solid #333; border-radius: 8px; padding: 0 12px; font: inherit; font-size: 0.9rem; }
         .list-bar input { flex: 1; min-width: 0; }
-        #events-list { overflow-y: auto; min-height: 0; }
-        .ev-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: white; background: var(--panel-bg); border: 1px solid #282828; border-radius: 8px; padding: 9px 12px; margin-bottom: 6px; cursor: pointer; }
-        .ev-row:hover { border-color: #555; }
-        .ev-row.sel { border-color: var(--spotify-green); background: rgba(29,185,84,0.14); }
+        #events-list { flex: 1; min-height: 0; overflow-y: auto; }
+        .ev-row { display: flex; align-items: center; gap: 12px; width: 100%; height: 108px; box-sizing: border-box; padding: 0 16px; margin-bottom: 8px; text-align: left; font: inherit; color: white; background: var(--card-bg); border: 1px solid #333; border-radius: 8px; cursor: pointer; }
+        .ev-row:hover { border-color: #666; }
+        .ev-row.sel { border-color: var(--spotify-green); box-shadow: inset 4px 0 0 var(--spotify-green); }
         .ev-dot { width: 8px; height: 8px; border-radius: 50%; background: #555; flex: none; }
         .ev-dot.on { background: var(--spotify-green); }
-        .ev-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
-        .ev-name small, .ev-count, .muted { color: #a7a7a7; font-weight: 400; font-size: 0.8rem; }
-        #side { background: var(--panel-bg); border: 1px solid #282828; border-radius: 12px; padding: 20px; overflow-y: auto; display: block; }
-        #side h2 { margin: 0; font-size: 1.3rem; }
-        #side h3 { margin: 22px 0 8px; font-size: 0.95rem; }
-        .nums { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 16px; }
-        .nums b { display: block; font-size: 1.8rem; }
-        .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 24px; }
-        .rank { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #282828; font-size: 0.88rem; }
+        .ev-name { flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.5; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .ev-name small { display: block; overflow: hidden; text-overflow: ellipsis; }
+        .ev-name small, .ev-count, .muted { color: #a7a7a7; font-weight: 400; font-size: 0.82rem; }
+        #side { overflow-y: auto; }
+        #side > * { flex-shrink: 0; }
+        #side h2 { margin: 0; font-size: 1.3rem; line-height: 40px; }
+        #side h3 { margin: 0 0 8px; font-size: 0.95rem; }
         .detail-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-        @media (max-width: 800px) { #home { display: block; height: auto; } #events-list { max-height: 50vh; margin-bottom: 14px; } }
+        .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .nums { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 12px 0 16px; }
+        .nums > div { background: var(--card-bg); border-radius: 8px; padding: 12px 14px; }
+        .nums b { display: block; font-size: 1.6rem; }
+        #side > .cols { flex: 1 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 24px; }
+        .cols > div { display: flex; flex-direction: column; }
+        #side > h3 { margin-top: 20px; }
+        #side .card-actions { margin-top: 14px; }
+        #side a.btn { text-decoration: none; }
+        .rank { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; border-top: 1px solid #282828; font-size: 0.9rem; }
+        .cols .rank { flex: 1; }
+        @media (max-width: 800px) { #home { display: block; } .pane { margin-bottom: 14px; } #events-list { max-height: 50vh; } .nums { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }
     </style>
 <script>
 /* Drag-selecting text inside a field (e.g. an autofilled password) and letting go outside the popup
@@ -391,6 +404,7 @@
             <button class="tab-btn active" id="tabbtn-events" onclick="switchTab('events')">Home</button>
             <button class="tab-btn" id="tabbtn-content" onclick="switchTab(contentTab)">Content</button>
             <button class="tab-btn" id="tabbtn-settings" onclick="switchTab('settings')">Settings</button>
+            <div id="home-tools"><div class="subtitle" id="event-count-label">Loading...</div><button class="refresh-btn" onclick="loadEvents()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg> Refresh</button></div>
         </div>
         <div class="tabs sub" id="content-tabs" style="display:none">
             <button class="tab-btn" id="tabbtn-videos" onclick="switchTab('videos')">Videos</button>
@@ -399,13 +413,6 @@
             <button class="tab-btn" id="tabbtn-visuals" onclick="switchTab('visuals')">Visuals</button>
         </div>
         <div id="tab-events">
-        <div class="header">
-            <div>
-                <h1>Home</h1>
-                <div class="subtitle" id="event-count-label">Loading...</div>
-            </div>
-            <button class="refresh-btn" onclick="loadEvents()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg> Refresh</button>
-        </div>
         <div id="home">
             <section class="pane">
                 <div class="list-bar">
@@ -615,6 +622,7 @@
                 const data = await res.json();
                 const users = data.users || [];
                 panel.style.display = users.length ? 'block' : 'none';
+                fitHome();
                 document.getElementById('tabbtn-settings').textContent = users.length ? `Settings (${users.length})` : 'Settings';
                 document.getElementById('pending-list').innerHTML = users.map(function (u) {
                     const when = u.createdAt ? new Date(u.createdAt).toLocaleString() : '';
@@ -688,7 +696,18 @@
             drawSide();
         }
 
+        // Stretch Home to the bottom of the window, whatever sits above it.
+        function fitHome() {
+            const home = document.getElementById('home');
+            if (!home.offsetParent) return;
+            if (matchMedia('(max-width: 800px)').matches) { home.style.height = ''; return; }
+            const gap = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+            home.style.height = (innerHeight - home.getBoundingClientRect().top - scrollY - gap) + 'px';
+        }
+        addEventListener('resize', fitHome);
+
         function drawList() {
+            fitHome();
             const q = document.getElementById('ev-search').value.trim().toLowerCase();
             const name = e => String(e.eventName || e.slug);
             const sorts = {
@@ -705,8 +724,8 @@
             document.getElementById('events-list').innerHTML = rows.map(e => `
                 <button class="ev-row${e.slug === selectedSlug ? ' sel' : ''}" aria-pressed="${e.slug === selectedSlug}" onclick="selectEvent('${escapeHtml(e.slug)}')">
                     <span class="ev-dot${e.requestsAllowed ? ' on' : ''}" title="${e.requestsAllowed ? 'Requests open' : 'Requests off'}"></span>
-                    <span class="ev-name">${escapeHtml(name(e))} <small>${escapeHtml(e.venueName || '')}</small></span>
-                    <span class="ev-count">${e.requestCount} req</span>
+                    <span class="ev-name">${escapeHtml(name(e))} <small>${escapeHtml(e.venueName || '/e/' + e.slug)}</small><small>${e.requestsAllowed ? 'Requests open' : 'Requests off'}</small></span>
+                    <span class="ev-count">${e.requestCount} requests</span>
                 </button>`).join('') || `<div class="empty-state">${masterEvents.length ? 'No events match that search.' : 'No events exist right now.'}</div>`;
         }
 
@@ -862,7 +881,9 @@
             const inContent = content.includes(tab);
             if (inContent) contentTab = tab;
             document.getElementById('content-tabs').style.display = inContent ? 'flex' : 'none';
+            fitHome();
             document.getElementById('tabbtn-content').classList.toggle('active', inContent);
+            document.getElementById('home-tools').style.display = tab === 'events' ? 'flex' : 'none';
             document.getElementById('dashboard').classList.toggle('wide', tab === 'videos');
             if (tab === 'videos' && !vcLoaded) vcLoad();
             if ((tab === 'playlists' || tab === 'karaoke') && !cpLoaded) cpLoad();
