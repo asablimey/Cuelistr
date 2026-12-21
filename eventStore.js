@@ -880,7 +880,8 @@ async function getAllEventsForMaster() {
         for (const r of rows) {
             const k = String(keyOf(r) || '').trim().toLowerCase();
             if (!k) continue;
-            const e = m.get(k) || { label: labelOf(r), count: 0 };
+            const e = m.get(k) || { label: labelOf(r), count: 0, artwork: r.artwork || null };
+            if (!e.artwork && r.artwork) e.artwork = r.artwork;
             e.count++;
             m.set(k, e);
         }
@@ -911,7 +912,9 @@ async function getAllEventsForMaster() {
                 guestCount: guests.size,
                 playedCount: (data.playedHistory || []).length,
                 lastRequestAt: log.reduce((m, r) => Math.max(m, r.requestedAt || 0), 0),
-                recent: log.slice(-8).reverse().map(r => ({ title: r.title, artist: r.artist, username: r.username })),
+                recent: log.slice(-8).reverse().map(r => ({ title: r.title, artist: r.artist, username: r.username, artwork: r.artwork || null })),
+                latitude: typeof data.venueLatitude === 'number' ? data.venueLatitude : null,
+                longitude: typeof data.venueLongitude === 'number' ? data.venueLongitude : null,
                 ...statsFor(log)
             });
         } catch (err) {
