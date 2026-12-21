@@ -880,7 +880,7 @@ async function getAllEventsForMaster() {
         for (const r of rows) {
             const k = String(keyOf(r) || '').trim().toLowerCase();
             if (!k) continue;
-            const e = m.get(k) || { label: labelOf(r), count: 0, artwork: r.artwork || null };
+            const e = m.get(k) || { label: labelOf(r), count: 0, artwork: r.artwork || null, title: r.title || '', artist: r.artist || '' };
             if (!e.artwork && r.artwork) e.artwork = r.artwork;
             e.count++;
             m.set(k, e);
