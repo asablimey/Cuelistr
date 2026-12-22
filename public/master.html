@@ -426,7 +426,7 @@
         .tb-msg.active { background: #fff; color: #000; border-color: #fff; }
         .msg-dot { display: none; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--spotify-green); border: 2px solid var(--panel-bg); }
         .msg-dot.on { display: block; }
-        @media (max-width: 560px) { .tb-tag, .tb-msg .lbl { display: none; } .tb-brand { margin-right: 6px; } .tb-link { padding: 0 10px; } .tb-link.active::after { left: 10px; right: 10px; } .tb-msg { padding: 0 11px; } }
+        @media (max-width: 560px) { .tb-tag, .tb-msg .lbl { display: none; } .tb-msg { padding: 0 11px; } }
 
         .seg { display: inline-flex; gap: 2px; padding: 3px; background: #202020; border: 1px solid #2c2c2c; border-radius: 10px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
         .seg::-webkit-scrollbar { display: none; }
@@ -496,11 +496,16 @@
         .md-meta a { color: var(--spotify-green); cursor: pointer; text-decoration: none; }
         .md-body { background: #202020; border-radius: 10px; padding: 14px; font-size: 0.92rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
         .md-reply { margin-top: 10px; padding: 12px 14px; border-left: 3px solid var(--spotify-green); background: #1b241e; border-radius: 0 10px 10px 0; font-size: 0.88rem; white-space: pre-wrap; }
+        .md-reply.user { border-left-color: #777; background: #222; }
         .md-reply small { display: block; color: #9a9a9a; margin-bottom: 4px; }
         .md-card label.fl { display: block; margin: 16px 0 6px; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #9a9a9a; }
         .md-card textarea, .md-card input.fi { width: 100%; background: var(--card-bg); border: 1px solid #333; color: #fff; border-radius: 8px; padding: 10px 12px; font: inherit; font-size: 16px; outline: none; }
         .md-card textarea { height: 120px; resize: none; overflow-y: auto; display: block; }
         .md-card textarea:focus, .md-card input.fi:focus { border-color: #666; }
+        .md-compose { flex: none; padding: 12px 22px 0; border-top: 1px solid #2a2a2a; }
+        .md-compose label.fl { margin: 0 0 6px; }
+        .md-compose textarea { height: 96px; }
+        .md-compose + .md-actions { border-top: 0; padding-top: 12px; }
         .md-actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 22px 18px; border-top: 1px solid #2a2a2a; }
         .md-actions .btn { height: 40px; padding: 0 16px; }
         .md-actions .grow { margin-left: auto; }
@@ -509,6 +514,45 @@
         .btn:disabled { opacity: 0.45; cursor: default; }
         .btn-go { background: var(--spotify-green); color: #000; border: 0; }
         .btn-go:disabled { opacity: 0.5; cursor: default; }
+
+        /* ---- Phones ---- */
+        .home-mseg, .bk-m { display: none; }
+        .tb-link { white-space: nowrap; }
+        @media (max-width: 820px) {
+            .home-mseg { display: flex; width: 100%; height: 42px; margin-bottom: 12px; }
+            .home-mseg .seg-btn { flex: 1; }
+            .home-grid { height: calc(100% - 54px); grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+            #tab-home[data-view="list"] .home-right, #tab-home[data-view="overview"] .home-left, #tab-home[data-view="detail"] .home-left { display: none; }
+            #tab-home[data-view="detail"] .home-mseg { display: none; }
+            #tab-home[data-view="detail"] .home-grid { height: 100%; }
+            .bk-d { display: none; } .bk-m { display: inline; }
+            .home-right { padding: 16px; }
+        }
+        @media (max-width: 560px) {
+            .topbar { padding: 0 8px 0 14px; gap: 4px; }
+            .tb-name { display: none; }
+            .tb-brand { margin-right: 8px; }
+            .tb-link { padding: 0 10px; font-size: 0.88rem; }
+            .tb-link.active::after { left: 10px; right: 10px; }
+            .dt-head { flex-direction: column-reverse; gap: 12px; }
+            .dt-head .btn { align-self: flex-start; }
+            .dt-title h2 { font-size: 1.35rem; }
+            .dt-actions .btn { flex: 1 1 calc(50% - 4px); padding: 0 8px; }
+            .dt-actions .btn-danger { margin-left: 0; }
+            .md-back { padding: 8px; }
+            .md-card { width: calc(100vw - 16px); height: calc(100vh - 16px); height: calc(100dvh - 16px); border-radius: 12px; }
+            .md-top { padding: 16px 16px 0; } .md-top h3 { font-size: 1.05rem; }
+            .md-scroll { padding: 0 16px 12px; }
+            .md-compose { padding: 10px 16px 0; } .md-compose textarea { height: 76px; }
+            .md-actions { padding: 12px 16px 16px; }
+            .md-actions .btn { flex: 1 1 auto; padding: 0 10px; }
+            .md-actions .grow { margin-left: 0; }
+            .md-meta { grid-template-columns: 76px 1fr; }
+            .drawer { top: 8px; right: 8px; bottom: 8px; max-width: calc(100vw - 16px); }
+            .set-row { align-items: flex-start; }
+            .set-in { width: 96px; }
+            .wrap-col { padding-bottom: 24px; }
+        }
     </style>
 <script>
 /* Drag-selecting text inside a field (e.g. an autofilled password) and letting go outside the popup
@@ -542,7 +586,7 @@
 
     <div id="dashboard">
         <header class="topbar">
-            <div class="tb-brand"><span class="tb-logo"></span>Cuelistr<span class="tb-tag">Master</span></div>
+            <div class="tb-brand"><span class="tb-logo"></span><span class="tb-name">Cuelistr</span><span class="tb-tag">Master</span></div>
             <nav class="tb-nav" aria-label="Sections">
                 <button type="button" class="tb-link active" id="tabbtn-home" onclick="switchTab('home')">Home</button>
                 <button type="button" class="tb-link" id="tabbtn-content" onclick="switchTab('content')">Content</button>
@@ -554,7 +598,11 @@
             </button>
         </header>
 
-        <div id="tab-home">
+        <div id="tab-home" data-view="list">
+            <div class="seg home-mseg" role="tablist">
+                <button type="button" class="seg-btn active" data-m="list" onclick="setMobTab('list')">Events</button>
+                <button type="button" class="seg-btn" data-m="overview" onclick="setMobTab('overview')">Overview</button>
+            </div>
             <div class="home-grid">
                 <div class="home-left">
                     <div class="hl-controls">
@@ -875,7 +923,7 @@
             if (totals) masterTotals = totals;
             if (homeSel && !list.some(e => e.slug === homeSel)) homeSel = null;
             if (typeof vcFillEventSelect === 'function') vcFillEventSelect();
-            renderHome();
+            renderHome(); applyHomeView();
             geoLookup(list);
         }
         function renderHome() { renderList(); renderRight(); }
@@ -957,10 +1005,20 @@
             ).join('') : '<div class="hl-empty">' + (n ? 'No events match your search.' : 'No events exist right now.') + '</div>';
         }
 
+        let mobTab = 'list', listScroll = 0;
+        function applyHomeView() {
+            const tab = document.getElementById('tab-home'), list = document.getElementById('events-list');
+            const next = homeSel ? 'detail' : mobTab;
+            if (tab.dataset.view === 'list' && next !== 'list') listScroll = list.scrollTop;
+            tab.dataset.view = next;
+            if (next === 'list') list.scrollTop = listScroll;
+            document.querySelectorAll('.home-mseg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.m === mobTab));
+        }
+        function setMobTab(t) { mobTab = t; applyHomeView(); }
         function selectEvent(slug) {
             homeSel = (homeSel === slug) ? null : slug;
             document.querySelectorAll('.ev-row').forEach(r => r.classList.toggle('sel', r.dataset.slug === homeSel));
-            renderRight();
+            renderRight(); applyHomeView();
             document.getElementById('home-right').scrollTop = 0;
         }
 
@@ -1004,7 +1062,7 @@
                 '<div class="dt-title"><h2>' + escapeHtml(ev.eventName || ev.slug) + '</h2><span class="badge ' + (ev.requestsAllowed ? 'open' : 'closed') + '">' + (ev.requestsAllowed ? 'Requests open' : 'Requests off') + '</span></div>' +
                 '<div class="dt-venue" id="dt-venue">' + venueLine(ev) + '</div>' +
                 '<div class="dt-sub"><code>/e/' + slug + '</code>' + (ev.hostUsername ? '<span>Host: ' + escapeHtml(ev.hostUsername) + '</span>' : '') + '<span>Created ' + escapeHtml(formatDate(ev.createdAt)) + '</span></div></div>' +
-                '<button type="button" class="btn btn-admin" onclick="selectEvent(\'' + slug + '\')">&larr; Overview</button></div>' +
+                '<button type="button" class="btn btn-admin" onclick="selectEvent(\'' + slug + '\')"><span class="bk-d">&larr; Overview</span><span class="bk-m">&larr; Back</span></button></div>' +
                 '<div class="dt-actions" data-slug="' + slug + '">' +
                 '<a class="btn btn-admin" href="/e/' + slug + '/admin" target="_blank" rel="noopener">Open Admin</a>' +
                 '<button type="button" class="btn btn-admin" ' + (ev.hostUsername ? '' : 'disabled title="This event has no host account"') + ' onclick="openContactHost(this.parentNode.dataset.slug)">Contact host</button>' +
@@ -1030,10 +1088,20 @@
             const d = Math.floor(h / 24); if (d < 30) return d + 'd ago';
             return new Date(ms).toLocaleDateString();
         }
+        function threadOf(it) {
+            const rest = (it.replies || []).map(r => ({ who: 'owner', at: r.at, text: r.text }))
+                .concat((it.followups || []).map(r => ({ who: 'user', at: r.at, text: r.text })))
+                .sort((a, b) => a.at - b.at);
+            return [{ who: 'user', at: it.createdAt, text: it.message || '' }].concat(rest);
+        }
         function allMsgs() {
-            const acct = pendingUsers.map(u => ({ kind: 'account', id: 'acct:' + u.username, status: 'new', createdAt: u.createdAt || 0, title: 'New account request', from: u.username, preview: u.username + (u.email ? ' · ' + u.email : ''), user: u }));
-            const inbox = inboxItems.map(i => ({ kind: i.type === 'report' ? 'report' : 'support', id: i.id, status: i.status, createdAt: i.createdAt, title: i.subject || '(no subject)', from: (i.from && (i.from.name || i.from.email)) || 'Unknown', preview: (i.from && (i.from.name || i.from.email) ? (i.from.name || i.from.email) + ' · ' : '') + String(i.message || '').replace(/\s+/g, ' '), raw: i }));
-            return acct.concat(inbox).sort((a, b) => b.createdAt - a.createdAt);
+            const acct = pendingUsers.map(u => ({ kind: 'account', id: 'acct:' + u.username, status: 'new', createdAt: u.createdAt || 0, lastAt: u.createdAt || 0, title: 'New account request', from: u.username, preview: u.username + (u.email ? ' · ' + u.email : ''), user: u }));
+            const inbox = inboxItems.map(i => {
+                const th = threadOf(i), last = th[th.length - 1], who = (i.from && (i.from.name || i.from.email)) || '';
+                const lead = last.who === 'owner' ? 'You: ' : (th.length > 1 && who ? who + ': ' : (who ? who + ' · ' : ''));
+                return { kind: i.type === 'report' ? 'report' : 'support', id: i.id, status: i.status, createdAt: i.createdAt, lastAt: last.at, title: i.subject || '(no subject)', from: who || 'Unknown', preview: lead + String(last.text || '').replace(/\s+/g, ' '), raw: i };
+            });
+            return acct.concat(inbox).sort((a, b) => b.lastAt - a.lastAt);
         }
         async function loadInbox() {
             try {
@@ -1081,7 +1149,7 @@
             const labels = { account: 'Account', support: 'Support', report: 'Report' };
             document.getElementById('msg-list').innerHTML = list.length ? list.map(m =>
                 '<button type="button" class="msg-row' + (m.status === 'new' ? ' unread' : '') + (m.status === 'resolved' ? ' done' : '') + '" data-id="' + escapeHtml(m.id) + '" onclick="openMsg(this.dataset.id)">' +
-                '<span class="msg-top"><span class="msg-pip"></span><span class="kind ' + m.kind + '">' + labels[m.kind] + '</span><span class="msg-time">' + (m.status === 'resolved' ? 'Resolved' : escapeHtml(timeAgo(m.createdAt))) + '</span></span>' +
+                '<span class="msg-top"><span class="msg-pip"></span><span class="kind ' + m.kind + '">' + labels[m.kind] + '</span><span class="msg-time">' + (m.status === 'resolved' ? 'Resolved' : escapeHtml(timeAgo(m.lastAt))) + '</span></span>' +
                 '<span class="msg-t">' + escapeHtml(m.title) + '</span><span class="msg-p">' + escapeHtml(m.preview) + '</span></button>'
             ).join('') : '<div class="msg-empty">' + (all.length ? 'Nothing in this view.' : 'New account requests, support messages and reports will show up here.') + '</div>';
         }
@@ -1092,8 +1160,10 @@
             card.innerHTML = html;
             const top = card.querySelector('.md-top'), act = card.querySelector('.md-actions');
             const scroll = document.createElement('div'); scroll.className = 'md-scroll';
-            Array.from(card.children).forEach(c => { if (c !== top && c !== act) scroll.appendChild(c); });
-            card.insertBefore(scroll, act);
+            const compose = card.querySelector('.md-compose');
+            Array.from(card.children).forEach(c => { if (c !== top && c !== act && c !== compose) scroll.appendChild(c); });
+            card.insertBefore(scroll, compose || act);
+            if (compose && scroll.querySelector('.md-reply')) scroll.scrollTop = scroll.scrollHeight;
             document.getElementById('md-back').classList.add('show');
         }
         function closeModal() {
@@ -1143,13 +1213,14 @@
                 msgRefresh();
             }
             const canReply = !!(it.from && it.from.email);
-            const replies = (it.replies || []).map(r => '<div class="md-reply"><small>You replied · ' + escapeHtml(fullTime(r.at)) + '</small>' + escapeHtml(r.text) + '</div>').join('');
+            const th = threadOf(it), personName = (it.from && (it.from.name || it.from.email)) || 'They';
+            const replies = th.slice(1).map(r => '<div class="md-reply' + (r.who === 'user' ? ' user' : '') + '"><small>' + (r.who === 'owner' ? 'You replied' : escapeHtml(personName) + ' replied') + ' · ' + escapeHtml(fullTime(r.at)) + '</small>' + escapeHtml(r.text) + '</div>').join('');
             openModal(mdHead(m.kind, m.kind === 'report' ? 'Report' : 'Support', it.subject || '(no subject)') +
                 '<dl class="md-meta">' + mdRow('From', escapeHtml((it.from && it.from.name) || '')) + mdRow('Email', escapeHtml((it.from && it.from.email) || '')) +
                 mdRow('Topic', escapeHtml(it.topic || '')) + mdRow('Event', eventLink(it.eventSlug)) + mdRow('Account', escapeHtml(it.account || '')) +
                 mdRow('Sent from', escapeHtml(it.source || '')) + mdRow('Received', escapeHtml(fullTime(it.createdAt))) + '</dl>' +
                 '<div class="md-body">' + escapeHtml(it.message || '(no message)') + '</div>' + replies +
-                (canReply ? '<label class="fl" for="md-reply-text">Reply by email</label><textarea id="md-reply-text" placeholder="Write a reply to ' + escapeHtml(it.from.name || it.from.email) + '"></textarea>' : '<div class="set-note" style="margin-top:14px">No email address was given, so this can\'t be replied to.</div>') +
+                (canReply ? '<div class="md-compose"><label class="fl" for="md-reply-text">Reply by email</label><textarea id="md-reply-text" placeholder="Write a reply to ' + escapeHtml(it.from.name || it.from.email) + '"></textarea></div>' : '<div class="set-note" style="margin-top:14px">No email address was given, so this can\'t be replied to.</div>') +
                 '<div class="md-actions" data-id="' + escapeHtml(id) + '">' +
                 (canReply ? '<button type="button" class="btn btn-go" id="md-send" onclick="msgReply(this.parentNode.dataset.id)">Send reply</button>' : '') +
                 '<button type="button" class="btn btn-admin" onclick="msgStatus(this.parentNode.dataset.id, \'' + (it.status === 'resolved' ? 'read' : 'resolved') + '\')">' + (it.status === 'resolved' ? 'Reopen' : 'Mark resolved') + '</button>' +
