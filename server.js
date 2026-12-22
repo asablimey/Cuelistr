@@ -4079,6 +4079,57 @@ app.post('/api/support', supportLimiter, async (req, res) => {
     res.json({ success: true });
 });
 
+// ---- Support threads: the link in a reply email opens this page so the answer lands in the master Messages stream ----
+const threadReadLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Please try again later.' } });
+function threadView(it) {
+    const rest = (it.replies || []).map(r => ({ who: 'owner', at: r.at, text: r.text }))
+        .concat((it.followups || []).map(r => ({ who: 'user', at: r.at, text: r.text })))
+        .sort((a, b) => a.at - b.at);
+    const msgs = [{ who: 'user', at: it.createdAt, text: it.message || '' }].concat(rest);
+    return { subject: it.subject || '', messages: msgs, resolved: it.status === 'resolved' };
+}
+async function inboxByToken(token) {
+    if (!/^[a-f0-9]{48}$/.test(String(token || ''))) return null;
+    const list = await inboxRead();
+    return list.find(x => x.token === token) || null;
+}
+app.get('/api/support/thread/:token', threadReadLimiter, async (req, res) => {
+    try { const it = await inboxByToken(req.params.token); if (!it) return res.status(404).json({ error: 'This conversation was not found.' }); res.json(threadView(it)); }
+    catch (e) { res.status(500).json({ error: 'Could not load this conversation.' }); }
+});
+app.post('/api/support/thread/:token/reply', supportLimiter, async (req, res) => {
+    const text = String((req.body && req.body.text) || '').replace(/\r\n/g, '\n').trim().slice(0, 4000);
+    if (text.length < 2) return res.status(400).json({ error: 'Write a message first.' });
+    try {
+        if (!(await inboxByToken(req.params.token))) return res.status(404).json({ error: 'This conversation was not found.' });
+        const item = await inboxLock(async () => {
+            const list = await inboxRead(); const x = list.find(y => y.token === req.params.token);
+            if (!x) return null;
+            x.followups = (x.followups || []).concat([{ at: Date.now(), text }]).slice(-50);
+            x.status = 'new';   // shows up as unread again, even if it was resolved
+            await inboxWrite(list); return x;
+        });
+        if (!item) return res.status(404).json({ error: 'This conversation was not found.' });
+        if (OWNER_EMAIL && (await getSettings()).emailOnSupport) {
+            const who = (item.from && (item.from.name || item.from.email)) || 'Someone';
+            const html = emailShell(`<h2 style="margin:0 0 12px">New reply on a support message</h2><p style="margin:0 0 4px"><b>From:</b> ${escEmail(who)}</p><p style="margin:0 0 12px"><b>Subject:</b> ${escEmail(item.subject || '')}</p><div style="white-space:pre-wrap;background:#f4f4f4;border-radius:8px;padding:12px 14px;line-height:1.5">${escEmail(text).replace(/\n/g, '<br>')}</div>${emailButton(siteOrigin(req) + '/master', 'Open Messages')}`);
+            sendBrevoEmail(OWNER_EMAIL, `Cuelistr support: new reply from ${who}`, html, `${who} replied to "${item.subject || ''}":\n\n${text}`).catch(() => {});
+        }
+        res.json(threadView(item));
+    } catch (e) { res.status(500).json({ error: 'Could not send your message right now.' }); }
+});
+const THREAD_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Your message to Cuelistr</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#121212;color:#fff;font:16px/1.5 -apple-system,Segoe UI,Arial,sans-serif}main{max-width:620px;margin:0 auto;padding:24px 16px 48px}h1{font-size:1.25rem;margin:0 0 4px}.sub{color:#9a9a9a;font-size:.85rem;margin-bottom:20px}.b{padding:12px 14px;border-radius:12px;margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;background:#202020}.b small{display:block;color:#9a9a9a;margin-bottom:4px;font-size:.78rem}.b.o{background:#1b241e;border-left:3px solid #1DB954}textarea{width:100%;height:120px;resize:none;background:#202020;border:1px solid #333;border-radius:10px;color:#fff;padding:12px;font:inherit;outline:none}textarea:focus{border-color:#666}button{margin-top:10px;height:44px;padding:0 22px;border:0;border-radius:99px;background:#1DB954;color:#000;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.5}#m{margin-top:10px;font-size:.9rem;color:#9a9a9a}</style></head>
+<body><main><h1 id="t">Your message to Cuelistr</h1><div class="sub">Reply below and it goes straight to the Cuelistr team.</div><div id="th"></div><textarea id="x" placeholder="Write your reply" maxlength="4000"></textarea><button id="s">Send reply</button><div id="m"></div></main>
+<script>
+var tok=location.pathname.split('/').pop(),th=document.getElementById('th'),m=document.getElementById('m');
+function show(d){document.getElementById('t').textContent=d.subject||'Your message to Cuelistr';th.innerHTML='';d.messages.forEach(function(e){var b=document.createElement('div');b.className='b'+(e.who==='owner'?' o':'');var s=document.createElement('small');s.textContent=(e.who==='owner'?'Cuelistr':'You')+' \\u00b7 '+new Date(e.at).toLocaleString();b.appendChild(s);b.appendChild(document.createTextNode(e.text));th.appendChild(b)})}
+fetch('/api/support/thread/'+tok).then(function(r){return r.json().then(function(d){if(!r.ok)throw d;show(d)})}).catch(function(e){m.textContent=(e&&e.error)||'Could not load this conversation.';document.getElementById('x').style.display='none';document.getElementById('s').style.display='none'});
+document.getElementById('s').onclick=function(){var x=document.getElementById('x'),b=this,t=x.value.trim();if(t.length<2){x.focus();return}b.disabled=true;m.textContent='';
+fetch('/api/support/thread/'+tok+'/reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).then(function(r){return r.json().then(function(d){if(!r.ok)throw d;x.value='';show(d);m.textContent='Sent. We will reply by email.'})}).catch(function(e){m.textContent=(e&&e.error)||'Could not send right now.'}).then(function(){b.disabled=false})};
+</script></body></html>`;
+app.get('/support/thread/:token', (req, res) => { res.set('Cache-Control', 'no-store'); res.type('html').send(THREAD_PAGE); });
+
 // Reports about an event (e.g. from a guest page). Stored in the master inbox only.
 app.post('/api/report', supportLimiter, async (req, res) => {
     const b = req.body || {};
@@ -4609,13 +4660,19 @@ inboxApi.post('/:id/reply', async (req, res) => {
     const text = String((req.body && req.body.text) || '').trim().slice(0, 4000);
     if (text.length < 2) return res.status(400).json({ error: 'Write a reply first.' });
     try {
-        const list = await inboxRead(); const it = list.find(x => x.id === req.params.id);
-        if (!it) return res.status(404).json({ error: 'Message not found.' });
-        const to = it.from && it.from.email;
-        if (!to) return res.status(400).json({ error: 'This message has no email address to reply to.' });
-        const subject = 'Re: ' + (it.subject || 'Your message to Cuelistr');
-        const html = emailShell(`<div style="white-space:pre-wrap;line-height:1.5">${escEmail(text).replace(/\n/g, '<br>')}</div><p style="color:#666;font-size:13px;margin-top:20px">In reply to: ${escEmail(it.subject || '')}</p>`);
-        const sent = await sendBrevoEmail(to, subject, html, text, OWNER_EMAIL || undefined);
+        // Every thread gets a private link, so the person's answer comes back into the Messages stream.
+        const found = await inboxLock(async () => {
+            const list = await inboxRead(); const it = list.find(x => x.id === req.params.id);
+            if (!it) return null;
+            if (!it.token) { it.token = crypto.randomBytes(24).toString('hex'); await inboxWrite(list); }
+            return { to: it.from && it.from.email, subject: it.subject, token: it.token };
+        });
+        if (!found) return res.status(404).json({ error: 'Message not found.' });
+        if (!found.to) return res.status(400).json({ error: 'This message has no email address to reply to.' });
+        const link = `${siteOrigin(req)}/support/thread/${found.token}`;
+        const subject = 'Re: ' + (found.subject || 'Your message to Cuelistr');
+        const html = emailShell(`<div style="white-space:pre-wrap;line-height:1.5">${escEmail(text).replace(/\n/g, '<br>')}</div>${emailButton(link, 'Reply to this message')}<p style="color:#666;font-size:13px">In reply to: ${escEmail(found.subject || '')}</p>`);
+        const sent = await sendBrevoEmail(found.to, subject, html, `${text}\n\nReply here: ${link}`, OWNER_EMAIL || undefined);
         if (!sent) return res.status(502).json({ error: 'The email could not be sent right now.' });
         const item = await inboxLock(async () => {
             const cur = await inboxRead(); const x = cur.find(y => y.id === req.params.id);
