@@ -341,7 +341,7 @@
         .tabs.subnav { margin-bottom: 16px; }
         .tabs.subnav .tab-btn { padding: 6px 14px; font-size: 0.82rem; }
         #dashboard.is-home { display: flex !important; flex-direction: column; height: calc(100vh - 2 * var(--page-pad, 25px)); height: calc(100dvh - 2 * var(--page-pad, 25px)); }
-        #dashboard.is-home > .tabs { flex: none; }
+        #dashboard.is-home > .topbar { flex: none; }
         #dashboard.is-home > #tab-home { flex: 1 1 auto; min-height: 0; }
         .home-grid { height: 100%; display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; }
         .home-left, .home-right { min-height: 0; min-width: 0; background: var(--panel-bg); border: 1px solid #282828; border-radius: 12px; }
@@ -410,6 +410,105 @@
             .home-grid { grid-template-columns: 1fr; grid-template-rows: minmax(0, 40%) minmax(0, 1fr); gap: 12px; }
             .home-right { padding: 16px; }
         }
+
+        /* ================= Top bar, messages, settings ================= */
+        .topbar { position: sticky; top: 0; z-index: 300; display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 9px 0 18px; margin-bottom: 16px; background: var(--panel-bg); border: 1px solid #282828; border-radius: 12px; box-shadow: 0 -12px 0 var(--spotify-black); }
+        .tb-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.02rem; letter-spacing: -0.01em; margin-right: 18px; white-space: nowrap; }
+        .tb-logo { width: 16px; height: 16px; border-radius: 5px; background: var(--spotify-green); }
+        .tb-tag { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9a9a9a; border: 1px solid #333; border-radius: 5px; padding: 2px 6px; }
+        .tb-nav { display: flex; align-items: stretch; align-self: stretch; }
+        .tb-link { position: relative; background: none; border: 0; color: #9a9a9a; font: inherit; font-weight: 600; font-size: 0.92rem; padding: 0 16px; cursor: pointer; }
+        .tb-link:hover { color: #fff; }
+        .tb-link.active { color: #fff; }
+        .tb-link.active::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--spotify-green); }
+        .tb-msg { position: relative; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; background: var(--card-bg); color: #fff; border: 1px solid #333; border-radius: 8px; font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+        .tb-msg:hover { border-color: #555; }
+        .tb-msg.active { background: #fff; color: #000; border-color: #fff; }
+        .msg-dot { display: none; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--spotify-green); border: 2px solid var(--panel-bg); }
+        .msg-dot.on { display: block; }
+        @media (max-width: 560px) { .tb-tag, .tb-msg .lbl { display: none; } .tb-brand { margin-right: 6px; } .tb-link { padding: 0 10px; } .tb-link.active::after { left: 10px; right: 10px; } .tb-msg { padding: 0 11px; } }
+
+        .seg { display: inline-flex; gap: 2px; padding: 3px; background: #202020; border: 1px solid #2c2c2c; border-radius: 10px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+        .seg::-webkit-scrollbar { display: none; }
+        .seg-btn { flex: none; background: none; border: 0; color: #9a9a9a; font: inherit; font-weight: 600; font-size: 0.84rem; padding: 7px 14px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+        .seg-btn:hover { color: #fff; }
+        .seg-btn.active { background: #fff; color: #000; }
+        .seg.subnav { margin-bottom: 16px; }
+
+        .wrap-col { max-width: 860px; margin: 0 auto; padding-bottom: 32px; }
+        .dr-back { position: fixed; inset: 0; z-index: 1500; background: rgba(0,0,0,0.4); opacity: 0; visibility: hidden; transition: opacity .18s, visibility .18s; }
+        .dr-back.open { opacity: 1; visibility: visible; }
+        .drawer { position: fixed; z-index: 1600; top: 12px; right: 12px; bottom: 12px; width: 360px; max-width: calc(100vw - 24px); display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 0; background: var(--panel-bg); border: 1px solid #2e2e2e; border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.55); transform: translateX(calc(100% + 24px)); visibility: hidden; transition: transform .2s ease, visibility .2s; }
+        .drawer.open { transform: none; visibility: visible; }
+        .dr-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+        .dr-head h2 { margin: 0; font-size: 1.2rem; }
+        .dr-sub { margin-top: 2px; color: #9a9a9a; font-size: 0.8rem; }
+        .drawer .seg { flex: none; align-self: stretch; }
+        .drawer .seg-btn { flex: 1 1 auto; padding: 7px 8px; font-size: 0.8rem; }
+        .msg-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -16px; border-top: 1px solid #262626; scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; }
+        .msg-row { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 100%; padding: 12px 16px; background: none; border: 0; border-bottom: 1px solid #262626; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+        .msg-row:hover { background: #1f1f1f; }
+        .msg-row.done { opacity: 0.55; }
+        .msg-top { display: flex; align-items: center; gap: 8px; }
+        .msg-pip { flex: none; width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+        .msg-row.unread .msg-pip { background: var(--spotify-green); }
+        .msg-t, .msg-p { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .msg-t { font-weight: 600; font-size: 0.93rem; }
+        .msg-row:not(.unread) .msg-t { font-weight: 500; }
+        .msg-p { font-size: 0.8rem; color: #9a9a9a; }
+        .msg-time { margin-left: auto; color: #9a9a9a; font-size: 0.75rem; }
+        .kind { flex: none; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; background: #262626; color: #cfcfcf; }
+        .kind.account { background: rgba(29,185,84,0.16); color: #4be07f; }
+        .kind.report { background: rgba(233,20,41,0.16); color: #ff7a86; }
+        .msg-empty { padding: 40px 20px; text-align: center; color: #9a9a9a; font-size: 0.9rem; }
+
+        .set-card { margin-top: 16px; background: var(--panel-bg); border: 1px solid #282828; border-radius: 12px; padding: 4px 20px 8px; }
+        .set-card h3 { margin: 0; padding: 16px 0 6px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #9a9a9a; }
+        .set-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 0; border-top: 1px solid #262626; }
+        .set-card h3 + .set-row { border-top: 0; }
+        .set-txt { min-width: 0; }
+        .set-txt b { display: block; font-size: 0.95rem; }
+        .set-txt span { display: block; margin-top: 3px; color: #9a9a9a; font-size: 0.82rem; line-height: 1.4; }
+        .set-in { flex: none; height: 38px; width: 110px; background: var(--card-bg); border: 1px solid #333; color: #fff; border-radius: 8px; padding: 0 10px; font-size: 16px; outline: none; }
+        .set-in:focus { border-color: #666; }
+        .set-p { margin: 4px 0 14px; color: #b3b3b3; font-size: 0.88rem; line-height: 1.5; }
+        .set-p code, .set-note code { background: var(--card-bg); padding: 1px 5px; border-radius: 4px; }
+        .set-note { margin: 4px 0 14px; padding: 10px 12px; border-radius: 8px; background: rgba(233,160,20,0.12); color: #e9b949; font-size: 0.82rem; }
+        .set-card .account-recovery-row { margin-bottom: 16px; }
+        .sw { flex: none; position: relative; width: 44px; height: 26px; display: inline-block; }
+        .sw input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+        .sw span { position: absolute; inset: 0; border-radius: 13px; background: #3a3a3a; transition: background .15s; }
+        .sw span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+        .sw input:checked + span { background: var(--spotify-green); }
+        .sw input:checked + span::after { transform: translateX(18px); }
+        .sw input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+
+        .md-back { display: none; position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,0.65); align-items: center; justify-content: center; padding: 16px; }
+        .md-back.show { display: flex; }
+        .md-card { display: flex; flex-direction: column; overflow: hidden; width: min(580px, calc(100vw - 32px)); height: min(660px, calc(100vh - 32px)); height: min(660px, calc(100dvh - 32px)); background: var(--panel-bg); border: 1px solid #333; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+        .md-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 22px 18px; scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; }
+        .md-top { flex: none; padding: 22px 22px 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+        .md-top h3 { margin: 6px 0 0; font-size: 1.15rem; line-height: 1.3; }
+        .md-x { flex: none; width: 32px; height: 32px; border-radius: 8px; border: 1px solid #333; background: var(--card-bg); color: #fff; font-size: 1.1rem; cursor: pointer; }
+        .md-meta { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin: 16px 0; font-size: 0.86rem; }
+        .md-meta dt { color: #9a9a9a; }
+        .md-meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+        .md-meta a { color: var(--spotify-green); cursor: pointer; text-decoration: none; }
+        .md-body { background: #202020; border-radius: 10px; padding: 14px; font-size: 0.92rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .md-reply { margin-top: 10px; padding: 12px 14px; border-left: 3px solid var(--spotify-green); background: #1b241e; border-radius: 0 10px 10px 0; font-size: 0.88rem; white-space: pre-wrap; }
+        .md-reply small { display: block; color: #9a9a9a; margin-bottom: 4px; }
+        .md-card label.fl { display: block; margin: 16px 0 6px; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #9a9a9a; }
+        .md-card textarea, .md-card input.fi { width: 100%; background: var(--card-bg); border: 1px solid #333; color: #fff; border-radius: 8px; padding: 10px 12px; font: inherit; font-size: 16px; outline: none; }
+        .md-card textarea { height: 120px; resize: none; overflow-y: auto; display: block; }
+        .md-card textarea:focus, .md-card input.fi:focus { border-color: #666; }
+        .md-actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 22px 18px; border-top: 1px solid #2a2a2a; }
+        .md-actions .btn { height: 40px; padding: 0 16px; }
+        .md-actions .grow { margin-left: auto; }
+        .md-actions .btn-danger { background: transparent; color: #ff6b79; border: 1px solid rgba(233,20,41,0.5); }
+        .md-actions .btn-danger:hover { background: var(--red-action); border-color: var(--red-action); color: #fff; }
+        .btn:disabled { opacity: 0.45; cursor: default; }
+        .btn-go { background: var(--spotify-green); color: #000; border: 0; }
+        .btn-go:disabled { opacity: 0.5; cursor: default; }
     </style>
 <script>
 /* Drag-selecting text inside a field (e.g. an autofilled password) and letting go outside the popup
@@ -442,11 +541,18 @@
     </div>
 
     <div id="dashboard">
-        <div class="tabs">
-            <button class="tab-btn active" id="tabbtn-home" onclick="switchTab('home')">Home</button>
-            <button class="tab-btn" id="tabbtn-content" onclick="switchTab('content')">Content</button>
-            <button class="tab-btn" id="tabbtn-settings" onclick="switchTab('settings')">Settings</button>
-        </div>
+        <header class="topbar">
+            <div class="tb-brand"><span class="tb-logo"></span>Cuelistr<span class="tb-tag">Master</span></div>
+            <nav class="tb-nav" aria-label="Sections">
+                <button type="button" class="tb-link active" id="tabbtn-home" onclick="switchTab('home')">Home</button>
+                <button type="button" class="tb-link" id="tabbtn-content" onclick="switchTab('content')">Content</button>
+                <button type="button" class="tb-link" id="tabbtn-settings" onclick="switchTab('settings')">Settings</button>
+            </nav>
+            <button type="button" class="tb-msg" id="tabbtn-messages" onclick="toggleDrawer()" aria-label="Messages" aria-haspopup="dialog" aria-expanded="false">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+                <span class="lbl">Messages</span><span class="msg-dot" id="msg-dot" aria-hidden="true"></span>
+            </button>
+        </header>
 
         <div id="tab-home">
             <div class="home-grid">
@@ -469,31 +575,54 @@
         </div>
 
         <div id="tab-settings" style="display:none">
-            <div class="account-recovery-panel" id="pending-panel" style="display:none; margin-bottom: 22px;">
-                <h2>Accounts waiting for approval</h2>
-                <p class="subtitle" style="margin: 0 0 14px 0;">Approving emails them at the address they signed up with.</p>
-                <div class="panel-list" id="pending-list" style="max-height:none;"></div>
-            </div>
-            <div class="account-recovery-panel">
-                <h2>Account Recovery</h2>
-                <p class="subtitle" style="margin: 0 0 14px 0;">Generates a brand new password for a Song Request Station account (not an event). Use this if someone is locked out and email reset isn't working. Their existing events are untouched.</p>
-                <div class="account-recovery-row">
-                    <input type="text" id="recovery-username" class="lock-input" style="text-align:left; margin-bottom:0;" placeholder="Username" autocapitalize="off" autocorrect="off">
-                    <button class="btn btn-admin" onclick="resetAccountPassword()">Reset Account Password</button>
-                </div>
-            </div>
-            <div class="account-recovery-panel">
-                <h2>Session</h2>
-                <button class="btn btn-admin" onclick="masterSignOut()">Sign out of Master</button>
+            <div class="wrap-col">
+                <h2 class="pn-title">Settings</h2>
+                <div class="pn-sub">Global settings for the whole site. Changes save as you make them.</div>
+
+                <section class="set-card">
+                    <h3>Sign-ups and events</h3>
+                    <div class="set-row"><div class="set-txt"><b>Allow new sign-ups</b><span>When off, the sign-up form turns new accounts away. Existing accounts are not affected.</span></div>
+                        <label class="sw"><input type="checkbox" data-k="allowSignups" onchange="saveSetting('allowSignups', this.checked)"><span></span></label></div>
+                    <div class="set-row"><div class="set-txt"><b>Allow new events</b><span>When off, no account can create an event. Existing events keep running.</span></div>
+                        <label class="sw"><input type="checkbox" data-k="allowEventCreation" onchange="saveSetting('allowEventCreation', this.checked)"><span></span></label></div>
+                    <div class="set-row"><div class="set-txt"><b>Events per account</b><span>The most events one account can own. 0 means no limit.</span></div>
+                        <input type="number" class="set-in" min="0" max="1000" step="1" data-k="maxEventsPerAccount" onchange="saveSetting('maxEventsPerAccount', this.value)"></div>
+                    <div class="set-row"><div class="set-txt"><b>Access level for new events</b><span>Full unlocks every feature for a new event, Basic limits it. You can still change any event on its own page.</span></div>
+                        <select class="set-in" data-k="defaultSiteMode" onchange="saveSetting('defaultSiteMode', this.value)"><option value="basic">Basic</option><option value="full">Full</option></select></div>
+                </section>
+
+                <section class="set-card">
+                    <h3>Email notifications</h3>
+                    <div class="set-row"><div class="set-txt"><b>Email me about new account requests</b><span>Sends a message to the owner email, with an approve link, for each new sign-up.</span></div>
+                        <label class="sw"><input type="checkbox" data-k="emailOnNewAccount" onchange="saveSetting('emailOnNewAccount', this.checked)"><span></span></label></div>
+                    <div class="set-row"><div class="set-txt"><b>Email me about support messages</b><span>Everything also arrives in the Messages tab, whatever you choose here.</span></div>
+                        <label class="sw"><input type="checkbox" data-k="emailOnSupport" onchange="saveSetting('emailOnSupport', this.checked)"><span></span></label></div>
+                    <div class="set-note" id="set-email-note" style="display:none"></div>
+                </section>
+
+                <section class="set-card">
+                    <h3>Reset a host's password</h3>
+                    <p class="set-p">Hosts are the people who sign in at <code>/new-event</code> to create and run events. If a host is locked out and the email reset is not working, enter their username to generate a new password. Their events and settings are not touched. The new password is shown once, for you to pass on.</p>
+                    <div class="account-recovery-row">
+                        <input type="text" id="recovery-username" class="lock-input" style="text-align:left; margin-bottom:0;" placeholder="Host username" autocapitalize="off" autocorrect="off">
+                        <button type="button" class="btn btn-admin" onclick="resetAccountPassword()">Reset password</button>
+                    </div>
+                </section>
+
+                <section class="set-card">
+                    <h3>Session</h3>
+                    <div class="set-row"><div class="set-txt"><b>Sign out of Master</b><span>Ends this browser's master session.</span></div>
+                        <button type="button" class="btn btn-admin" onclick="masterSignOut()">Sign out</button></div>
+                </section>
             </div>
         </div>
 
         <div id="tab-content" style="display:none">
-        <div class="tabs subnav">
-            <button class="tab-btn active" id="tabbtn-videos" onclick="switchSub('videos')">Videos</button>
-            <button class="tab-btn" id="tabbtn-playlists" onclick="switchSub('playlists')">Playlists</button>
-            <button class="tab-btn" id="tabbtn-karaoke" onclick="switchSub('karaoke')">Karaoke</button>
-            <button class="tab-btn" id="tabbtn-visuals" onclick="switchSub('visuals')">Visuals</button>
+        <div class="seg subnav">
+            <button class="seg-btn active" id="tabbtn-videos" onclick="switchSub('videos')">Videos</button>
+            <button class="seg-btn" id="tabbtn-playlists" onclick="switchSub('playlists')">Playlists</button>
+            <button class="seg-btn" id="tabbtn-karaoke" onclick="switchSub('karaoke')">Karaoke</button>
+            <button class="seg-btn" id="tabbtn-visuals" onclick="switchSub('visuals')">Visuals</button>
         </div>
         <div id="tab-playlists" style="display:none"></div>
         <div id="tab-karaoke" style="display:none"></div>
@@ -593,6 +722,22 @@
         </div>
     </div>
 
+    <div class="dr-back" id="dr-back" onclick="closeDrawer()"></div>
+    <aside class="drawer" id="msg-drawer" role="dialog" aria-label="Messages" aria-hidden="true">
+        <div class="dr-head">
+            <div><h2>Messages</h2><div class="dr-sub" id="msg-sub">Loading...</div></div>
+            <button type="button" class="md-x" id="dr-close" onclick="closeDrawer()" aria-label="Close messages">&times;</button>
+        </div>
+        <div class="seg" id="msg-filter">
+            <button type="button" class="seg-btn active" data-f="all" onclick="setMsgFilter('all')">All</button>
+            <button type="button" class="seg-btn" data-f="new" onclick="setMsgFilter('new')">New</button>
+            <button type="button" class="seg-btn" data-f="account" onclick="setMsgFilter('account')">Accounts</button>
+            <button type="button" class="seg-btn" data-f="support" onclick="setMsgFilter('support')">Support</button>
+            <button type="button" class="seg-btn" data-f="report" onclick="setMsgFilter('report')">Reports</button>
+        </div>
+        <div class="msg-list" id="msg-list"></div>
+    </aside>
+    <div class="md-back" id="md-back" onclick="if (event.target === this) closeModal()"><div class="md-card" id="md-card" role="dialog" aria-modal="true"></div></div>
     <div class="toast" id="toast"></div>
 
     <script>
@@ -635,7 +780,7 @@
                 switchTab('home');
                 const data = await res.json();
                 renderEvents(data.events || [], data.totals);
-                loadPending();
+                loadPending(); loadInbox(); loadSettings(); startMsgPolling();
                 return;
             }
             if (res && res.status === 429) msg = 'Too many attempts from this network. Wait a few minutes and try again.';
@@ -663,20 +808,11 @@
 
         // ---- Accounts waiting for approval ----
         async function loadPending() {
-            const panel = document.getElementById('pending-panel');
             try {
                 const res = await fetch('/api/master/users/pending', { headers: { 'x-admin-password': masterPassword } });
                 if (!res.ok) return;
-                const data = await res.json();
-                const users = data.users || [];
-                panel.style.display = users.length ? 'block' : 'none';
-                document.getElementById('tabbtn-settings').textContent = users.length ? 'Settings (' + users.length + ')' : 'Settings';
-                document.getElementById('pending-list').innerHTML = users.map(function (u) {
-                    const when = u.createdAt ? new Date(u.createdAt).toLocaleString() : '';
-                    return '<div class="panel-item"><div><b>' + escapeHtml(u.username) + '</b><div class="meta">' + escapeHtml(u.email || '') + (when ? ' &middot; ' + escapeHtml(when) : '') + '</div></div>' +
-                        '<div class="card-actions"><button class="btn btn-admin" data-user="' + escapeHtml(u.username) + '" onclick="approvePending(this.dataset.user)">Approve</button>' +
-                        '<button class="btn btn-close" data-user="' + escapeHtml(u.username) + '" onclick="rejectPending(this.dataset.user)">Reject</button></div></div>';
-                }).join('');
+                pendingUsers = (await res.json()).users || [];
+                msgRefresh();
             } catch (e) { /* the events list already shows connection problems */ }
         }
         async function approvePending(username) {
@@ -867,10 +1003,11 @@
                 '<div class="dt-head"><div>' +
                 '<div class="dt-title"><h2>' + escapeHtml(ev.eventName || ev.slug) + '</h2><span class="badge ' + (ev.requestsAllowed ? 'open' : 'closed') + '">' + (ev.requestsAllowed ? 'Requests open' : 'Requests off') + '</span></div>' +
                 '<div class="dt-venue" id="dt-venue">' + venueLine(ev) + '</div>' +
-                '<div class="dt-sub"><code>/e/' + slug + '</code><span>Created ' + escapeHtml(formatDate(ev.createdAt)) + '</span></div></div>' +
+                '<div class="dt-sub"><code>/e/' + slug + '</code>' + (ev.hostUsername ? '<span>Host: ' + escapeHtml(ev.hostUsername) + '</span>' : '') + '<span>Created ' + escapeHtml(formatDate(ev.createdAt)) + '</span></div></div>' +
                 '<button type="button" class="btn btn-admin" onclick="selectEvent(\'' + slug + '\')">&larr; Overview</button></div>' +
                 '<div class="dt-actions" data-slug="' + slug + '">' +
                 '<a class="btn btn-admin" href="/e/' + slug + '/admin" target="_blank" rel="noopener">Open Admin</a>' +
+                '<button type="button" class="btn btn-admin" ' + (ev.hostUsername ? '' : 'disabled title="This event has no host account"') + ' onclick="openContactHost(this.parentNode.dataset.slug)">Contact host</button>' +
                 '<button type="button" class="btn btn-admin" onclick="setSiteMode(this.parentNode.dataset.slug, \'' + (ev.siteMode === 'full' ? 'basic' : 'full') + '\')">' + (ev.siteMode === 'full' ? 'Full access: ON' : 'Full access: off') + '</button>' +
                 '<button type="button" class="btn btn-admin" onclick="resetPassword(this.parentNode.dataset.slug, evName(this.parentNode.dataset.slug))">Reset Password</button>' +
                 '<button type="button" class="btn btn-danger" id="ev-close" onclick="closeEvent(this.parentNode.dataset.slug, evName(this.parentNode.dataset.slug))">Close event</button></div>' +
@@ -880,6 +1017,226 @@
                 '<div class="sec"><h3>Top 5 songs</h3>' + rkRows(ev.topSongs, { songs: true, art: true }) + '</div>' +
                 '<div class="sec"><h3>Top 5 artists</h3>' + rkRows(ev.topArtists, { art: true }) + '</div>' +
                 '<div class="sec"><h3>Recent requests</h3>' + rkRows(recent, { songs: true, art: true }) + '</div></div>';
+        }
+
+        // ================= Messages =================
+        let pendingUsers = [], inboxItems = [], msgFilter = 'all', msgTimer = null;
+        const mhdr = () => ({ 'x-admin-password': masterPassword, 'Content-Type': 'application/json' });
+        function timeAgo(ms) {
+            if (!ms) return '';
+            const m = Math.floor((Date.now() - ms) / 60000);
+            if (m < 1) return 'now'; if (m < 60) return m + 'm ago';
+            const h = Math.floor(m / 60); if (h < 24) return h + 'h ago';
+            const d = Math.floor(h / 24); if (d < 30) return d + 'd ago';
+            return new Date(ms).toLocaleDateString();
+        }
+        function allMsgs() {
+            const acct = pendingUsers.map(u => ({ kind: 'account', id: 'acct:' + u.username, status: 'new', createdAt: u.createdAt || 0, title: 'New account request', from: u.username, preview: u.username + (u.email ? ' · ' + u.email : ''), user: u }));
+            const inbox = inboxItems.map(i => ({ kind: i.type === 'report' ? 'report' : 'support', id: i.id, status: i.status, createdAt: i.createdAt, title: i.subject || '(no subject)', from: (i.from && (i.from.name || i.from.email)) || 'Unknown', preview: (i.from && (i.from.name || i.from.email) ? (i.from.name || i.from.email) + ' · ' : '') + String(i.message || '').replace(/\s+/g, ' '), raw: i }));
+            return acct.concat(inbox).sort((a, b) => b.createdAt - a.createdAt);
+        }
+        async function loadInbox() {
+            try {
+                const res = await fetch('/api/master/inbox', { headers: mhdr() });
+                if (!res.ok) return;
+                inboxItems = (await res.json()).items || [];
+                msgRefresh();
+            } catch (e) { /* offline: keep what we have */ }
+        }
+        function startMsgPolling() {
+            if (msgTimer) return;
+            msgTimer = setInterval(() => { if (!document.hidden && masterPassword) { loadPending(); loadInbox(); } }, 60000);
+        }
+        // Updates the green dot always, and the list only when it is on screen and no modal is open.
+        function msgRefresh() {
+            const n = allMsgs().filter(m => m.status === 'new').length;
+            document.getElementById('msg-dot').classList.toggle('on', n > 0);
+            document.getElementById('tabbtn-messages').setAttribute('aria-label', n ? 'Messages, ' + n + ' new' : 'Messages');
+            if (drawerOpen() && !document.getElementById('md-back').classList.contains('show')) renderMessages();
+        }
+        function drawerOpen() { return document.getElementById('msg-drawer').classList.contains('open'); }
+        function openDrawer() {
+            document.getElementById('dr-back').classList.add('open');
+            const d = document.getElementById('msg-drawer'); d.classList.add('open'); d.setAttribute('aria-hidden', 'false');
+            const b = document.getElementById('tabbtn-messages'); b.classList.add('active'); b.setAttribute('aria-expanded', 'true');
+            renderMessages(); loadPending(); loadInbox();
+            document.getElementById('dr-close').focus();
+        }
+        function closeDrawer() {
+            document.getElementById('dr-back').classList.remove('open');
+            const d = document.getElementById('msg-drawer'); d.classList.remove('open'); d.setAttribute('aria-hidden', 'true');
+            const b = document.getElementById('tabbtn-messages'); b.classList.remove('active'); b.setAttribute('aria-expanded', 'false');
+            b.focus();
+        }
+        function toggleDrawer() { drawerOpen() ? closeDrawer() : openDrawer(); }
+        function setMsgFilter(f) {
+            msgFilter = f;
+            document.querySelectorAll('#msg-filter .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.f === f));
+            renderMessages();
+        }
+        function renderMessages() {
+            const all = allMsgs(), n = all.filter(m => m.status === 'new').length;
+            document.getElementById('msg-sub').textContent = n ? n + ' new · ' + all.length + ' total' : (all.length ? 'Nothing new · ' + all.length + ' total' : 'No messages yet');
+            const list = all.filter(m => msgFilter === 'all' || (msgFilter === 'new' ? m.status === 'new' : m.kind === msgFilter));
+            const labels = { account: 'Account', support: 'Support', report: 'Report' };
+            document.getElementById('msg-list').innerHTML = list.length ? list.map(m =>
+                '<button type="button" class="msg-row' + (m.status === 'new' ? ' unread' : '') + (m.status === 'resolved' ? ' done' : '') + '" data-id="' + escapeHtml(m.id) + '" onclick="openMsg(this.dataset.id)">' +
+                '<span class="msg-top"><span class="msg-pip"></span><span class="kind ' + m.kind + '">' + labels[m.kind] + '</span><span class="msg-time">' + (m.status === 'resolved' ? 'Resolved' : escapeHtml(timeAgo(m.createdAt))) + '</span></span>' +
+                '<span class="msg-t">' + escapeHtml(m.title) + '</span><span class="msg-p">' + escapeHtml(m.preview) + '</span></button>'
+            ).join('') : '<div class="msg-empty">' + (all.length ? 'Nothing in this view.' : 'New account requests, support messages and reports will show up here.') + '</div>';
+        }
+
+        // ---- Modal ----
+        function openModal(html) {
+            const card = document.getElementById('md-card');
+            card.innerHTML = html;
+            const top = card.querySelector('.md-top'), act = card.querySelector('.md-actions');
+            const scroll = document.createElement('div'); scroll.className = 'md-scroll';
+            Array.from(card.children).forEach(c => { if (c !== top && c !== act) scroll.appendChild(c); });
+            card.insertBefore(scroll, act);
+            document.getElementById('md-back').classList.add('show');
+        }
+        function closeModal() {
+            document.getElementById('md-back').classList.remove('show');
+            document.getElementById('md-card').innerHTML = '';
+            if (drawerOpen()) renderMessages();
+        }
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            if (document.getElementById('md-back').classList.contains('show')) closeModal();
+            else if (drawerOpen()) closeDrawer();
+        });
+        const mdHead = (kind, label, title) => '<div class="md-top"><div><span class="kind ' + kind + '" style="display:inline-block">' + label + '</span><h3>' + escapeHtml(title) + '</h3></div><button type="button" class="md-x" onclick="closeModal()" aria-label="Close">&times;</button></div>';
+        const mdRow = (k, v) => v ? '<dt>' + k + '</dt><dd>' + v + '</dd>' : '';
+        const fullTime = ms => ms ? new Date(ms).toLocaleString() : '';
+
+        function eventLink(slug) {
+            if (!slug) return '';
+            return masterEvents.some(e => e.slug === slug)
+                ? '<a data-slug="' + escapeHtml(slug) + '" onclick="goEvent(this.dataset.slug)">' + escapeHtml(evName(slug)) + '</a>'
+                : escapeHtml(slug) + ' (not found)';
+        }
+        function goEvent(slug) {
+            closeModal(); closeDrawer(); switchTab('home');
+            homeSel = null; selectEvent(slug);
+            const row = document.querySelector('.ev-row[data-slug="' + String(slug).replace(/["\\]/g, '') + '"]');
+            if (row) row.scrollIntoView({ block: 'nearest' });
+        }
+
+        async function openMsg(id) {
+            const m = allMsgs().find(x => x.id === id);
+            if (!m) return;
+            if (m.kind === 'account') {
+                const u = m.user;
+                openModal(mdHead('account', 'Account', 'New account request') +
+                    '<dl class="md-meta">' + mdRow('Username', escapeHtml(u.username)) + mdRow('Email', escapeHtml(u.email || '')) + mdRow('Requested', escapeHtml(fullTime(u.createdAt))) + '</dl>' +
+                    '<div class="md-body">Approving lets them sign in and create events, and sends them an email to say so. Rejecting deletes the request and does not email them.</div>' +
+                    '<div class="md-actions"><button type="button" class="btn btn-go" data-user="' + escapeHtml(u.username) + '" onclick="msgApprove(this.dataset.user)">Approve</button>' +
+                    '<button type="button" class="btn btn-danger" data-user="' + escapeHtml(u.username) + '" onclick="msgReject(this.dataset.user)">Reject</button>' +
+                    '<button type="button" class="btn btn-admin grow" onclick="closeModal()">Close</button></div>');
+                return;
+            }
+            const it = m.raw;
+            if (it.status === 'new') {      // opening a message marks it read
+                it.status = 'read';
+                fetch('/api/master/inbox/' + encodeURIComponent(id) + '/status', { method: 'POST', headers: mhdr(), body: JSON.stringify({ status: 'read' }) }).catch(() => {});
+                msgRefresh();
+            }
+            const canReply = !!(it.from && it.from.email);
+            const replies = (it.replies || []).map(r => '<div class="md-reply"><small>You replied · ' + escapeHtml(fullTime(r.at)) + '</small>' + escapeHtml(r.text) + '</div>').join('');
+            openModal(mdHead(m.kind, m.kind === 'report' ? 'Report' : 'Support', it.subject || '(no subject)') +
+                '<dl class="md-meta">' + mdRow('From', escapeHtml((it.from && it.from.name) || '')) + mdRow('Email', escapeHtml((it.from && it.from.email) || '')) +
+                mdRow('Topic', escapeHtml(it.topic || '')) + mdRow('Event', eventLink(it.eventSlug)) + mdRow('Account', escapeHtml(it.account || '')) +
+                mdRow('Sent from', escapeHtml(it.source || '')) + mdRow('Received', escapeHtml(fullTime(it.createdAt))) + '</dl>' +
+                '<div class="md-body">' + escapeHtml(it.message || '(no message)') + '</div>' + replies +
+                (canReply ? '<label class="fl" for="md-reply-text">Reply by email</label><textarea id="md-reply-text" placeholder="Write a reply to ' + escapeHtml(it.from.name || it.from.email) + '"></textarea>' : '<div class="set-note" style="margin-top:14px">No email address was given, so this can\'t be replied to.</div>') +
+                '<div class="md-actions" data-id="' + escapeHtml(id) + '">' +
+                (canReply ? '<button type="button" class="btn btn-go" id="md-send" onclick="msgReply(this.parentNode.dataset.id)">Send reply</button>' : '') +
+                '<button type="button" class="btn btn-admin" onclick="msgStatus(this.parentNode.dataset.id, \'' + (it.status === 'resolved' ? 'read' : 'resolved') + '\')">' + (it.status === 'resolved' ? 'Reopen' : 'Mark resolved') + '</button>' +
+                (it.eventSlug && masterEvents.some(e => e.hostUsername && e.slug === it.eventSlug) ? '<button type="button" class="btn btn-admin" data-slug="' + escapeHtml(it.eventSlug) + '" onclick="openContactHost(this.dataset.slug)">Contact host</button>' : '') +
+                '<button type="button" class="btn btn-danger grow" onclick="msgDelete(this.parentNode.dataset.id)">Delete</button></div>');
+        }
+        async function msgApprove(username) { await approvePending(username); closeModal(); }
+        async function msgReject(username) { await rejectPending(username); closeModal(); }
+        async function msgStatus(id, status) {
+            try {
+                const res = await fetch('/api/master/inbox/' + encodeURIComponent(id) + '/status', { method: 'POST', headers: mhdr(), body: JSON.stringify({ status }) });
+                if (!res.ok) { showToast((await res.json()).error || 'Could not update that message.', 'error'); return; }
+                const it = inboxItems.find(x => x.id === id); if (it) it.status = status;
+                showToast(status === 'resolved' ? 'Marked resolved.' : 'Reopened.', 'success');
+                closeModal(); msgRefresh();
+            } catch (e) { showToast('Could not reach the server. Try again.', 'error'); }
+        }
+        async function msgReply(id) {
+            const box = document.getElementById('md-reply-text'), btn = document.getElementById('md-send');
+            const text = box.value.trim();
+            if (text.length < 2) { box.focus(); return; }
+            btn.disabled = true; btn.textContent = 'Sending...';
+            try {
+                const res = await fetch('/api/master/inbox/' + encodeURIComponent(id) + '/reply', { method: 'POST', headers: mhdr(), body: JSON.stringify({ text }) });
+                const data = await res.json();
+                if (!res.ok) { showToast(data.error || 'Could not send the reply.', 'error'); btn.disabled = false; btn.textContent = 'Send reply'; return; }
+                const i = inboxItems.findIndex(x => x.id === id); if (i >= 0 && data.item) inboxItems[i] = data.item;
+                showToast('Reply sent.', 'success');
+                openMsg(id);
+            } catch (e) { showToast('Could not reach the server. Try again.', 'error'); btn.disabled = false; btn.textContent = 'Send reply'; }
+        }
+        async function msgDelete(id) {
+            if (!confirm('Delete this message for good?')) return;
+            try {
+                const res = await fetch('/api/master/inbox/' + encodeURIComponent(id), { method: 'DELETE', headers: mhdr() });
+                if (!res.ok) { showToast('Could not delete that message.', 'error'); return; }
+                inboxItems = inboxItems.filter(x => x.id !== id);
+                closeModal(); msgRefresh();
+            } catch (e) { showToast('Could not reach the server. Try again.', 'error'); }
+        }
+
+        // ---- Contact host ----
+        function openContactHost(slug) {
+            const ev = masterEvents.find(e => e.slug === slug);
+            if (!ev || !ev.hostUsername) { showToast('This event has no host account.', 'error'); return; }
+            openModal(mdHead('support', 'Email', 'Contact host') +
+                '<dl class="md-meta">' + mdRow('Host', escapeHtml(ev.hostUsername)) + mdRow('Event', escapeHtml(ev.eventName || ev.slug)) + '</dl>' +
+                '<div id="ch-box" data-slug="' + escapeHtml(slug) + '"><label class="fl" for="ch-subject">Subject</label><input class="fi" id="ch-subject" maxlength="120" value="About your event: ' + escapeHtml(ev.eventName || ev.slug) + '">' +
+                '<label class="fl" for="ch-msg">Message</label><textarea id="ch-msg" placeholder="Write your message to the host"></textarea></div>' +
+                '<div class="md-actions"><button type="button" class="btn btn-go" id="ch-send" onclick="sendContactHost()">Send email</button><button type="button" class="btn btn-admin grow" onclick="closeModal()">Cancel</button></div>');
+            document.getElementById('ch-msg').focus();
+        }
+        async function sendContactHost() {
+            const slug = document.getElementById('ch-box').dataset.slug, btn = document.getElementById('ch-send');
+            const subject = document.getElementById('ch-subject').value.trim(), message = document.getElementById('ch-msg').value.trim();
+            if (!subject || message.length < 2) { showToast('Add a subject and a message.', 'error'); return; }
+            btn.disabled = true; btn.textContent = 'Sending...';
+            try {
+                const res = await fetch('/api/master/events/' + encodeURIComponent(slug) + '/contact-host', { method: 'POST', headers: mhdr(), body: JSON.stringify({ subject, message }) });
+                const data = await res.json();
+                if (!res.ok) { showToast(data.error || 'Could not send the email.', 'error'); btn.disabled = false; btn.textContent = 'Send email'; return; }
+                showToast('Email sent to the host.', 'success'); closeModal();
+            } catch (e) { showToast('Could not reach the server. Try again.', 'error'); btn.disabled = false; btn.textContent = 'Send email'; }
+        }
+
+        // ================= Global settings =================
+        async function loadSettings() {
+            try {
+                const res = await fetch('/api/master/settings', { headers: mhdr() });
+                if (!res.ok) return;
+                const data = await res.json(), st = data.settings || {};
+                document.querySelectorAll('#tab-settings [data-k]').forEach(el => {
+                    const v = st[el.dataset.k];
+                    if (el.type === 'checkbox') el.checked = !!v; else if (v != null) el.value = v;
+                });
+                const note = document.getElementById('set-email-note');
+                const msg = !data.emailConfigured ? 'Email sending is not set up on the server (BREVO_API_KEY / BREVO_FROM_EMAIL), so no email can go out.' : (!data.ownerEmailSet ? 'No owner email is set on the server (OWNER_EMAIL), so notification emails to you cannot be sent. Messages still arrive in the Messages tab.' : '');
+                note.style.display = msg ? 'block' : 'none'; note.textContent = msg;
+            } catch (e) { /* settings just stay as they were */ }
+        }
+        async function saveSetting(key, value) {
+            try {
+                const res = await fetch('/api/master/settings', { method: 'POST', headers: mhdr(), body: JSON.stringify({ [key]: value }) });
+                if (!res.ok) throw new Error();
+                showToast('Saved.', 'success');
+            } catch (e) { showToast('Could not save that setting.', 'error'); }
+            loadSettings();
         }
 
         function masterSignOut() {
@@ -985,12 +1342,15 @@
         let vcToastTimer = null;
 
         let curSub = 'videos';
+        let curTab = 'home';
         function switchTab(tab) {
             ['home', 'content', 'settings'].forEach(t => {
                 document.getElementById('tab-' + t).style.display = tab === t ? 'block' : 'none';
                 document.getElementById('tabbtn-' + t).classList.toggle('active', tab === t);
             });
+            curTab = tab;
             document.getElementById('dashboard').classList.toggle('is-home', tab === 'home');
+            if (tab === 'settings') loadSettings();
             if (tab === 'content') switchSub(curSub);
             else document.getElementById('dashboard').classList.remove('wide');
         }
