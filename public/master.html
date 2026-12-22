@@ -485,10 +485,12 @@
         .tb-menu::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 6px; } /* keeps hover across the gap */
         .tb-drop:hover .tb-menu, .tb-drop:focus-within .tb-menu { display: block; }
         .tb-drop.closed .tb-menu { display: none; }
-        /* While the menu is open, the green bar under Content stretches to the menu's width (menu: left 8px, 140px wide). */
-        .tb-drop .tb-link.active::after { right: auto; width: calc(100% - 32px); transition: left 0.15s ease, width 0.15s ease; }
-        .tb-drop:not(.closed):hover .tb-link.active::after, .tb-drop:not(.closed):focus-within .tb-link.active::after { left: 8px; width: 140px; }
-        @media (max-width: 720px) { .tb-drop .tb-link.active::after { width: calc(100% - 20px); } }
+        /* The green bar under Content slides out to the right to the menu's width on hover (menu: left 8px,
+           140px wide), then slides back to the tab's own width, or away if Content isn't the current section. */
+        .tb-drop .tb-link::after { content: ""; position: absolute; left: 16px; bottom: -1px; height: 2px; width: 0; border-radius: 2px; background: var(--spotify-green); transition: left 0.25s ease, width 0.25s ease; }
+        .tb-drop .tb-link.active::after { right: auto; width: calc(100% - 32px); }
+        .tb-drop:not(.closed):hover .tb-link::after, .tb-drop:not(.closed):focus-within .tb-link::after { left: 8px; width: 140px; }
+        @media (max-width: 720px) { .tb-drop .tb-link::after { left: 10px; } .tb-drop .tb-link.active::after { left: 10px; width: calc(100% - 20px); } }
         .tb-menu button { display: block; width: 100%; height: 32px; text-align: left; background: none; border: 0; border-radius: 5px; color: #b5b5b5; font: inherit; font-weight: 500; font-size: 13px; padding: 0 8px; cursor: pointer; }
         .tb-menu button:hover { background: #333; color: #fff; }
         .tb-menu button.active { background: #2e2e2e; color: #fff; font-weight: 700; }
@@ -2971,6 +2973,23 @@
             await cvLoad();
         }
         cvBuildShell();
+    </script>
+
+    <script>
+        /* The Videos table fills the window down to the page margin, whatever sits above it. */
+        (function () {
+            const wrap = document.querySelector('.vc-wrap');
+            if (!wrap) return;
+            function fill() {
+                if (!wrap.offsetParent) return;                  // tab hidden
+                const top = wrap.getBoundingClientRect().top + window.scrollY;
+                const pad = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+                wrap.style.maxHeight = Math.max(300, Math.floor(window.innerHeight - top - pad)) + 'px';
+            }
+            window.addEventListener('resize', fill);
+            if (window.ResizeObserver) new ResizeObserver(fill).observe(document.body);
+            fill();
+        })();
     </script>
 
     <script>
