@@ -844,6 +844,7 @@ async function getActiveEventsSummary() {
                 slug: data.slug || slug,
                 eventName: (data.systemConfigs && data.systemConfigs.eventName) || data.slug || slug,
                 venueName: data.venueName || null,
+                hostUsername: data.ownerUsername || null,
                 latitude: typeof data.venueLatitude === 'number' ? data.venueLatitude : null,
                 longitude: typeof data.venueLongitude === 'number' ? data.venueLongitude : null
             });
