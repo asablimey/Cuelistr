@@ -264,7 +264,22 @@ function versionKey(song) {
         if (w === 'mix' && tokens[i - 1] === 'original') return;     // "Original Mix" is the plain song
         found.add(VERSION_MARKERS[w]);
     });
+    const named = namedVersion(song);
+    if (named) found.add(`version:${named}`);
     return [...found].sort().join('+');
+}
+// A NAMED version, in brackets or after a dash: "(Reasonable Woman Version)", "- Taylor's Version". It is a different
+// recording. Words that only describe the release ("Single Version", "Album Version", "Remastered Version") don't count.
+const RELEASE_WORDS = new Set(['version', 'the', 'single', 'album', 'original', 'main', 'lp', 'video', 'music', 'explicit', 'clean',
+    'remaster', 'remastered', 'mono', 'stereo', 'digital', 'deluxe', 'anniversary', 'bonus', 'track']);
+function namedVersion(song) {
+    const t = String(song || '');
+    const tags = (t.match(/[(\[][^()\[\]]*[)\]]/g) || []).concat(t.split(/\s[-\u2013\u2014]\s/).slice(1));
+    const names = tags.filter(tag => /\bversion\b/i.test(tag))
+        .map(tag => tag.toLowerCase().replace(/['\u2019]/g, '').split(/[^a-z0-9]+/)
+            .filter(w => w && !RELEASE_WORDS.has(w) && !VERSION_MARKERS[w] && !/^\d+(st|nd|rd|th)?$/.test(w)).join(''))
+        .filter(Boolean);
+    return [...new Set(names)].sort().join('+');
 }
 // Artists named in "(feat. X)" / "ft. X" / "featuring X" in a title.
 function featKeysFromTitle(title) {
