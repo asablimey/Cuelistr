@@ -483,17 +483,20 @@
         .tb-drop .tb-link { display: inline-flex; align-items: center; gap: 4px; }
         .tb-menu { display: none; position: absolute; top: calc(100% + 4px); left: 8px; width: 140px; padding: 4px; background: var(--card-bg); border: 1px solid #333; border-radius: 8px; }
         .tb-menu::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 6px; } /* keeps hover across the gap */
-        .tb-drop:hover .tb-menu, .tb-drop:focus-within .tb-menu { display: block; }
+        .tb-drop:hover .tb-menu, .tb-drop:has(:focus-visible) .tb-menu { display: block; }
         .tb-drop.closed .tb-menu { display: none; }
+        /* Only one green bar: the current section's bar fades while the Content menu has it. */
+        .tb-nav > .tb-link::after { transition: opacity 0.2s ease; }
+        .tb-nav:has(.tb-drop:not(.closed):hover) > .tb-link::after, .tb-nav:has(.tb-drop:not(.closed) :focus-visible) > .tb-link::after { opacity: 0; }
         /* The green bar under Content slides out to the right to the menu's width on hover (menu: left 8px,
            140px wide), then slides back to the tab's own width, or away if Content isn't the current section. */
         .tb-drop .tb-link::after { content: ""; position: absolute; left: 16px; bottom: -1px; height: 2px; width: 0; border-radius: 2px; background: var(--spotify-green); transition: left 0.25s ease, width 0.25s ease; }
         .tb-drop .tb-link.active::after { right: auto; width: calc(100% - 32px); }
-        .tb-drop:not(.closed):hover .tb-link::after, .tb-drop:not(.closed):focus-within .tb-link::after { left: 8px; width: 140px; }
+        .tb-drop:not(.closed):hover .tb-link::after, .tb-drop:not(.closed):has(:focus-visible) .tb-link::after { left: 8px; width: 140px; }
         @media (max-width: 720px) { .tb-drop .tb-link::after { left: 10px; } .tb-drop .tb-link.active::after { left: 10px; width: calc(100% - 20px); } }
         .tb-menu button { display: block; width: 100%; height: 32px; text-align: left; background: none; border: 0; border-radius: 5px; color: #b5b5b5; font: inherit; font-weight: 500; font-size: 13px; padding: 0 8px; cursor: pointer; }
         .tb-menu button:hover { background: #333; color: #fff; }
-        .tb-menu button.active { background: #2e2e2e; color: #fff; font-weight: 700; }
+        .tb-drop:has(> .tb-link.active) .tb-menu button.active { background: #2e2e2e; color: #fff; font-weight: 700; }
         .tb-link.active::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--spotify-green); }
         .tb-msg { position: relative; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; background: var(--card-bg); color: #fff; border: 1px solid #333; border-radius: 8px; font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
         .tb-msg:hover { border-color: #555; }
@@ -1671,7 +1674,7 @@
         function vcRowHtml(r) {
             const raw = !!r._raw; // an unsaved row: show exactly what was typed
             const start = raw ? (r.startMs == null ? '' : r.startMs) : vcFmtStart(r.startMs);
-            const txt = (f, v, cls, ph, list) => `<td class="${cls}"><input type="text" data-f="${f}" value="${escapeHtml(v)}" placeholder="${ph || ''}" ${list ? `list="${list}"` : ''} autocomplete="off" spellcheck="false"></td>`;
+            const txt = (f, v, cls, ph, list) => `<td class="${cls}"><input type="text" data-f="${f}" value="${escapeHtml(v)}" placeholder="${ph || ''}" ${list ? `list="${list}"` : ''} autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore></td>`;
             return `<tr data-row="1" ${r.id ? `data-id="${escapeHtml(r.id)}"` : ''}>
                 <td class="rn" data-num="${r._num || '+'}"></td>
                 ${txt('song', r.song || '', 'c-song')}
@@ -1713,6 +1716,22 @@
             return t.firstElementChild;
         }
 
+        const VC_CHUNK = 40;
+        let vcPending = [];          // ids of matching rows that aren't drawn yet, in order
+        function vcAppendRows(count) {
+            if (!vcPending.length) return;
+            const byId = new Map(vcRows.map(r => [r.id, r]));
+            const next = vcPending.splice(0, count).map(id => byId.get(id)).filter(Boolean); // skips deleted rows
+            document.getElementById('vc-body').insertAdjacentHTML('beforeend', next.map(vcRowHtml).join(''));
+            vcRefreshDups();
+        }
+        // The drawn row for an id, drawing the rest first if it isn't there yet.
+        function vcFindRow(id) {
+            const find = () => document.querySelector(`#vc-body tr[data-id="${CSS.escape(id)}"]`);
+            if (!find() && vcPending.includes(id)) vcAppendRows(Infinity);
+            return find();
+        }
+
         function vcRender() {
             vcClosePanel();
             const body = document.getElementById('vc-body');
@@ -1723,7 +1742,10 @@
             vcAssignNums();
             const matching = vcRows.filter(r => vcMatches(r, q, filter)).sort(vcCompare);
             const shown = matching.slice(0, VC_RENDER_CAP);
-            body.innerHTML = shown.map(vcRowHtml).join('');
+            // Only the first rows are drawn; the rest are added as you scroll. This keeps the tab quick to open.
+            body.innerHTML = shown.slice(0, VC_CHUNK).map(vcRowHtml).join('');
+            vcPending = shown.slice(VC_CHUNK).map(r => r.id);
+            body.closest('.vc-wrap').scrollTop = 0;
             unsaved.reverse().forEach(tr => body.insertBefore(tr, body.firstChild));
             document.querySelectorAll('table.vc th[data-k]').forEach(th => {
                 th.classList.toggle('sort-asc', th.dataset.k === vcSortKey && vcSortDir === 1);
@@ -1881,7 +1903,7 @@
                 }
             }
             vcToast('Not added - it is already in the catalog.');
-            const otherTr = document.querySelector(`#vc-body tr[data-id="${CSS.escape(other.id)}"]`);
+            const otherTr = vcFindRow(other.id);
             if (otherTr) vcFlashRow(otherTr);
         }
 
@@ -1919,7 +1941,7 @@
             if (!r.ok) { vcStatus(r.data.error || 'Save failed (' + r.status + ').', true); return; }
             const row = r.data.row;
             if (!id) {
-                const other = document.querySelector(`#vc-body tr[data-id="${CSS.escape(row.id)}"]`);
+                const other = vcFindRow(row.id);
                 if (other && other !== tr) { // that Spotify ID already had a row; the server merged into it
                     vcUpsertState(row);
                     tr.remove();
@@ -2045,7 +2067,7 @@
             failed.forEach(f => {
                 const raw = payloads[f.gi];
                 const targetId = targetIds[f.gi];
-                const existingTr = targetId && document.querySelector(`#vc-body tr[data-id="${CSS.escape(targetId)}"]`);
+                const existingTr = targetId && vcFindRow(targetId);
                 if (existingTr) { vcSetInputs(existingTr, raw); vcMarkErrors(existingTr, f.errors); }
                 else vcAddRow(raw, f.errors);
             });
@@ -2061,6 +2083,7 @@
             if (grid.length && VC_FIELDS.indexOf(startField) === 0 && /^(song|title)$/i.test(String(grid[0][0]).trim())) grid = grid.slice(1);
             if (!grid.length) return;
             const payloads = vcGridToPayloads(grid, VC_FIELDS.indexOf(startField));
+            vcAppendRows(Infinity); // a paste can run past the rows drawn so far
             const trs = [...document.querySelectorAll('#vc-body tr[data-row]')];
             const at = trs.indexOf(startTr);
             vcBulk(payloads, payloads.map((_, i) => trs[at + i] || null));
@@ -2140,7 +2163,7 @@
                 vcToast('Already in the catalog.');
             }
             vcRender();
-            const tr = document.querySelector(`#vc-body tr[data-id="${CSS.escape(row.id)}"]`);
+            const tr = vcFindRow(row.id);
             if (tr) { tr._dur = np.durationMs; vcFlashRow(tr); tr.querySelector('[data-f="youtubeId"]').focus(); }
         }
 
@@ -2433,6 +2456,10 @@
         /* ---------- event wiring (delegated) ---------- */
         document.addEventListener('DOMContentLoaded', () => {
             const body = document.getElementById('vc-body');
+            const wrap = body.closest('.vc-wrap');
+            wrap.addEventListener('scroll', () => {
+                if (wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 800) vcAppendRows(VC_CHUNK);
+            }, { passive: true });
             document.addEventListener('click', e => { const m = document.getElementById('vc-menu'); if (m.open && !m.contains(e.target)) m.open = false; });
 
             body.addEventListener('change', e => {
