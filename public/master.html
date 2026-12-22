@@ -307,6 +307,32 @@
         .pv-skip button { background: none; border: 0; cursor: pointer; color: #202124; height: 30px; padding: 0 10px; font-size: 13px; }
         .pv-skipgo { flex: 1; text-align: left; font-family: ui-monospace, Menlo, Consolas, monospace; }
         .pv-skiperr { color: #c5221f; font-size: 12px; }
+        /* One compact toolbar */
+        .vc-bar { gap: 6px; padding: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+        .vc-bar .vc-group { gap: 6px; }
+        @media (min-width: 1100px) { .vc-bar, .vc-bar .vc-group { flex-wrap: nowrap; } .vc-bar .vc-status { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } }
+        .vc-bar .vc-group + .vc-group { padding-left: 0; border-left: 0; }
+        .vc-bar .vc-status:empty { display: none; }
+        .vc-bar .vc-count { margin-right: 6px; }
+        .vc-bar input[type=text], .vc-bar select, .vc-bar .btn { box-sizing: border-box; height: 32px; min-height: 32px; padding-top: 0; padding-bottom: 0; font-size: 13px; }
+        .vc-bar .btn { padding-left: 10px; padding-right: 10px; }
+        .vc-bar #vc-search { width: 180px !important; }
+        .vc-bar #vc-filter, .vc-bar #vc-sort { width: 118px; }
+        .vc-bar #vc-np-event { width: 150px; }
+        .vc-count { font-size: 12px; color: #a7a7a7; white-space: nowrap; }
+        .vc-bar .vc-status { min-width: 0; font-size: 12px; }
+        .vc-menu { position: relative; }
+        .vc-menu summary { list-style: none; display: flex; align-items: center; font-size: 18px !important; }
+        .vc-menu summary::-webkit-details-marker { display: none; }
+        .vc-menu-list { position: absolute; right: 0; top: 36px; z-index: 20; min-width: 190px; padding: 4px; background: var(--card-bg); border: 1px solid #333; border-radius: 8px; }
+        .vc-menu-list button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; color: #fff; font-size: 13px; padding: 8px 10px; cursor: pointer; }
+        .vc-menu-list button:hover { background: #333; }
+        .subnav { margin-bottom: 8px !important; }
+        /* The toolbar sits directly on the sheet: curved on the outer edges, straight where they meet. */
+        .vc-bar { border-radius: 12px 12px 0 0 !important; }
+        .vc-wrap { border-radius: 0 0 12px 12px !important; }
+        .vc-bar { margin-bottom: 0 !important; }
+        .vc-wrap { margin-top: 0; border-top: 0; }
         tr.flash td.c-act { background: #e6f4ea !important; }
         tr.flash td { background: #e6f4ea !important; }
         tr.panel td { background: #f1f3f4; color: #202124; padding: 12px 14px; }
@@ -453,6 +479,19 @@
         .tb-link { position: relative; background: none; border: 0; color: #9a9a9a; font: inherit; font-weight: 600; font-size: 0.92rem; padding: 0 16px; cursor: pointer; }
         .tb-link:hover { color: #fff; }
         .tb-link.active { color: #fff; }
+        .tb-drop { position: relative; display: flex; align-items: stretch; }
+        .tb-drop .tb-link { display: inline-flex; align-items: center; gap: 4px; }
+        .tb-menu { display: none; position: absolute; top: calc(100% + 4px); left: 8px; width: 140px; padding: 4px; background: var(--card-bg); border: 1px solid #333; border-radius: 8px; }
+        .tb-menu::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 6px; } /* keeps hover across the gap */
+        .tb-drop:hover .tb-menu, .tb-drop:focus-within .tb-menu { display: block; }
+        .tb-drop.closed .tb-menu { display: none; }
+        /* While the menu is open, the green bar under Content stretches to the menu's width (menu: left 8px, 140px wide). */
+        .tb-drop .tb-link.active::after { right: auto; width: calc(100% - 32px); transition: left 0.15s ease, width 0.15s ease; }
+        .tb-drop:not(.closed):hover .tb-link.active::after, .tb-drop:not(.closed):focus-within .tb-link.active::after { left: 8px; width: 140px; }
+        @media (max-width: 720px) { .tb-drop .tb-link.active::after { width: calc(100% - 20px); } }
+        .tb-menu button { display: block; width: 100%; height: 32px; text-align: left; background: none; border: 0; border-radius: 5px; color: #b5b5b5; font: inherit; font-weight: 500; font-size: 13px; padding: 0 8px; cursor: pointer; }
+        .tb-menu button:hover { background: #333; color: #fff; }
+        .tb-menu button.active { background: #2e2e2e; color: #fff; font-weight: 700; }
         .tb-link.active::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--spotify-green); }
         .tb-msg { position: relative; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; background: var(--card-bg); color: #fff; border: 1px solid #333; border-radius: 8px; font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
         .tb-msg:hover { border-color: #555; }
@@ -622,7 +661,15 @@
             <div class="tb-brand"><span class="tb-logo"></span><span class="tb-name">Cuelistr</span><span class="tb-tag">Master</span></div>
             <nav class="tb-nav" aria-label="Sections">
                 <button type="button" class="tb-link active" id="tabbtn-home" onclick="switchTab('home')">Home</button>
-                <button type="button" class="tb-link" id="tabbtn-content" onclick="switchTab('content')">Content</button>
+                <div class="tb-drop" id="tb-drop">
+                    <button type="button" class="tb-link" id="tabbtn-content" onclick="switchTab('content')" aria-haspopup="true">Content <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+                    <div class="tb-menu">
+                        <button type="button" class="active" id="tabbtn-videos" onclick="openSub('videos')">Videos</button>
+                        <button type="button" class="" id="tabbtn-playlists" onclick="openSub('playlists')">Playlists</button>
+                        <button type="button" class="" id="tabbtn-karaoke" onclick="openSub('karaoke')">Karaoke</button>
+                        <button type="button" class="" id="tabbtn-visuals" onclick="openSub('visuals')">Visuals</button>
+                    </div>
+                </div>
                 <button type="button" class="tb-link" id="tabbtn-settings" onclick="switchTab('settings')">Settings</button>
             </nav>
             <button type="button" class="tb-msg" id="tabbtn-messages" onclick="toggleDrawer()" aria-label="Messages" aria-haspopup="dialog" aria-expanded="false">
@@ -699,25 +746,12 @@
         </div>
 
         <div id="tab-content" style="display:none">
-        <div class="seg subnav">
-            <button class="seg-btn active" id="tabbtn-videos" onclick="switchSub('videos')">Videos</button>
-            <button class="seg-btn" id="tabbtn-playlists" onclick="switchSub('playlists')">Playlists</button>
-            <button class="seg-btn" id="tabbtn-karaoke" onclick="switchSub('karaoke')">Karaoke</button>
-            <button class="seg-btn" id="tabbtn-visuals" onclick="switchSub('visuals')">Visuals</button>
-        </div>
         <div id="tab-playlists" style="display:none"></div>
         <div id="tab-karaoke" style="display:none"></div>
         <div id="tab-visuals" style="display:none"></div>
 
         <div id="tab-videos">
-            <div class="header">
-                <div>
-                    <h1>Music Videos</h1>
-                    <div class="subtitle"><span id="vc-count">Loading...</span></div>
-                </div>
-                <button class="refresh-btn" onclick="vcLoad()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg> Reload</button>
-            </div>
-            <details class="vc-helpbox">
+            <details class="vc-helpbox" id="vc-help" hidden>
                 <summary>How this table works</summary>
                 <ul>
                     <li>Shared by every event, past and future. Each cell saves when you click away.</li>
@@ -756,14 +790,20 @@
                     <select id="vc-np-event" title="Which event the Now playing and Add to queue buttons use. The catalog itself is shared by every event."></select>
                     <button class="btn btn-admin" onclick="vcFromNowPlaying()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0zM20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z"/></svg> Add now playing</button>
                 </div>
-                <div class="vc-group">
-                    <button class="btn btn-admin" onclick="vcOpenPasteModal()">Paste rows…</button>
-                    <button class="btn btn-admin" onclick="document.getElementById('vc-csv-file').click()">Import CSV</button>
-                    <button class="btn btn-admin" onclick="vcExportCsv()">Export CSV</button>
-                    <input type="file" id="vc-csv-file" accept=".csv,text/csv" style="display:none" onchange="vcImportCsv(this)">
-                </div>
                 <span class="vc-spacer"></span>
+                <span class="vc-count" id="vc-count">Loading...</span>
                 <span class="vc-status" id="vc-status"></span>
+                <details class="vc-menu" id="vc-menu">
+                    <summary class="btn btn-admin" aria-label="More actions" title="More actions">&#8943;</summary>
+                    <div class="vc-menu-list" onclick="document.getElementById('vc-menu').open = false">
+                        <button type="button" onclick="vcOpenPasteModal()">Paste rows…</button>
+                        <button type="button" onclick="document.getElementById('vc-csv-file').click()">Import CSV</button>
+                        <button type="button" onclick="vcExportCsv()">Export CSV</button>
+                        <button type="button" onclick="vcLoad()">Reload</button>
+                        <button type="button" onclick="const h = document.getElementById('vc-help'); h.hidden = !h.hidden; h.open = !h.hidden">How this table works</button>
+                    </div>
+                </details>
+                <input type="file" id="vc-csv-file" accept=".csv,text/csv" style="display:none" onchange="vcImportCsv(this)">
             </div>
             <div class="vc-wrap">
                 <table class="vc">
@@ -1457,6 +1497,15 @@
             if (tab === 'settings') loadSettings();
             if (tab === 'content') switchSub(curSub);
             else document.getElementById('dashboard').classList.remove('wide');
+        }
+        // Picking from the Content menu: show Content, on that sub-tab, and close the menu.
+        function openSub(tab) {
+            curSub = tab;
+            switchTab('content');
+            const drop = document.getElementById('tb-drop');
+            drop.classList.add('closed');
+            document.activeElement.blur();
+            drop.addEventListener('mouseleave', () => drop.classList.remove('closed'), { once: true });
         }
         function switchSub(tab) {
             curSub = tab;
@@ -2382,6 +2431,7 @@
         /* ---------- event wiring (delegated) ---------- */
         document.addEventListener('DOMContentLoaded', () => {
             const body = document.getElementById('vc-body');
+            document.addEventListener('click', e => { const m = document.getElementById('vc-menu'); if (m.open && !m.contains(e.target)) m.open = false; });
 
             body.addEventListener('change', e => {
                 const el = e.target;
