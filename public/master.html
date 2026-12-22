@@ -274,17 +274,39 @@
         .act-btn:active { background: #dadce0; }
         .act-btn.act-del:hover { background: #fce8e6; color: #c5221f; }
         .act-btn:disabled { opacity: 0.45; cursor: default; }
-        /* Only Title, Artist, YouTube, Start time and Age rating are shown. The other cells stay in the row,
+        /* Spotify ID, skip points and notes are not shown as columns. The other cells stay in the row,
            hidden, so saving, CSV import/export and pasting keep their values. */
-        table.vc th[data-k="spotifyId"], table.vc th[data-k="enabled"], table.vc th[data-k="notes"], table.vc th[data-k="kind"], table.vc th.c-skips,
-        table.vc td.c-spotify, table.vc td.c-skips, table.vc td.c-onoff, table.vc td.c-notes, table.vc td.c-kind { display: none; }
-        table.vc td.c-act { width: 1%; }
-        .more-grid { display: grid; grid-template-columns: 2fr 2fr 1fr 1fr; gap: 10px 14px; max-width: 900px; }
+        table.vc th[data-k="spotifyId"], table.vc th[data-k="notes"], table.vc th.c-skips,
+        table.vc td.c-spotify, table.vc td.c-skips, table.vc td.c-notes { display: none; }
+        .act-wrap { justify-content: center; }
+        table.vc td.c-act .tick { left: 1px; }
+        .more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; max-width: 900px; }
         .more-f { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: #5f6368; }
         .more-notes { grid-column: 1 / -1; }
         .more-grid select, table.vc .more-grid input[type=text] { width: 100%; height: 34px; padding: 0 8px; background: #fff; color: #202124; border: 1px solid #dadce0; border-radius: 6px; font-size: 0.85rem; }
         table.vc .more-grid input[type=text]:focus { border-color: #1a73e8; }
         @media (max-width: 700px) { .more-grid { grid-template-columns: 1fr; } }
+        /* Drop-down panels: one size and weight for every button, box and menu. */
+        tr.panel .pv-box .btn, tr.panel .pv-row select, table.vc tr.panel .pv-row input[type=text],
+        tr.panel .more-grid select, table.vc tr.panel .more-grid input[type=text] {
+            box-sizing: border-box; height: 32px; min-height: 32px; margin: 0; padding: 0 12px; font-family: inherit; font-size: 13px; font-weight: 500;
+            line-height: 30px; border: 1px solid #dadce0; border-radius: 6px; background-color: #fff; color: #202124; }
+        tr.panel .pv-box .btn.pv-primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+        tr.panel .pv-box .btn.pv-nudge { padding: 0 8px !important; border-radius: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px !important; }
+        tr.panel .pv-seg .pv-nudge:first-child { border-radius: 6px 0 0 6px; }
+        tr.panel .pv-seg .pv-nudge:last-child { border-radius: 0 6px 6px 0; }
+        tr.panel .pv-row select, tr.panel .more-grid select { -webkit-appearance: none; appearance: none; padding-right: 28px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6368' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; background-size: 14px; }
+        table.vc tr.panel .pv-row input[type=text] { width: 100px; }
+        table.vc tr.panel .more-grid input[type=text], tr.panel .more-grid select { width: 100%; }
+        tr.panel .pv-ctl { max-width: 460px; }
+        tr.panel .pv-skips { width: 260px; border-left: 1px solid #dadce0; padding-left: 16px; font-size: 13px; }
+        .pv-skiphead { font-weight: 700; margin-bottom: 4px; }
+        .pv-skips p, .pv-noskip { margin: 0 0 8px; font-size: 12px; color: #5f6368; line-height: 1.45; }
+        .pv-skip { display: flex; justify-content: space-between; align-items: center; background: #fff; border: 1px solid #dadce0; border-radius: 6px; margin-bottom: 4px; }
+        .pv-skip button { background: none; border: 0; cursor: pointer; color: #202124; height: 30px; padding: 0 10px; font-size: 13px; }
+        .pv-skipgo { flex: 1; text-align: left; font-family: ui-monospace, Menlo, Consolas, monospace; }
+        .pv-skiperr { color: #c5221f; font-size: 12px; }
         tr.flash td.c-act { background: #e6f4ea !important; }
         tr.flash td { background: #e6f4ea !important; }
         tr.panel td { background: #f1f3f4; color: #202124; padding: 12px 14px; }
@@ -1612,7 +1634,7 @@
                 ${txt('notes', r.notes || '', 'c-notes')}
                 ${txt('kind', vcShowKind(r.kind), 'c-kind', 'not set', 'vc-dl-kind')}
                 <td class="c-act"><span class="tick"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span><div class="act-wrap">
-                    <button type="button" class="act-btn" data-act="more" title="More options: Spotify, skip points, video on/off, notes, video type" aria-label="More options"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+                    <button type="button" class="act-btn" data-act="more" title="More options: Spotify, skip points, notes" aria-label="More options"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
                     <button type="button" class="act-btn" data-act="preview" title="Preview, and mark the start time"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="7 4 19 12 7 20 7 4" fill="currentColor" stroke="none"/></svg></button>
                     <button type="button" class="act-btn" data-act="spotify" title="Search Spotify to fill this row"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/></svg></button>
                     <button type="button" class="act-btn" data-act="queue" title="Add to queue - plays like a request (event: the dropdown next to Add now playing)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
@@ -2085,7 +2107,7 @@
             vcClosePanel();
             const el = document.createElement('tr');
             el.className = 'panel';
-            el.innerHTML = `<td colspan="7">${html}</td>`;
+            el.innerHTML = `<td colspan="9">${html}</td>`;
             tr.after(el);
             vcPanel = { tr, el, kind, player: null, timer: null };
             return el;
@@ -2095,12 +2117,9 @@
         function vcOpenMore(tr) {
             const field = (f, label, control) => `<label class="more-f more-${f}"><span>${label}</span>${control}</label>`;
             const input = (f, ph) => `<input type="text" data-more="${f}" placeholder="${ph}" autocomplete="off" spellcheck="false">`;
-            const select = (f, opts) => `<select data-more="${f}">${opts.map(o => `<option value="${o}">${o || 'Not set'}</option>`).join('')}</select>`;
             const el = vcOpenPanelRow(tr, 'more', `<div class="more-grid">
                 ${field('spotifyId', 'Spotify link/ID', input('spotifyId', 'link or ID'))}
                 ${field('skips', 'Skip points', input('skips', 'e.g. 2:14-2:31'))}
-                ${field('enabled', 'Video', select('enabled', ['ON', 'OFF']))}
-                ${field('kind', 'Video type', select('kind', ['', 'Music video', 'Visualizer', 'Lyric video', 'Audio']))}
                 ${field('notes', 'Notes', input('notes', ''))}
             </div>`);
             if (!el) return;
@@ -2113,7 +2132,26 @@
             });
             el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
         }
+        // Skip points in the preview panel. They live in the row's (hidden) skips cell, as "2:14-2:31, 3:40-3:52".
+        function vcSkipList(tr) { return tr.querySelector('[data-f="skips"]').value.split(/[,;]+/).map(x => x.trim()).filter(Boolean); }
+        function vcSetSkips(tr, list) {
+            tr.querySelector('[data-f="skips"]').value = list.join(', ');
+            vcRenderSkips(tr);
+            vcSaveRow(tr);
+        }
+        function vcRenderSkips(tr) {
+            const box = vcPanel && vcPanel.kind === 'preview' && vcPanel.tr === tr && vcPanel.el.querySelector('#vc-pv-skiplist');
+            if (!box) return;
+            const list = vcSkipList(tr);
+            box.innerHTML = list.length ? list.map((x, i) => `<div class="pv-skip"><button type="button" class="pv-skipgo" data-pv="skipgo" data-i="${i}" title="Go to the start of this skip">${escapeHtml(x.replace('-', ' to '))}</button><button type="button" class="pv-skipdel" data-pv="skipdel" data-i="${i}" title="Remove this skip" aria-label="Remove this skip">&times;</button></div>`).join('') : '<div class="pv-noskip">None yet</div>';
+            const src = tr.querySelector('[data-f="skips"]');
+            vcPanel.el.querySelector('#vc-pv-skiperr').textContent = src.classList.contains('bad') ? 'Not saved: ' + src.title : '';
+            const from = vcPanel.skipFrom;
+            vcPanel.el.querySelector('#vc-pv-skipmark').textContent = from == null ? 'Start skip here' : 'End skip here (from ' + vcFmtStart(from) + ')';
+            vcPanel.el.querySelector('#vc-pv-skipcancel').hidden = from == null;
+        }
         function vcSyncMore(tr) {
+            vcRenderSkips(tr);
             if (!vcPanel || vcPanel.kind !== 'more' || vcPanel.tr !== tr) return;
             vcPanel.el.querySelectorAll('[data-more]').forEach(el => {
                 if (el === document.activeElement && el.tagName === 'INPUT') return; // don't overwrite typing
@@ -2157,9 +2195,9 @@
                         <input type="range" class="pv-seek" id="vc-pv-seek" min="0" max="0" step="1" value="0">
                         <div class="pv-row">
                             <button class="btn btn-admin" data-pv="toggle">Play / Pause</button>
-                            <select id="vc-pv-rate" title="Playback speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option></select>
-                            <span class="pv-sep"></span>
-                            <input type="text" id="vc-pv-type" placeholder="m:ss.mmm" title="Type a time and press Enter">
+                            <select id="vc-pv-rate" title="Playback speed" aria-label="Playback speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option></select>
+                            <span class="pv-spacer"></span>
+                            <input type="text" id="vc-pv-type" placeholder="m:ss.mmm" title="Type a time and press Enter" aria-label="Time to go to">
                             <button class="btn btn-admin" data-pv="goto">Go to time</button>
                         </div>
                         <div class="pv-nudges">
@@ -2174,9 +2212,17 @@
                         </div>
                         <details class="pv-hint"><summary>Keyboard shortcuts and tips</summary><p>Left/Right = 0.1s, Shift = 1s, Alt = 0.01s, Alt+Shift = 1ms (when not typing in a box). Tip: pause, drop the speed to 0.25x, and nudge. The clock always shows the exact time you will save, even if the picture can only land on the nearest video frame.</p></details>
                     </div>
+                    ${fromSuggest ? '' : `<div class="pv-skips">
+                        <div class="pv-skiphead">Skip points</div>
+                        <p>Parts of the video to jump over. Pause where the skip begins and press the button, then again where it ends.</p>
+                        <div id="vc-pv-skiplist"></div>
+                        <div class="pv-row"><button class="btn btn-admin" data-pv="skipmark" id="vc-pv-skipmark">Start skip here</button><button class="btn btn-admin" data-pv="skipcancel" id="vc-pv-skipcancel" hidden>Cancel</button></div>
+                        <div class="pv-skiperr" id="vc-pv-skiperr" role="alert"></div>
+                    </div>`}
                 </div>`);
             if (!el) return;
             el.dataset.video = videoId;
+            vcRenderSkips(tr);
             await vcLoadYT();
             if (!vcPanel || vcPanel.el !== el) return;
             const saved = vcRows.find(r => r.id === tr.dataset.id);
@@ -2411,6 +2457,20 @@
                         vcSaveRow(tr);
                         const sv = document.getElementById('vc-pv-saved'); if (sv) sv.textContent = vcFmtStart(ms);
                         vcToast('Start set to ' + vcFmtStart(ms) + '.');
+                    } else if (btn.dataset.pv === 'skipmark') {
+                        const ms = Math.round(vcPvNow());
+                        if (vcPanel.skipFrom == null) { vcPanel.skipFrom = ms; vcRenderSkips(tr); return; }
+                        const from = vcPanel.skipFrom;
+                        if (ms <= from) { vcToast('The skip has to end after ' + vcFmtStart(from) + '.'); return; }
+                        vcPanel.skipFrom = null;
+                        vcSetSkips(tr, vcSkipList(tr).concat(vcFmtStart(from) + '-' + vcFmtStart(ms)));
+                    } else if (btn.dataset.pv === 'skipcancel') {
+                        vcPanel.skipFrom = null; vcRenderSkips(tr);
+                    } else if (btn.dataset.pv === 'skipgo') {
+                        const ms = vcParseClock(vcSkipList(tr)[Number(btn.dataset.i)].split('-')[0]);
+                        if (ms !== null) vcPvSeek(ms);
+                    } else if (btn.dataset.pv === 'skipdel') {
+                        vcSetSkips(tr, vcSkipList(tr).filter((x, i) => i !== Number(btn.dataset.i)));
                     } else if (btn.dataset.pv === 'jump') {
                         const saved = vcRows.find(r => r.id === tr.dataset.id);
                         vcPvSeek(Math.max(0, (saved && saved.startMs) || 0));
@@ -2870,7 +2930,7 @@
         // the columns are scaled to fill the table exactly. Dragged widths are remembered
         // on this browser; double-click any edge to go back to fitting the screen.
         (function () {
-            const KEY = 'vcColWidths.v3';   // v3: hidden columns removed from the layout
+            const KEY = 'vcColWidths.v4';   // v4: Video ON/OFF and type shown again; # and buttons fixed
             const table = document.querySelector('table.vc');
             if (!table) return;
             const wrap = table.closest('.vc-wrap');
@@ -2878,9 +2938,9 @@
             const shown = allThs.map(th => getComputedStyle(th).display !== 'none'); // hidden columns get no <col>
             const ths = allThs.filter((th, i) => shown[i]);
             const N = ths.length - 1;                       // resizable columns (all but actions)
-            const BASE = [56, 210, 210, 190, 180, 96, 210, 130, 170, 210, 130].filter((w, i) => shown[i]); // # Title Artist Spotify YouTube Start Skips ON/OFF Rating Notes Type
+            const BASE = [56, 210, 210, 190, 180, 120, 210, 150, 170, 210, 130].filter((w, i) => shown[i]); // # Title Artist Spotify YouTube Start Skips ON/OFF Rating Notes Type
             const MIN  = [46, 80, 80, 80, 80, 64, 100, 100, 120, 80, 80].filter((w, i) => shown[i]);
-            const ACT_MIN = 160;
+            const NUM_W = 46, ACT_W = 160;               // fixed: the # and buttons columns never change width
             const baseSum = BASE.reduce((a, b) => a + b, 0);
             let widths = null;                               // null = auto-fit
 
@@ -2894,20 +2954,24 @@
             table.insertBefore(colgroup, table.firstChild);
             table.style.tableLayout = 'fixed';
 
+            function room() { return Math.max(0, (wrap ? wrap.clientWidth : 1400) - ACT_W - 2); }
             function fit() {
-                const room = Math.max(0, (wrap ? wrap.clientWidth : 1400) - ACT_MIN - 2);
-                const k = room / baseSum;                       // scale up OR down so the table fits the screen
-                return BASE.map((w, i) => Math.max(MIN[i], Math.round(w * k)));
+                const k = Math.max(0, room() - NUM_W) / (baseSum - BASE[0]);   // scale the other columns to fill the screen
+                return BASE.map((w, i) => i === 0 ? NUM_W : Math.max(MIN[i], Math.floor(w * k)));
             }
             function apply() {
                 if (!widths && wrap && wrap.clientWidth < 300) return;   // hidden tab: nothing to measure yet
-                const w = widths || fit();
-                cols.forEach((c, i) => { c.style.width = i < N ? w[i] + 'px' : ''; });
-                table.style.minWidth = (w.reduce((a, b) => a + b, 0) + ACT_MIN) + 'px';
+                const w = (widths || fit()).slice();
+                w[0] = NUM_W;
+                // Spare room goes to the last data column, so the fixed columns stay fixed.
+                w[N - 1] += Math.max(0, room() - w.reduce((a, b) => a + b, 0));
+                cols.forEach((c, i) => { c.style.width = (i < N ? w[i] : ACT_W) + 'px'; });
+                table.style.width = table.style.minWidth = (w.reduce((a, b) => a + b, 0) + ACT_W) + 'px';
             }
             function reset() { widths = null; try { localStorage.removeItem(KEY); } catch (e) {} apply(); }
 
             ths.slice(0, N).forEach((th, i) => {
+                if (i === 0) return;                            // # is fixed
                 const h = document.createElement('span');
                 h.className = 'col-resize';
                 h.title = 'Drag to resize. Double-click to reset all columns.';
@@ -2933,8 +2997,8 @@
 
             // Re-fit whenever the table's box changes size: window resize, or the
             // Videos tab being shown for the first time (it starts hidden).
-            if (wrap && window.ResizeObserver) new ResizeObserver(() => { if (!widths) apply(); }).observe(wrap);
-            else window.addEventListener('resize', () => { if (!widths) apply(); });
+            if (wrap && window.ResizeObserver) new ResizeObserver(() => apply()).observe(wrap);
+            else window.addEventListener('resize', () => apply());
             apply();
         })();
     </script>
