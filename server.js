@@ -3874,6 +3874,14 @@ function slugifyEventName(str) {
 // current password double as an admin credential later (requireAdminAuth
 // below) and what makes the event show up in "My Events".
 app.post('/api/events', createEventLimiter, requireAccountAuth, async (req, res) => {
+    const gs = await getSettings();
+    if (!gs.allowEventCreation) return res.status(403).json({ error: 'Creating new events is paused right now. Please try again later.' });
+    if (gs.maxEventsPerAccount > 0) {
+        try {
+            const owned = events.getUserEventSlugs ? await events.getUserEventSlugs(req.accountUsername) : await events.getUserOwnedEventsSummary(req.accountUsername);
+            if (Array.isArray(owned) && owned.length >= gs.maxEventsPerAccount) return res.status(403).json({ error: `Each account can have up to ${gs.maxEventsPerAccount} event${gs.maxEventsPerAccount === 1 ? '' : 's'}.` });
+        } catch (e) { /* if the count can't be read, don't block creation */ }
+    }
     const { eventName, adminPassword, latitude, longitude, venueName, templateConfig } = req.body || {};
     // A venue location is now required at creation time - a client-side
     // check enforces this in new-event.html, but that's bypassable via a
@@ -3891,6 +3899,10 @@ app.post('/api/events', createEventLimiter, requireAccountAuth, async (req, res)
         if (!result.error || result.error !== 'That event URL is already taken.') break;
     }
     if (result.error) return res.status(400).json({ error: result.error });
+    try {
+        const created = await events.getEvent(result.event.slug);
+        if (created && created.systemConfigs && created.systemConfigs.siteMode !== gs.defaultSiteMode) { created.systemConfigs.siteMode = gs.defaultSiteMode; events.scheduleSave(created.slug); }
+    } catch (e) { /* default access is best-effort */ }
     res.json({ success: true, slug: result.event.slug });
 });
 
@@ -3908,6 +3920,7 @@ function statusForAccountError(message, fallback) {
 // ============================================================
 
 app.post('/api/account/signup', accountAuthLimiter, async (req, res) => {
+    if (!(await getSettings()).allowSignups) return res.status(403).json({ error: 'New sign-ups are paused right now. Please try again later.' });
     const { username, email, password } = req.body || {};
     const result = await events.createUser(username, email, password);
     if (result.error) return res.status(statusForAccountError(result.error, 400)).json({ error: result.error });
@@ -3915,7 +3928,7 @@ app.post('/api/account/signup', accountAuthLimiter, async (req, res) => {
     const created = await events.getUser(result.user.username);
     const tokenForLink = created ? approvalToken(created) : null;
     const approveUrl = tokenForLink ? `${siteOrigin(req)}/approve?u=${encodeURIComponent(result.user.username)}&t=${tokenForLink}` : null;
-    sendOwnerSignupEmail(result.user, approveUrl).catch(err => console.error('[SIGNUP] Owner email error:', err.message));
+    if ((await getSettings()).emailOnNewAccount) sendOwnerSignupEmail(result.user, approveUrl).catch(err => console.error('[SIGNUP] Owner email error:', err.message));
     res.json({ success: true, pending: true, username: result.user.username });
 });
 
@@ -3980,6 +3993,55 @@ app.post('/api/account/forgot-password', forgotPasswordLimiter, async (req, res)
     res.json(generic);
 });
 
+// ============================================================
+// Global settings + master inbox (stored in Redis, edited from /master)
+// ============================================================
+const SETTINGS_KEY = 'cuelistr:global-settings';
+const SETTINGS_DEFAULTS = { allowSignups: true, allowEventCreation: true, maxEventsPerAccount: 0, defaultSiteMode: 'basic', emailOnNewAccount: true, emailOnSupport: true };
+let settingsCache = null, settingsCacheAt = 0;
+function cleanSettings(raw) {
+    const o = Object.assign({}, SETTINGS_DEFAULTS), r = raw && typeof raw === 'object' ? raw : {};
+    for (const k of ['allowSignups', 'allowEventCreation', 'emailOnNewAccount', 'emailOnSupport']) if (typeof r[k] === 'boolean') o[k] = r[k];
+    const max = parseInt(r.maxEventsPerAccount, 10);
+    if (Number.isInteger(max) && max >= 0 && max <= 1000) o.maxEventsPerAccount = max;
+    if (r.defaultSiteMode === 'basic' || r.defaultSiteMode === 'full') o.defaultSiteMode = r.defaultSiteMode;
+    return o;
+}
+async function getSettings() {
+    if (settingsCache && Date.now() - settingsCacheAt < 30000) return settingsCache;
+    try {
+        const raw = await events.redis(['GET', SETTINGS_KEY]);
+        settingsCache = cleanSettings(raw ? JSON.parse(raw) : {});
+    } catch (e) { settingsCache = settingsCache || cleanSettings({}); }
+    settingsCacheAt = Date.now();
+    return settingsCache;
+}
+async function saveSettings(patch) {
+    const next = cleanSettings(Object.assign({}, await getSettings(), patch));
+    await events.redis(['SET', SETTINGS_KEY, JSON.stringify(next)]);
+    settingsCache = next; settingsCacheAt = Date.now();
+    return next;
+}
+
+const INBOX_KEY = 'cuelistr:inbox';
+let inboxChain = Promise.resolve();
+function inboxLock(fn) { const p = inboxChain.then(fn); inboxChain = p.catch(() => {}); return p; }
+async function inboxRead() {
+    const raw = await events.redis(['GET', INBOX_KEY]);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+}
+async function inboxWrite(list) { await events.redis(['SET', INBOX_KEY, JSON.stringify(list.slice(0, 300))]); }
+function inboxAdd(item) {
+    return inboxLock(async () => {
+        const list = await inboxRead();
+        const entry = Object.assign({ id: crypto.randomBytes(8).toString('hex'), status: 'new', createdAt: Date.now(), replies: [] }, item);
+        list.unshift(entry);
+        await inboxWrite(list);
+        return entry;
+    }).catch(err => { console.error('[INBOX] Could not store message:', err.message); return null; });
+}
+
 // Support form (the /help page, opened from the admin and manager sidebars). Goes to OWNER_EMAIL -
 // the same inbox that gets the "new account waiting" emails - with Reply-To set to the sender.
 const SUPPORT_TOPICS = { question: 'Question', problem: 'Something isn\u2019t working', spotify: 'Spotify / playback', account: 'Account or login', feature: 'Feature request', other: 'Other' };
@@ -3998,22 +4060,38 @@ app.post('/api/support', supportLimiter, async (req, res) => {
     if (!events.isValidEmail(email)) return res.status(400).json({ error: 'Enter a valid email address so we can reply.' });
     if (!subject) return res.status(400).json({ error: 'Add a short subject.' });
     if (message.length < 10) return res.status(400).json({ error: 'Tell us a little more about what you need.' });
-    if (!OWNER_EMAIL) {
-        console.error('[SUPPORT] OWNER_EMAIL is not set - support message not sent.');
-        return res.status(503).json({ error: 'Support messages aren\u2019t available right now. Please try again later.' });
-    }
     let account = null;
     try { account = await getSessionUsername(req, res); } catch (e) { /* not logged in */ }
     const topicLabel = SUPPORT_TOPICS[topic];
-    const rows = [['From', name ? `${name} <${email}>` : email], ['Topic', topicLabel], ['Account', account || 'not logged in'], ['Event', eventSlug || 'none given'], ['Sent from', source]];
-    const html = emailShell(`<h2 style="margin:0 0 12px">Cuelistr support message</h2>
+    const stored = await inboxAdd({ type: 'support', from: { name, email }, subject, message, topic: topicLabel, eventSlug, account: account || '', source });
+    let sent = false;
+    if (OWNER_EMAIL && (await getSettings()).emailOnSupport) {
+        const rows = [['From', name ? `${name} <${email}>` : email], ['Topic', topicLabel], ['Account', account || 'not logged in'], ['Event', eventSlug || 'none given'], ['Sent from', source]];
+        const html = emailShell(`<h2 style="margin:0 0 12px">Cuelistr support message</h2>
         ${rows.map(([k, v]) => `<p style="margin:0 0 4px"><b>${escEmail(k)}:</b> ${escEmail(v)}</p>`).join('')}
         <p style="margin:16px 0 4px"><b>${escEmail(subject)}</b></p>
         <div style="white-space:pre-wrap;background:#f4f4f4;border-radius:8px;padding:12px 14px;line-height:1.5">${escEmail(message).replace(/\n/g, '<br>')}</div>
         <p style="color:#666;font-size:13px">Reply to this email to answer ${escEmail(name || email)} directly.</p>`);
-    const text = `Cuelistr support message\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${subject}\n\n${message}`;
-    const sent = await sendBrevoEmail(OWNER_EMAIL, `Cuelistr support (${topicLabel}): ${subject}`, html, text, email);
-    if (!sent) return res.status(502).json({ error: 'Could not send your message right now. Please try again in a few minutes.' });
+        const text = `Cuelistr support message\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${subject}\n\n${message}`;
+        sent = await sendBrevoEmail(OWNER_EMAIL, `Cuelistr support (${topicLabel}): ${subject}`, html, text, email);
+    }
+    if (!stored && !sent) return res.status(502).json({ error: 'Could not send your message right now. Please try again in a few minutes.' });
+    res.json({ success: true });
+});
+
+// Reports about an event (e.g. from a guest page). Stored in the master inbox only.
+app.post('/api/report', supportLimiter, async (req, res) => {
+    const b = req.body || {};
+    if (typeof b.website === 'string' && b.website.trim()) return res.json({ success: true });
+    const oneLine = (v, max) => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').trim().slice(0, max);
+    const slugRaw = oneLine(b.eventSlug, 60);
+    const eventSlug = /^[A-Za-z0-9_-]+$/.test(slugRaw) ? slugRaw : '';
+    const reason = oneLine(b.reason, 120) || 'Report';
+    const message = String(b.message == null ? '' : b.message).replace(/\r\n/g, '\n').trim().slice(0, 2000);
+    const email = oneLine(b.email, 200);
+    if (!eventSlug) return res.status(400).json({ error: 'Missing event.' });
+    const stored = await inboxAdd({ type: 'report', from: { name: '', email: events.isValidEmail(email) ? email : '' }, subject: reason, message, topic: 'Report', eventSlug, account: '', source: 'guest page' });
+    if (!stored) return res.status(502).json({ error: 'Could not send your report right now.' });
     res.json({ success: true });
 });
 
@@ -4507,6 +4585,77 @@ function requireMaster(req, res, next) {
 }
 const catalogApi = express.Router();
 app.use('/api/master/catalog', catalogAuthLimiter, requireMaster, catalogApi);
+
+// ---- Master inbox (support messages, reports) ----
+const inboxApi = express.Router();
+app.use('/api/master/inbox', catalogAuthLimiter, requireMaster, inboxApi);
+inboxApi.get('/', async (req, res) => {
+    try { res.json({ items: await inboxRead() }); } catch (e) { res.status(500).json({ error: 'Could not load messages.' }); }
+});
+inboxApi.post('/:id/status', async (req, res) => {
+    const status = req.body && req.body.status;
+    if (!['new', 'read', 'resolved'].includes(status)) return res.status(400).json({ error: 'Bad status.' });
+    try {
+        const item = await inboxLock(async () => {
+            const list = await inboxRead(); const it = list.find(x => x.id === req.params.id);
+            if (!it) return null;
+            it.status = status; await inboxWrite(list); return it;
+        });
+        if (!item) return res.status(404).json({ error: 'Message not found.' });
+        res.json({ success: true, item });
+    } catch (e) { res.status(500).json({ error: 'Could not update the message.' }); }
+});
+inboxApi.post('/:id/reply', async (req, res) => {
+    const text = String((req.body && req.body.text) || '').trim().slice(0, 4000);
+    if (text.length < 2) return res.status(400).json({ error: 'Write a reply first.' });
+    try {
+        const list = await inboxRead(); const it = list.find(x => x.id === req.params.id);
+        if (!it) return res.status(404).json({ error: 'Message not found.' });
+        const to = it.from && it.from.email;
+        if (!to) return res.status(400).json({ error: 'This message has no email address to reply to.' });
+        const subject = 'Re: ' + (it.subject || 'Your message to Cuelistr');
+        const html = emailShell(`<div style="white-space:pre-wrap;line-height:1.5">${escEmail(text).replace(/\n/g, '<br>')}</div><p style="color:#666;font-size:13px;margin-top:20px">In reply to: ${escEmail(it.subject || '')}</p>`);
+        const sent = await sendBrevoEmail(to, subject, html, text, OWNER_EMAIL || undefined);
+        if (!sent) return res.status(502).json({ error: 'The email could not be sent right now.' });
+        const item = await inboxLock(async () => {
+            const cur = await inboxRead(); const x = cur.find(y => y.id === req.params.id);
+            if (!x) return null;
+            x.replies = (x.replies || []).concat([{ at: Date.now(), text }]); if (x.status === 'new') x.status = 'read';
+            await inboxWrite(cur); return x;
+        });
+        res.json({ success: true, item });
+    } catch (e) { res.status(500).json({ error: 'Could not send the reply.' }); }
+});
+inboxApi.delete('/:id', async (req, res) => {
+    try {
+        await inboxLock(async () => { const list = await inboxRead(); await inboxWrite(list.filter(x => x.id !== req.params.id)); });
+        res.json({ success: true });
+    } catch (e) { res.status(500).json({ error: 'Could not delete the message.' }); }
+});
+
+// ---- Global settings ----
+const settingsApi = express.Router();
+app.use('/api/master/settings', catalogAuthLimiter, requireMaster, settingsApi);
+settingsApi.get('/', async (req, res) => { res.json({ settings: await getSettings(), emailConfigured: !!(BREVO_API_KEY && BREVO_FROM_EMAIL), ownerEmailSet: !!OWNER_EMAIL }); });
+settingsApi.post('/', async (req, res) => {
+    try { res.json({ settings: await saveSettings(req.body || {}) }); } catch (e) { res.status(500).json({ error: 'Could not save settings.' }); }
+});
+
+// ---- Email an event's host from the master panel ----
+app.post('/api/master/events/:slug/contact-host', catalogAuthLimiter, requireMaster, async (req, res) => {
+    const subject = String((req.body && req.body.subject) || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
+    const message = String((req.body && req.body.message) || '').trim().slice(0, 4000);
+    if (!subject) return res.status(400).json({ error: 'Add a subject.' });
+    if (message.length < 2) return res.status(400).json({ error: 'Write a message first.' });
+    const event = await events.getEvent(req.params.slug);
+    if (!event) return res.status(404).json({ error: 'Event not found.' });
+    const host = event.ownerUsername ? await events.getUser(event.ownerUsername) : null;
+    if (!host || !host.email) return res.status(400).json({ error: 'This event has no host account with an email address.' });
+    const html = emailShell(`<p style="margin:0 0 12px">Hi ${escEmail(host.username)},</p><div style="white-space:pre-wrap;line-height:1.5">${escEmail(message).replace(/\n/g, '<br>')}</div><p style="color:#666;font-size:13px;margin-top:20px">About your event: ${escEmail((event.systemConfigs && event.systemConfigs.eventName) || event.slug)}</p>`);
+    const sent = await sendBrevoEmail(host.email, subject, html, message, OWNER_EMAIL || undefined);
+    if (!sent) return res.status(502).json({ error: 'The email could not be sent right now.' });
+    res.json({ success: true });
+});
 
 catalogApi.get('/rows', async (req, res) => {
     try {
