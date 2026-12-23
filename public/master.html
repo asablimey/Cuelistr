@@ -3098,5 +3098,130 @@
             apply();
         })();
     </script>
+    <!-- Adjust popout: tune the video that is playing right now. Saves straight to the video catalogue. -->
+    <style>
+        #adj-open { position: fixed; right: 16px; bottom: 16px; z-index: 900; }
+        #adj { position: fixed; inset: 0; z-index: 3000; overflow: auto; padding: 16px; background: #fff; color: #202124; color-scheme: light; font-size: 14px; }
+        #adj select, #adj input { width: 100%; box-sizing: border-box; padding: 9px; margin: 4px 0 12px; border: 1px solid #dadce0; border-radius: 6px; font: inherit; background: #fff; color: inherit; }
+        #adj button { padding: 11px 0; border: 1px solid #dadce0; border-radius: 6px; background: #f8f9fa; color: inherit; font: inherit; cursor: pointer; }
+        #adj .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+        #adj .big { font-size: 34px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+        #adj button:disabled { opacity: .4; cursor: default; }
+    </style>
+    <script>
+    (function () {
+        const dash = document.getElementById('dashboard');
+        if (new URLSearchParams(location.search).get('adjust') !== '1') {
+            const b = document.createElement('button');
+            b.type = 'button'; b.id = 'adj-open'; b.className = 'btn btn-admin'; b.textContent = 'Adjust playing video';
+            b.onclick = async () => {
+                const url = location.pathname + '?adjust=1';
+                // Chrome and Edge: a floating window that stays on top of other windows. Keep this master tab open.
+                if (window.documentPictureInPicture) {
+                    try {
+                        const pip = await window.documentPictureInPicture.requestWindow({ width: 380, height: 640 });
+                        const frame = pip.document.createElement('iframe');
+                        frame.src = location.origin + url;
+                        frame.title = 'Adjust video';
+                        frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+                        pip.document.body.appendChild(frame);
+                        return;
+                    } catch (e) { /* refused: use an ordinary pop-up instead */ }
+                }
+                showToast('This browser cannot keep the window on top. Use Chrome or Edge on a computer.', 'error');
+                window.open(url, 'cuelistrAdjust', 'width=380,height=640');
+            };
+            dash.appendChild(b);
+            return;
+        }
+        document.title = 'Adjust video';
+        const el = document.createElement('div');
+        el.id = 'adj';
+        el.innerHTML = `
+            <label for="adj-event">Event</label><select id="adj-event"></select>
+            <strong id="adj-title"></strong>
+            <p id="adj-status" role="status">Loading…</p>
+            <fieldset id="adj-controls" disabled style="border:0;padding:0;margin:0">
+                <div class="big" id="adj-time">0.0s</div>
+                <p style="text-align:center;margin:0 0 10px">Video start time</p>
+                <p>Video is behind the music</p>
+                <div class="row"><button data-d="100">+0.1s</button><button data-d="500">+0.5s</button><button data-d="1000">+1s</button></div>
+                <p>Video is ahead of the music</p>
+                <div class="row"><button data-d="-100">−0.1s</button><button data-d="-500">−0.5s</button><button data-d="-1000">−1s</button></div>
+                <div class="row" style="grid-template-columns:1fr"><button id="adj-undo">Undo all changes to this video</button></div>
+                <label for="adj-skips">Skip points (video times)</label><input id="adj-skips" placeholder="2:14-2:31">
+            </fieldset>`;
+        dash.appendChild(el);
+        const $ = id => document.getElementById('adj-' + id);
+        const hdr = () => ({ 'x-admin-password': masterPassword, 'Content-Type': 'application/json' });
+        let row = null, original = 0, chain = Promise.resolve(), saving = 0, timer = null;
+
+        const show = () => { $('time').textContent = (row.startMs / 1000).toFixed(1) + 's'; };
+        const skipText = list => (list || []).map(s => vcFmtStart(s.fromMs) + '-' + vcFmtStart(s.toMs)).join(', ');
+
+        // Saves run one after another, each for the row that was on screen when it was made.
+        function save(id, change) {
+            saving++; $('status').textContent = 'Saving…';
+            chain = chain.then(async () => {
+                try {
+                    const res = await fetch('/api/master/catalog/row', { method: 'POST', headers: hdr(), body: JSON.stringify(Object.assign({ id }, change)) });
+                    const d = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(d.errors ? Object.values(d.errors).join(' ') : d.error || 'Server error ' + res.status);
+                    $('status').textContent = 'Saved';
+                } catch (e) { $('status').textContent = 'Not saved. ' + e.message; }
+                saving--;
+            });
+        }
+        function setStart(ms) {
+            row.startMs = Math.max(-600000, Math.min(600000, ms)); show();
+            const id = row.id, startMs = row.startMs;
+            clearTimeout(timer); timer = setTimeout(() => save(id, { startMs }), 350);
+        }
+        el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => setStart(row.startMs + Number(b.dataset.d)));
+        $('undo').onclick = () => setStart(original);
+        $('skips').onchange = () => save(row.id, { skips: $('skips').value });
+
+        function idle(message) { row = null; $('controls').disabled = true; $('title').textContent = ''; $('status').textContent = message; }
+
+        let shownTrack = null;
+        async function poll() {
+            const slug = $('event').value;
+            if (slug && !saving) {
+                try {
+                    const res = await fetch('/e/' + encodeURIComponent(slug) + '/api/music-video', { cache: 'no-store' });
+                    const d = await res.json();
+                    const rowId = d.catalog && d.catalog.rowId;
+                    if (res.status === 403) idle('This event is in Basic mode, so it has no videos.');
+                    else if (row && d.matched && !d.isPlaying && d.trackId === shownTrack) { /* paused: keep the controls */ }
+                    else if (!d.matched) idle('No video is playing right now.');
+                    else if (!rowId || d.source !== 'catalog') idle('This video is not in the catalogue, so there is nothing to save to.');
+                    else if (!row || row.id !== rowId) {
+                        const list = await (await fetch('/api/master/catalog/rows', { headers: hdr() })).json();
+                        const found = (list.rows || []).find(r => r.id === rowId);
+                        if (found && slug === $('event').value) {
+                            row = found; original = row.startMs || 0; row.startMs = original; shownTrack = d.trackId;
+                            $('title').textContent = (d.title || row.song) + ' by ' + (d.artist || row.artist);
+                            $('skips').value = skipText(row.skips);
+                            $('controls').disabled = false; $('status').textContent = 'Changes save as you make them.'; show();
+                        }
+                    }
+                } catch (e) { $('status').textContent = 'Could not reach the server. Retrying…'; }
+            }
+            setTimeout(poll, 2000);
+        }
+        // Wait for the master sign-in, then list the events.
+        (async function start() {
+            if (!masterPassword || dash.style.display !== 'block') return setTimeout(start, 500);
+            try {
+                const d = await (await fetch('/api/master/events', { headers: hdr() })).json();
+                (d.events || []).forEach(e => $('event').add(new Option(e.eventName || e.slug, e.slug)));
+                const last = localStorage.getItem('cuelistr_adjust_event');
+                if ([...$('event').options].some(o => o.value === last)) $('event').value = last;
+                $('event').onchange = () => { localStorage.setItem('cuelistr_adjust_event', $('event').value); idle('Loading…'); };
+                poll();
+            } catch (e) { setTimeout(start, 3000); }
+        })();
+    })();
+    </script>
 </body>
 </html>
