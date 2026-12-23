@@ -8666,7 +8666,10 @@ async function fetchSyncedLyrics(title, artist, durationMs) {
         // match first, then closest length, then the OLDEST upload (the original is normally uploaded before any translation).
         const nt = lyricsNorm(t), na = lyricsNorm(a);
         const score = r => (lyricsNorm(r.trackName) === nt ? 4 : 0) + (lyricsNorm(r.artistName) === na ? 4 : (na && lyricsNorm(r.artistName).includes(na) ? 2 : 0));
+        // A different edit of the song has lyrics timed differently, so matching the length comes before matching names.
+        const sameLength = r => (!dur || Math.abs((Number(r.duration) || dur) - dur) <= 2) ? 1 : 0;
         const best = list.filter(usable).sort((x, y) =>
+            (sameLength(y) - sameLength(x)) ||
             (score(y) - score(x)) ||
             (Math.abs((Number(x.duration) || dur) - dur) - Math.abs((Number(y.duration) || dur) - dur)) ||
             ((Number(x.id) || Infinity) - (Number(y.id) || Infinity)))[0];
