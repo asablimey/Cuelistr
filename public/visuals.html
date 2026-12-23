@@ -2043,6 +2043,10 @@
         let mvClock = null;
         let mvSeekLatencyMs = 800;   // learned: how long a load/seek takes to actually resume - shared by both slots
         let mvLastCorrectionAt = 0;
+        // Set when a person changes this video's start time in the master catalog while it is on screen:
+        // mvCheck then seeks to the new point straight away instead of nudging toward it for ages.
+        let mvOffsetSeen = null;       // { key: 'trackId|videoId', ms } - the start time last read from the server
+        let mvOffsetHotSeek = false;
         // The YouTube player's time reading may update in coarse steps rather
         // than continuously, which would make the video look further behind
         // than it is. So it's sampled often, and the moment the reading last
@@ -2099,15 +2103,9 @@
         // Set from Admin -> Settings -> Content -> Music Videos (sent with every poll); 30 until the first poll arrives.
         let MV_INFO_POPUP_WINDOW_SEC = 30;
         // Spotify crossfade handling: the server reports the new track the
-        // moment the crossfade begins, which is well before the new song is
-        // really "the" song. The video cut is held until the new song has
-        // been playing this long, and the popup flips to the new song's info
-        // this much BEFORE that cut.
-        const MV_SWITCH_AFTER_SONG_START_MS = 6000;
+        // moment the crossfade begins, so the video cuts halfway through the
+        // overlap, and the popup flips to the new song's info this much before.
         const MV_INFO_LEAD_BEFORE_SWITCH_MS = 1000;
-        // Only treat a track change as a natural (crossfaded) transition if the
-        // old song was this close to its end; a manual skip cuts straight away.
-        const MV_NATURAL_TRANSITION_WINDOW_MS = 20000;
         // Your Spotify crossfade (10-12s). Used only to work out when the video is
         // going to be cut, so the end-of-video song info can start a full
         // MV_INFO_POPUP_WINDOW_SEC before that cut.
@@ -2415,7 +2413,7 @@
             const driftMs = Math.abs((cur - mvTargetSec()) * 1000);
             if (driftMs <= 120 || age > 2500) {
                 warm = null;
-                if (w.cold) revealMusicVideo(); else completeHandoff();
+                if (w.cold) revealMusicVideo(); else if (mvReadyToCut(w.trackId)) completeHandoff();
                 return;
             }
             if (Date.now() - w.lastSeek > 450 && w.seeks < 3) {
@@ -2431,7 +2429,7 @@
         function mvPredictedSwitchCheck() {
             if (mvMixOn()) return;   // songs are being trimmed: only cut when Spotify really reports the change
             if (!songClock || !songClock.isPlaying || !songClock.durationMs) return;
-            if (mvExpectedSwitch) return;
+            if (mvExpectedSwitch || (mvTrans && mvTrans.trackId !== currentVideoTrackId)) return;
             if (!mvLastPoll || Date.now() - mvLastPollAt > MV_PREDICT_FRESH_MS) return;
             if (!mvLastPoll.clock || !mvLastPoll.clock.isPlaying || mvLastPoll.clock.trackId !== songClock.trackId) return;
             const endAt = songClock.base + songClock.durationMs;
@@ -3152,7 +3150,7 @@
         // one are just whichever slot happens to be active at the moment
         // this runs. The logo itself only tracks mvRevealed, so it's up
         // for the whole time any video is genuinely on screen.
-        let mvInfoTrackId = null, mvInfoShownAt = 0;
+        let mvInfoTrackId = null, mvInfoShownAt = 0, mvAnnounced = null, mvFirstSincePageLoad = true;
         function mvUpdateOverlay() {
             const logo = document.getElementById('mv-logo');
             const pop = document.getElementById('mv-info-pop');
@@ -3170,10 +3168,14 @@
                 try { cur = st.yt.getCurrentTime(); } catch (e) { /* not ready yet */ }
                 try { dur = st.yt.getDuration(); } catch (e) { /* not ready yet */ }
             }
-            // The song info follows the VIDEO, never the song's clock (so trimmed songs, e.g. Spotify Mix, can't move it):
+            // The song info follows what is ON SCREEN:
             // it shows for the first N seconds after this video appears on screen, and for the last N seconds of the
             // video itself. (A re-sync or skip swaps in a copy of the same song, which does not restart the start window.)
-            if (mvInfoTrackId !== currentVideoTrackId) { mvInfoTrackId = currentVideoTrackId; mvInfoShownAt = Date.now(); }
+            if (mvInfoTrackId !== currentVideoTrackId) { mvInfoTrackId = currentVideoTrackId; mvInfoShownAt = mvAnnounced && mvAnnounced.trackId === currentVideoTrackId ? mvAnnounced.at : Date.now();
+                // A reload part-way through a song is not the video "appearing": no start popup then.
+                if (mvFirstSincePageLoad && songClock && songClock.isPlaying && Date.now() - songClock.base > 10000) mvInfoShownAt = 0;
+                mvFirstSincePageLoad = false;
+            }
             const nearStart = Date.now() - mvInfoShownAt <= MV_INFO_POPUP_WINDOW_SEC * 1000;
             const nearEnd = cur !== null && dur > 0 && (dur - cur) <= MV_INFO_POPUP_WINDOW_SEC;
             // About to cut to the parked next video on our own prediction: show ITS song info MV_INFO_LEAD_BEFORE_SWITCH_MS before the switch.
@@ -3181,9 +3183,10 @@
             if (standby && standby.status === 'parked' && !pendingSlot && !mvMixOn() && songClock && songClock.isPlaying && songClock.durationMs &&
                 standby.afterTrackId === songClock.trackId && (standby.startMs || 0) + mvVideoLeadMs >= 0) {
                 const cutIn = (songClock.base + songClock.durationMs - mvPlayLatencyMs) - Date.now();
-                if (cutIn <= MV_INFO_LEAD_BEFORE_SWITCH_MS && cutIn > -500) incoming = { title: standby.title, artist: standby.artist, year: standby.year };
+                if (cutIn <= MV_INFO_LEAD_BEFORE_SWITCH_MS && cutIn > -500) incoming = { trackId: standby.trackId, title: standby.title, artist: standby.artist, year: standby.year };
             }
             const prev = (mvInfoPreview && Date.now() < mvInfoPreview.until) ? mvInfoPreview : incoming;
+            if (prev && prev.trackId !== currentVideoTrackId && (!mvAnnounced || mvAnnounced.trackId !== prev.trackId)) mvAnnounced = { trackId: prev.trackId, at: Date.now() };
             if (nearStart || nearEnd || prev) {
                 document.getElementById('mv-info-title').innerText = prev ? (prev.title || mvTrackMeta.title || npLiveTitle) : (mvTrackMeta.title || npLiveTitle);
                 const artistText = prev ? (prev.artist || mvTrackMeta.artist || npLiveArtist) : (mvTrackMeta.artist || npLiveArtist);
@@ -3285,6 +3288,7 @@
 
             const driftMs = (cur - mvTargetSec()) * 1000; // positive = video is ahead of the music
             const absMs = Math.abs(driftMs);
+            const hotSeek = mvOffsetHotSeek; mvOffsetHotSeek = false;   // start time was just edited in master
             const settling = Date.now() - mvLastCorrectionAt < (mvFlaggedBad ? MV_FLAGGED_SETTLE_MS : MV_SETTLE_MS);
 
             // TEMP DIAGNOSTIC LOGGING - purely observational, does not affect
@@ -3319,7 +3323,7 @@
             // rate-nudging alone absorbs everything under it, invisibly.
             const seekThreshold = mvRevealed ? (mvFromCatalog ? 5000 : MV_POST_REVEAL_SEEK_THRESHOLD_MS) : (mvFromCatalog ? 1500 : MV_SEEK_THRESHOLD_MS);
 
-            if (absMs > seekThreshold) {
+            if (absMs > seekThreshold || (hotSeek && absMs > 100)) {
                 if (!settling) {
                     mvSetRate(activeSlot, 1);
                     if (mvRevealed) {
@@ -3419,12 +3423,12 @@
                 return;
             }
             if (mvFromCatalog && Date.now() - mvStartedAt > 12000) {
-                try { if (players[pendingSlot].yt.getPlayerState() === YT.PlayerState.PLAYING) { completeHandoff(); return; } } catch (e) { /* not ready yet */ }
+                try { if (players[pendingSlot].yt.getPlayerState() === YT.PlayerState.PLAYING) { if (mvReadyToCut(pendingTrackId)) completeHandoff(); return; } } catch (e) { /* not ready yet */ }
                 return;   // no more seeking: let it finish buffering
             }
             const result = checkSlotConfirmedInSync(pendingSlot, pendingReadySince);
             pendingReadySince = result.readySince;
-            if (result.confirmed) completeHandoff();
+            if (result.confirmed && mvReadyToCut(pendingTrackId)) completeHandoff();
         }
 
         // Cold-start counterpart to pendingCheck above (item 6) - the very
@@ -3670,16 +3674,11 @@
             }
         }
 
-        // ---- Crossfade hold: delays the video cut until the new song is
-        // MV_SWITCH_AFTER_SONG_START_MS in, and flips the popup's song info
-        // MV_INFO_LEAD_BEFORE_SWITCH_MS earlier. Returns true while holding
-        // (the poll must then leave everything about the old song untouched,
-        // so the old video, its sync clock and the parked standby stay as-is).
+        // ---- Song-change hold (see mvPlanChange below).
         let mvInfoPreview = null;      // {trackId, title, artist, until}
-        let mvGatePollTimer = null, mvGateInfoTimer = null;
+        let mvGatePollTimer = null;
         function mvClearGateTimers() {
             clearTimeout(mvGatePollTimer); mvGatePollTimer = null;
-            clearTimeout(mvGateInfoTimer); mvGateInfoTimer = null;
         }
         // Song position (ms) at which a video with a NEGATIVE start time has to be loaded
         // so it begins on time (0 for ordinary start times, or when this song has no video).
@@ -3695,40 +3694,64 @@
             const age = Math.max(0, serverNow - (data.updatedAt || serverNow));
             return (data.progressMs || 0) + age + (Date.now() - receivedAt);
         }
+        // SONG CHANGES. Every change while a video is on screen follows one plan:
+        //   crossfade / mix: cut halfway through the overlap;  gapless: as the song ends;  skip: 1s after it is seen
+        //   and the next song's info always appears MV_INFO_LEAD_BEFORE_SWITCH_MS before the picture changes.
+        const MV_MAX_OVERLAP_MS = 14000;     // Spotify's longest crossfade is 12s; more song left than this = a skip
+        let mvTrans = null;                  // the change being worked through
+        let mvFadeMs = MV_ASSUMED_CROSSFADE_MS;   // typical recent overlap (0 = none), to time the end-of-video info
+        let mvFades = [MV_ASSUMED_CROSSFADE_MS, MV_ASSUMED_CROSSFADE_MS];
+        const MV_CUT_EARLY_MS = 1000;        // cut this long before the halfway point of a crossfade
+        function mvPlanChange(data, receivedAt) {
+            const now = Date.now();
+            const rem = songRemainingMs();                    // still the OLD song
+            const posNew = mvSongPosNowMs(data, receivedAt);
+            let cutPos = posNew + MV_INFO_LEAD_BEFORE_SWITCH_MS;   // skip
+            if (rem !== null && rem <= MV_MAX_OVERLAP_MS && posNew <= MV_MAX_OVERLAP_MS) {
+                const overlap = Math.max(0, rem + posNew);
+                const fade = (overlap >= 1500 && overlap <= MV_MAX_OVERLAP_MS) ? overlap : 0;
+                // The middle of the last three, so one odd change (e.g. a late skip) doesn't move the end-of-video info.
+                mvFades = mvFades.concat(fade).slice(-3);
+                mvFadeMs = mvFades.slice().sort((a, b) => a - b)[1];
+                cutPos = Math.max(cutPos, fade / 2 - MV_CUT_EARLY_MS);
+            }
+            cutPos = Math.max(cutPos, mvNegativeStartReleaseMs(data));
+            mvTrans = { trackId: data.trackId, title: data.title || '', artist: data.artist || '', year: data.year || null,
+                        hasVideo: !!(data.enabled && data.matched && data.videoId), cutAt: now + (cutPos - posNew), announced: false };
+            // Move the parked next video to where its song will be at the moment of the cut.
+            const sb = standby;
+            if (sb && sb.trackId === data.trackId && sb.videoId === data.videoId && sb.status === 'parked' && players[sb.slot].ready) {
+                const at = ((Number(data.introOffsetMs) || 0) + mvVideoLeadMs + cutPos) / 1000;
+                if (at >= 0) { sb.startSec = at; sb.parkedSec = at; try { players[sb.slot].yt.seekTo(at, true); } catch (e) { /* the normal start path will seek */ } }
+            }
+        }
+        // True once it is time to cut. Puts the next song's info up first, always a full lead before saying yes.
+        function mvReadyToCut(trackId) {
+            const t = mvTrans;
+            if (!t || t.trackId !== trackId || trackId === currentVideoTrackId) return true;
+            const now = Date.now();
+            if (!t.announced && now >= t.cutAt - MV_INFO_LEAD_BEFORE_SWITCH_MS) {
+                t.announced = true;
+                t.cutAt = Math.max(t.cutAt, now + MV_INFO_LEAD_BEFORE_SWITCH_MS);
+                // No announcement for a song with no video: the picture goes to the queue instead.
+                if (t.hasVideo) mvInfoPreview = { trackId: t.trackId, title: t.title, artist: t.artist, year: t.year, until: now + MV_INFO_POPUP_WINDOW_SEC * 1000 };
+            }
+            return t.announced && now >= t.cutAt;
+        }
+        // Returns true while the old video should simply carry on.
         function mvHoldForCrossfade(data, receivedAt) {
             if (!mvRevealed || !data.trackId || !data.isPlaying || data.trackId === currentVideoTrackId ||
-                visualsForceQueue || data.override || mvExpectedSwitch ||
-                (pendingSlot && pendingTrackId === data.trackId)) { mvClearGateTimers(); return false; }
-            const rem = songRemainingMs();
-            const natural = rem !== null && rem <= MV_NATURAL_TRANSITION_WINDOW_MS;
-            // When to cut: 6s into a crossfaded song, or later if this video's start time is
-            // negative (it should begin N seconds AFTER the song starts). A manual skip has no 6s wait.
-            const releaseMs = Math.max(natural ? MV_SWITCH_AFTER_SONG_START_MS : 0, mvNegativeStartReleaseMs(data));
-            if (releaseMs <= 0) { mvClearGateTimers(); return false; }
-            const posNow = mvSongPosNowMs(data, receivedAt);
-            if (posNow >= releaseMs) { mvClearGateTimers(); return false; }
-
-            const infoAt = Math.max(0, releaseMs - MV_INFO_LEAD_BEFORE_SWITCH_MS);
-            const title = data.title || '', artist = data.artist || '', year = data.year || null;
-            // The popup only flips to the new song's info when the new song has a
-            // video to cut to. If it has none, the old video just finishes and the
-            // popup keeps showing the old song instead of announcing a song that
-            // never appears on screen.
-            const nextHasVideo = !!(data.enabled && data.matched && data.videoId);
-            const showInfo = () => {
-                if (!nextHasVideo) return;
-                if (mvInfoPreview && mvInfoPreview.trackId === data.trackId) return;
-                mvInfoPreview = { trackId: data.trackId, title, artist, year, until: Date.now() + MV_INFO_POPUP_WINDOW_SEC * 1000 };
-            };
-            clearTimeout(mvGateInfoTimer); mvGateInfoTimer = null;
-            if (nextHasVideo) {
-                if (posNow >= infoAt) showInfo();
-                else mvGateInfoTimer = setTimeout(showInfo, infoAt - posNow);
-            }
-
-            // Wake up exactly when the cut is due instead of waiting for the next 1s poll.
+                visualsForceQueue || data.override || mvExpectedSwitch) { mvClearGateTimers(); mvTrans = null; return false; }
+            if (!mvTrans || mvTrans.trackId !== data.trackId) mvPlanChange(data, receivedAt);
+            if (pendingSlot && pendingTrackId === data.trackId) { mvClearGateTimers(); return false; }   // loading: the cut waits on mvReadyToCut
+            const hasVideo = !!(data.enabled && data.matched && data.videoId);
+            const parked = !!(standby && standby.trackId === data.trackId && standby.videoId === data.videoId && standby.status === 'parked');
+            if (hasVideo && !parked) { mvClearGateTimers(); return false; }   // not loaded yet: start loading now, cut when planned
+            if (mvReadyToCut(data.trackId)) { mvClearGateTimers(); return false; }
+            // Wake up exactly when the info or the cut is due instead of waiting for the next 1s poll.
+            const wake = (mvTrans.announced ? mvTrans.cutAt : mvTrans.cutAt - MV_INFO_LEAD_BEFORE_SWITCH_MS) - Date.now();
             clearTimeout(mvGatePollTimer);
-            mvGatePollTimer = setTimeout(pollMusicVideo, releaseMs - posNow + 40);
+            mvGatePollTimer = setTimeout(pollMusicVideo, Math.max(20, wake));
             return true;
         }
 
@@ -4155,6 +4178,15 @@
                         ? data.introOffsetMs : 0;
                     // A person picked this video in the catalog: never blacklist it for sync/load trouble, just retry.
                     mvFromCatalog = data.source === 'catalog';
+                    // Catalog start time edited in master while this very video is playing: jump to the new point now.
+                    const mvOffKey = data.trackId + '|' + data.videoId;
+                    if (mvFromCatalog && musicVideoActive && mvRevealed && mvOffsetSeen && mvOffsetSeen.key === mvOffKey
+                        && mvOffKey === currentVideoTrackId + '|' + currentVideoId
+                        && Math.abs(mvIntroOffsetMs - mvOffsetSeen.ms) >= 20) {
+                        mvOffsetHotSeek = true;
+                        mvLastCorrectionAt = 0;
+                    }
+                    mvOffsetSeen = { key: mvOffKey, ms: mvIntroOffsetMs };
                 }
 
                 // Show Queue / Mute from the admin are deliberate - they win instantly.
