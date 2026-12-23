@@ -3103,7 +3103,8 @@
         #adj-open { position: fixed; right: 16px; bottom: 16px; z-index: 900; }
         #adj { position: fixed; inset: 0; z-index: 30000; background: #eff0f2; color: #202124; color-scheme: light; font-family: system-ui, sans-serif; overflow: hidden; }
         #adj .top { display: flex; align-items: center; gap: 8px; padding: 9px 14px 0 18px; height: 40px; box-sizing: border-box; }
-        #adj .ev { position: relative; flex: 0 0 134px; height: 30px; box-sizing: border-box; border: 2px solid #d2d4d8; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: 18px; color: #808083; }
+        #adj .ev { position: relative; flex: 0 0 134px; height: 30px; box-sizing: border-box; border: 2px solid #d2d4d8; border-radius: 10px; display: grid; place-items: center; font-weight: 600; font-size: 15px; color: #808083; }
+        #adj-name { max-width: 100%; box-sizing: border-box; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         #adj .ev select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
         #adj .ev:focus-within, #adj button:focus-visible { outline: 2px solid #1a73e8; }
         #adj #adj-status { flex: 1; min-width: 0; text-align: center; font-size: 11px; line-height: 1.2; color: #5f6368; max-height: 30px; overflow: hidden; }
@@ -3129,7 +3130,7 @@
                 // Chrome and Edge: a floating window that stays on top of other windows. Keep this master tab open.
                 if (window.documentPictureInPicture) {
                     try {
-                        const pip = await window.documentPictureInPicture.requestWindow({ width: 370, height: 180 });
+                        const pip = await window.documentPictureInPicture.requestWindow({ width: 370, height: 180, preferInitialWindowPlacement: true });
                         const frame = pip.document.createElement('iframe');
                         frame.src = location.origin + url;
                         frame.title = 'Adjust video';
@@ -3145,14 +3146,19 @@
             return;
         }
         document.title = 'Adjust video';
+        // Keep the panel at one size: ignore zoom shortcuts, ctrl/pinch scrolling and touch zoom.
+        document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '_'].includes(e.key)) e.preventDefault(); });
+        document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+        document.addEventListener('gesturestart', e => e.preventDefault());
+        document.body.style.touchAction = 'none';
         const el = document.createElement('div');
         el.id = 'adj';
-        const steps = [[5000, '5s'], [1000, '1s'], [100, '0.1s'], [10, '0.01s'], [1, '1ms']];
+        const steps = [[5000, '5s'], [1000, '1s'], [100, '0.1s'], [10, '0.01s']];
         const btn = (d, text) => `<button type="button" data-d="${d}" disabled>${text}</button>`;
         const icon = (path, label, act, cls) => `<button type="button" class="${cls || ''}" data-act="${act}" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`;
         el.innerHTML = `
             <div class="top">
-                <div class="ev">Event<select id="adj-event" aria-label="Event"></select></div>
+                <div class="ev"><span id="adj-name">Event</span><select id="adj-event" aria-label="Event"></select></div>
                 <div id="adj-status" role="status">Loading…</div>
                 <button type="button" id="adj-x" aria-label="Close">X</button>
             </div>
@@ -3240,7 +3246,9 @@
                 (d.events || []).forEach(e => $('event').add(new Option(e.name || e.eventName || e.slug, e.slug)));
                 const last = localStorage.getItem('cuelistr_adjust_event');
                 if ([...$('event').options].some(o => o.value === last)) $('event').value = last;
-                $('event').onchange = () => { localStorage.setItem('cuelistr_adjust_event', $('event').value); idle('Loading…'); };
+                const name = () => { const o = $('event').selectedOptions[0]; $('name').textContent = o ? o.text : 'No events'; };
+                name();
+                $('event').onchange = () => { name(); localStorage.setItem('cuelistr_adjust_event', $('event').value); idle('Loading…'); };
                 poll();
             } catch (e) { setTimeout(start, 3000); }
         })();
