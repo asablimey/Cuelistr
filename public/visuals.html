@@ -3150,14 +3150,14 @@
         // one are just whichever slot happens to be active at the moment
         // this runs. The logo itself only tracks mvRevealed, so it's up
         // for the whole time any video is genuinely on screen.
-        let mvInfoTrackId = null, mvInfoShownAt = 0;
+        let mvInfoTrackId = null, mvInfoShownAt = 0, mvEndInfo = null, mvAnnounced = null;
         function mvUpdateOverlay() {
             const logo = document.getElementById('mv-logo');
             const pop = document.getElementById('mv-info-pop');
             if (!mvRevealed) {
                 logo.classList.remove('is-visible');
                 pop.classList.remove('is-visible');
-                mvInfoTrackId = null;
+                mvInfoTrackId = null; mvEndInfo = null;
                 return;
             }
             logo.classList.add('is-visible');
@@ -3171,20 +3171,26 @@
             // The song info follows what is ON SCREEN:
             // it shows for the first N seconds after this video appears on screen, and for the last N seconds before it
             // leaves the screen (not the YouTube video's own length). (A re-sync or skip swaps in a copy of the same song, which does not restart the start window.)
-            if (mvInfoTrackId !== currentVideoTrackId) { mvInfoTrackId = currentVideoTrackId; mvInfoShownAt = Date.now(); }
+            if (mvInfoTrackId !== currentVideoTrackId) { mvInfoTrackId = currentVideoTrackId; mvInfoShownAt = mvAnnounced && mvAnnounced.trackId === currentVideoTrackId ? mvAnnounced.at : Date.now(); }
             const nearStart = Date.now() - mvInfoShownAt <= MV_INFO_POPUP_WINDOW_SEC * 1000;
             let switchAt = null;
             if (mvTrans && mvTrans.trackId !== currentVideoTrackId) switchAt = mvTrans.cutAt;
-            else if (songClock && songClock.trackId === currentVideoTrackId && songClock.isPlaying && songClock.durationMs) switchAt = songClock.base + songClock.durationMs - mvFadeMs / 2;
-            const nearEnd = switchAt !== null && switchAt - Date.now() <= MV_INFO_POPUP_WINDOW_SEC * 1000;
+            else if (songClock && songClock.trackId === currentVideoTrackId && songClock.isPlaying && songClock.durationMs) switchAt = songClock.base + songClock.durationMs - mvFadeMs / 2 - (mvFadeMs ? MV_CUT_EARLY_MS : 0);
+            // The end popup lasts exactly the duration from settings: it starts that long before the expected switch
+            // and runs once. A late or odd Spotify reading can't blink it off; a real rewind re-arms it.
+            const toSwitch = switchAt === null ? null : switchAt - Date.now();
+            if (toSwitch !== null && toSwitch > (MV_INFO_POPUP_WINDOW_SEC + 15) * 1000) mvEndInfo = null;
+            else if (toSwitch !== null && toSwitch <= MV_INFO_POPUP_WINDOW_SEC * 1000 && (!mvEndInfo || mvEndInfo.trackId !== currentVideoTrackId)) mvEndInfo = { trackId: currentVideoTrackId, since: Date.now() };
+            const nearEnd = !!mvEndInfo && mvEndInfo.trackId === currentVideoTrackId && Date.now() - mvEndInfo.since < MV_INFO_POPUP_WINDOW_SEC * 1000;
             // About to cut to the parked next video on our own prediction: show ITS song info MV_INFO_LEAD_BEFORE_SWITCH_MS before the switch.
             let incoming = null;
             if (standby && standby.status === 'parked' && !pendingSlot && !mvMixOn() && songClock && songClock.isPlaying && songClock.durationMs &&
                 standby.afterTrackId === songClock.trackId && (standby.startMs || 0) + mvVideoLeadMs >= 0) {
                 const cutIn = (songClock.base + songClock.durationMs - mvPlayLatencyMs) - Date.now();
-                if (cutIn <= MV_INFO_LEAD_BEFORE_SWITCH_MS && cutIn > -500) incoming = { title: standby.title, artist: standby.artist, year: standby.year };
+                if (cutIn <= MV_INFO_LEAD_BEFORE_SWITCH_MS && cutIn > -500) incoming = { trackId: standby.trackId, title: standby.title, artist: standby.artist, year: standby.year };
             }
             const prev = (mvInfoPreview && Date.now() < mvInfoPreview.until) ? mvInfoPreview : incoming;
+            if (prev && prev.trackId !== currentVideoTrackId && (!mvAnnounced || mvAnnounced.trackId !== prev.trackId)) mvAnnounced = { trackId: prev.trackId, at: Date.now() };
             if (nearStart || nearEnd || prev) {
                 document.getElementById('mv-info-title').innerText = prev ? (prev.title || mvTrackMeta.title || npLiveTitle) : (mvTrackMeta.title || npLiveTitle);
                 const artistText = prev ? (prev.artist || mvTrackMeta.artist || npLiveArtist) : (mvTrackMeta.artist || npLiveArtist);
@@ -3697,7 +3703,9 @@
         //   and the next song's info always appears MV_INFO_LEAD_BEFORE_SWITCH_MS before the picture changes.
         const MV_MAX_OVERLAP_MS = 14000;     // Spotify's longest crossfade is 12s; more song left than this = a skip
         let mvTrans = null;                  // the change being worked through
-        let mvFadeMs = MV_ASSUMED_CROSSFADE_MS;   // then the last overlap actually seen (0 = none), to time the end-of-video info
+        let mvFadeMs = MV_ASSUMED_CROSSFADE_MS;   // typical recent overlap (0 = none), to time the end-of-video info
+        let mvFades = [MV_ASSUMED_CROSSFADE_MS, MV_ASSUMED_CROSSFADE_MS];
+        const MV_CUT_EARLY_MS = 1000;        // cut this long before the halfway point of a crossfade
         function mvPlanChange(data, receivedAt) {
             const now = Date.now();
             const rem = songRemainingMs();                    // still the OLD song
@@ -3705,8 +3713,11 @@
             let cutPos = posNew + MV_INFO_LEAD_BEFORE_SWITCH_MS;   // skip
             if (rem !== null && rem <= MV_MAX_OVERLAP_MS && posNew <= MV_MAX_OVERLAP_MS) {
                 const overlap = Math.max(0, rem + posNew);
-                mvFadeMs = (overlap >= 1500 && overlap <= MV_MAX_OVERLAP_MS) ? overlap : 0;
-                cutPos = Math.max(cutPos, mvFadeMs / 2);
+                const fade = (overlap >= 1500 && overlap <= MV_MAX_OVERLAP_MS) ? overlap : 0;
+                // The middle of the last three, so one odd change (e.g. a late skip) doesn't move the end-of-video info.
+                mvFades = mvFades.concat(fade).slice(-3);
+                mvFadeMs = mvFades.slice().sort((a, b) => a - b)[1];
+                cutPos = Math.max(cutPos, fade / 2 - MV_CUT_EARLY_MS);
             }
             cutPos = Math.max(cutPos, mvNegativeStartReleaseMs(data));
             mvTrans = { trackId: data.trackId, title: data.title || '', artist: data.artist || '', year: data.year || null,
