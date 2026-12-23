@@ -2927,6 +2927,25 @@
                 // spot.
                 mvClock.pausedPosMs = data.progressMs || 0;
             }
+            mvRefineClock(data, newBase);
+        }
+        // One Spotify reading can be a few hundred ms out, and the clock used to keep whichever one came first.
+        // Take the middle of the last few DIFFERENT readings instead and move the anchor there if it is clearly
+        // off. Nothing reloads: the normal speed-nudging eases the video across, and the lyrics follow.
+        const MV_REFINE_SAMPLES = 7, MV_REFINE_MIN_SAMPLES = 4, MV_REFINE_MIN_OFF_MS = 150;
+        function mvRefineClock(data, newBase) {
+            const c = mvClock;
+            if (!c.isPlaying || !Number.isFinite(data.updatedAt) || data.updatedAt === c.lastReadingAt) return;
+            c.lastReadingAt = data.updatedAt;
+            c.bases = (c.bases || []).concat(newBase).slice(-MV_REFINE_SAMPLES);
+            if (c.bases.length < MV_REFINE_MIN_SAMPLES) return;
+            const sorted = c.bases.slice().sort((a, b) => a - b);
+            const mid = sorted.length >> 1;
+            const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+            if (Math.abs(median - c.base) > MV_REFINE_MIN_OFF_MS) {
+                console.log('[MV-CLOCK] nudging the song clock by ' + Math.round(median - c.base) + 'ms (no reload)');
+                c.base = median;
+            }
         }
 
         // How far ahead of the raw song position the video should always
@@ -3875,6 +3894,7 @@
         // can be up to ~1.5s off after a pause/resume (updateMvClock deliberately ignores readings within
         // MV_CLOCK_RESYNC_THRESHOLD_MS), and the video then follows that off clock perfectly. updateMvClock itself is unchanged.
         const MV_RESYNC_REANCHOR_CLOCK = true;
+        const MV_QUIET_SEEK_MS = 1000;   // catalog videos: further out than this is jumped to, anything closer is eased in by speed
         function mvWantResync(reason, settleMs) {
             const notBefore = Math.max(Date.now() + (settleMs || MV_RESYNC_SETTLE_MS), mvResyncWanted ? mvResyncWanted.notBefore : 0);
             mvResyncWanted = { reason, notBefore };
@@ -3965,6 +3985,18 @@
             // Nothing revealed yet = a fresh load is already in progress, which is exactly what we'd do.
             if (!musicVideoActive || !mvRevealed || !currentVideoId || currentVideoTrackId !== data.trackId) { mvResyncWanted = null; mvResyncNote('not needed (video not on screen yet / fresh load already running): ' + w.reason); return; }
             if (!data.isPlaying || !mvClock || !mvClock.isPlaying) { mvResyncNote('waiting for playback to resume: ' + w.reason); return; }   // only while playing
+            // Catalog videos are never swapped for a fresh copy (it showed as a fade, sometimes onto a worse sync).
+            // Correct the clock on the video that is already on screen. Only changing the visuals settings reloads.
+            if (mvFromCatalog && w.reason !== 'visuals settings changed') {
+                if (pendingSlot || mvExpectedSwitch) return;   // a handoff is in progress: try again next poll
+                mvResyncWanted = null;
+                if (/^(resumed|tab|page)/.test(w.reason)) { mvClock = null; updateMvClock(data, mvLastPollAt || Date.now()); }
+                const cur = mvVideoPositionSec();
+                // Seconds out (e.g. after the tab was hidden): jump the same player there. Smaller gaps are eased by speed.
+                if (cur !== null && Math.abs(cur - mvTargetSec()) * 1000 > MV_QUIET_SEEK_MS) { mvOffsetHotSeek = true; mvLastCorrectionAt = 0; }
+                reportPlayerEvent('quiet_sync', w.reason, currentVideoId, currentVideoTrackId);
+                return;
+            }
             if (pendingSlot || standby || mvExpectedSwitch) { mvResyncNote('waiting for the other player to be free: ' + w.reason); return; }   // another handoff owns it: try again next poll
             const rem = songRemainingMs();
             if (rem !== null && rem < MV_RESYNC_MIN_REMAINING_MS) { mvResyncWanted = null; mvResyncNote('skipped (song nearly over): ' + w.reason); return; }
