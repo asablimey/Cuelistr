@@ -3150,14 +3150,14 @@
         // one are just whichever slot happens to be active at the moment
         // this runs. The logo itself only tracks mvRevealed, so it's up
         // for the whole time any video is genuinely on screen.
-        let mvInfoTrackId = null, mvInfoShownAt = 0, mvAnnounced = null, mvFirstSincePageLoad = true;
+        let mvInfoTrackId = null, mvInfoShownAt = 0, mvEndInfo = null, mvAnnounced = null;
         function mvUpdateOverlay() {
             const logo = document.getElementById('mv-logo');
             const pop = document.getElementById('mv-info-pop');
             if (!mvRevealed) {
                 logo.classList.remove('is-visible');
                 pop.classList.remove('is-visible');
-                mvInfoTrackId = null;
+                mvInfoTrackId = null; mvEndInfo = null;
                 return;
             }
             logo.classList.add('is-visible');
@@ -3169,15 +3169,19 @@
                 try { dur = st.yt.getDuration(); } catch (e) { /* not ready yet */ }
             }
             // The song info follows what is ON SCREEN:
-            // it shows for the first N seconds after this video appears on screen, and for the last N seconds of the
-            // video itself. (A re-sync or skip swaps in a copy of the same song, which does not restart the start window.)
-            if (mvInfoTrackId !== currentVideoTrackId) { mvInfoTrackId = currentVideoTrackId; mvInfoShownAt = mvAnnounced && mvAnnounced.trackId === currentVideoTrackId ? mvAnnounced.at : Date.now();
-                // A reload part-way through a song is not the video "appearing": no start popup then.
-                if (mvFirstSincePageLoad && songClock && songClock.isPlaying && Date.now() - songClock.base > 10000) mvInfoShownAt = 0;
-                mvFirstSincePageLoad = false;
-            }
+            // it shows for the first N seconds after this video appears on screen, and for the last N seconds before it
+            // leaves the screen (not the YouTube video's own length). (A re-sync or skip swaps in a copy of the same song, which does not restart the start window.)
+            if (mvInfoTrackId !== currentVideoTrackId) { mvInfoTrackId = currentVideoTrackId; mvInfoShownAt = mvAnnounced && mvAnnounced.trackId === currentVideoTrackId ? mvAnnounced.at : Date.now(); }
             const nearStart = Date.now() - mvInfoShownAt <= MV_INFO_POPUP_WINDOW_SEC * 1000;
-            const nearEnd = cur !== null && dur > 0 && (dur - cur) <= MV_INFO_POPUP_WINDOW_SEC;
+            let switchAt = null;
+            if (mvTrans && mvTrans.trackId !== currentVideoTrackId) switchAt = mvTrans.cutAt;
+            else if (songClock && songClock.trackId === currentVideoTrackId && songClock.isPlaying && songClock.durationMs) switchAt = songClock.base + songClock.durationMs - mvFadeMs / 2 - (mvFadeMs ? MV_CUT_EARLY_MS : 0);
+            // The end popup lasts exactly the duration from settings: it starts that long before the expected switch
+            // and runs once. A late or odd Spotify reading can't blink it off; a real rewind re-arms it.
+            const toSwitch = switchAt === null ? null : switchAt - Date.now();
+            if (toSwitch !== null && toSwitch > (MV_INFO_POPUP_WINDOW_SEC + 15) * 1000) mvEndInfo = null;
+            else if (toSwitch !== null && toSwitch <= MV_INFO_POPUP_WINDOW_SEC * 1000 && (!mvEndInfo || mvEndInfo.trackId !== currentVideoTrackId)) mvEndInfo = { trackId: currentVideoTrackId, since: Date.now() };
+            const nearEnd = !!mvEndInfo && mvEndInfo.trackId === currentVideoTrackId && Date.now() - mvEndInfo.since < MV_INFO_POPUP_WINDOW_SEC * 1000;
             // About to cut to the parked next video on our own prediction: show ITS song info MV_INFO_LEAD_BEFORE_SWITCH_MS before the switch.
             let incoming = null;
             if (standby && standby.status === 'parked' && !pendingSlot && !mvMixOn() && songClock && songClock.isPlaying && songClock.durationMs &&
