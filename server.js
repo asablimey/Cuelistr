@@ -6740,6 +6740,28 @@ app.post('/e/:slug/api/admin/playlist-add', async (req, res) => {
     catch (err) { res.status(400).json({ error: err.message }); }
 });
 
+// Extra details for a song's drop-down: length, release date and what the visuals screen has for it.
+app.get('/e/:slug/api/admin/track-info', async (req, res) => {
+    const id = String(req.query.id || '');
+    if (!/^[A-Za-z0-9]{22}$/.test(id)) return res.status(400).json({ error: 'Invalid track ID.' });
+    try {
+        let token = await getDjAccessToken(req.event).catch(() => null);
+        if (!token) { if (!spotifyAccessToken) await getSpotifyToken(); token = spotifyAccessToken; }
+        const r = await fetch(`https://api.spotify.com/v1/tracks/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+        if (!r.ok) return res.status(502).json({ error: `Spotify error ${r.status}.` });
+        const t = await r.json();
+        let media = 'Audio only';
+        if (!musicVideoDenylist.has(id)) {
+            const vcfg = ensureVisualsConfigs(req.event);
+            const hit = await videoCatalog.lookup({ trackId: id, isrc: t.external_ids?.isrc, title: t.name, artist: (t.artists || []).map(a => a.name).join(', ') }, catalogLookupOpts(vcfg));
+            if (hit.status === 'hit' && (videoRatingAllowed(hit.row, vcfg.maxVideoRating) || musicVideoAllowlist.has(id))) {
+                media = { visualizer: 'Visualizer', lyric: 'Lyric video', audio: 'Audio only' }[hit.row.kind] || 'Music video';
+            } else if (hit.status === 'miss' && MV_AUTO_MATCH) media = 'Not in catalogue';
+        }
+        res.json({ durationMs: t.duration_ms || 0, releaseDate: t.album?.release_date || '', media });
+    } catch (err) { res.status(502).json({ error: 'Could not load the song details.' }); }
+});
+
 app.post('/e/:slug/api/admin/playback/seek', async (req, res) => {
     const positionMs = parseInt(req.body.positionMs);
     if (!Number.isInteger(positionMs) || positionMs < 0) return res.status(400).json({ error: 'positionMs must be a non-negative integer.' });
