@@ -599,7 +599,7 @@ app.use((req, res, next) => {
 const SPOTIFY_REDIRECT_URI = process.env.SPOTIFY_REDIRECT_URI;
 // user-read-currently-playing is listed by Spotify as required for GET /me/player/queue. Accounts
 // connected before it was added keep their old grant until they press Connect Spotify again.
-const DJ_QUEUE_SCOPES = 'user-modify-playback-state user-read-playback-state user-read-currently-playing';
+const DJ_QUEUE_SCOPES = 'user-modify-playback-state user-read-playback-state user-read-currently-playing playlist-read-private playlist-modify-private';
 
 // Exchanges an event's stored DJ refresh token for a fresh access token,
 // caching it on the event until shortly before it expires. Returns null
@@ -6697,6 +6697,49 @@ app.post('/e/:slug/api/admin/playback/play-next', async (req, res) => {
     res.status(ok ? 200 : 400).json(ok ? { success: true } : { success: false, error: 'Spotify would not queue that song.' });
 });
 
+// Adds a song to the admin's own "My Cuelistr Tracks" playlist, creating it the first time.
+const MY_PLAYLIST_NAME = 'My Cuelistr Tracks';
+const myPlaylistLocks = new Map();   // one add at a time per event, so two taps can't create two playlists
+app.post('/e/:slug/api/admin/playlist-add', async (req, res) => {
+    const trackId = req.body && req.body.trackId;
+    if (typeof trackId !== 'string' || !/^[A-Za-z0-9]{22}$/.test(trackId)) return res.status(400).json({ error: 'Invalid track ID.' });
+    const slug = req.event.slug;
+    const job = (myPlaylistLocks.get(slug) || Promise.resolve()).then(async () => {
+        const token = await getDjAccessToken(req.event);
+        if (!token) throw new Error('Connect Spotify first.');
+        const call = async (url, body) => {
+            const r = await fetch(url.startsWith('http') ? url : 'https://api.spotify.com/v1' + url, {
+                method: body ? 'POST' : 'GET',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: body ? JSON.stringify(body) : undefined
+            });
+            if (r.status === 401 || r.status === 403) throw new Error('Press Connect Spotify again to allow playlists.');
+            if (!r.ok) throw new Error('Spotify error ' + r.status + '.');
+            return r.json();
+        };
+        let found = null, next = '/me/playlists?limit=50';
+        while (next && !found) {
+            const page = await call(next);
+            found = (page.items || []).find(p => p && p.name === MY_PLAYLIST_NAME);
+            next = page.next;
+        }
+        if (!found) found = await call('/me/playlists', { name: MY_PLAYLIST_NAME, public: false });
+        else if (req.body.force !== true) {
+            // Already in there? Ask before adding a second copy.
+            let items = `/playlists/${found.id}/items?limit=50`;
+            while (items) {
+                const page = await call(items);
+                if ((page.items || []).some(i => { const t = i && (i.item || i.track); return t && (t.id === trackId || (t.linked_from && t.linked_from.id === trackId)); })) return 'duplicate';
+                items = page.next;
+            }
+        }
+        await call(`/playlists/${found.id}/items`, { uris: ['spotify:track:' + trackId] });
+    });
+    myPlaylistLocks.set(slug, job.catch(() => {}));
+    try { res.json((await job) === 'duplicate' ? { success: false, duplicate: true } : { success: true }); }
+    catch (err) { res.status(400).json({ error: err.message }); }
+});
+
 app.post('/e/:slug/api/admin/playback/seek', async (req, res) => {
     const positionMs = parseInt(req.body.positionMs);
     if (!Number.isInteger(positionMs) || positionMs < 0) return res.status(400).json({ error: 'positionMs must be a non-negative integer.' });
@@ -7367,9 +7410,18 @@ app.post('/e/:slug/api/admin/unblock-voter', (req, res) => {
 // timestamp) to render the "Currently Blocked" list without a Spotify
 // round-trip, and let isArtistBlocked/isTrackBlocked do the real work at
 // search and request time.
-app.post('/e/:slug/api/admin/block-artist', (req, res) => {
+app.post('/e/:slug/api/admin/block-artist', async (req, res) => {
     const event = req.event;
-    const { artistId, name } = req.body;
+    let { artistId, name } = req.body;
+    // The queue only knows the song, so look its main artist up.
+    if (!artistId && /^[A-Za-z0-9]{22}$/.test(req.body.trackId || '')) {
+        try {
+            const token = await getDjAccessToken(event);
+            const r = await fetch(`https://api.spotify.com/v1/tracks/${req.body.trackId}`, { headers: { Authorization: `Bearer ${token}` } });
+            const artist = r.ok ? ((await r.json()).artists || [])[0] : null;
+            if (artist) { artistId = artist.id; name = artist.name; }
+        } catch (err) { /* reported below */ }
+    }
     if (typeof artistId !== 'string' || !artistId) return res.status(400).json({ error: 'Missing artistId.' });
     if (!event.blockedArtists) event.blockedArtists = {};
     event.blockedArtists[artistId] = {
@@ -7377,7 +7429,7 @@ app.post('/e/:slug/api/admin/block-artist', (req, res) => {
         blockedAt: Date.now()
     };
     events.scheduleSave(event.slug);
-    res.json({ success: true });
+    res.json({ success: true, name: event.blockedArtists[artistId].name });
 });
 
 app.post('/e/:slug/api/admin/unblock-artist', (req, res) => {
