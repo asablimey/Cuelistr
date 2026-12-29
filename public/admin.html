@@ -177,6 +177,9 @@
             box-sizing: border-box;
         }
 
+        /* Plain dark cover while signing in; the password box only shows if it is needed */
+        #admin-lock-screen:not(.ask) .lock-container { visibility: hidden; }
+
         .lock-container {
             background-color: var(--panel-bg);
             border: 1px solid var(--border);
@@ -1380,7 +1383,7 @@ if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
                 </div>
             </div>
         </div>
-        <div id="playback-disconnected-view" class="playback-disconnected">
+        <div id="playback-disconnected-view" class="playback-disconnected" style="display:none;">
             Connect the admin Spotify account under <strong>Settings <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 6l6 6-6 6"/></svg> Spotify</strong> to control playback from here.
         </div>
     </div>
@@ -2329,6 +2332,7 @@ let adminPassword = '';
             const lock = document.getElementById('admin-lock-screen');
             lock.style.display = '';
             lock.style.visibility = 'visible';
+            lock.classList.add('ask');
             const em = document.getElementById('lock-error-msg');
             em.textContent = message || 'Locked.';
             em.style.display = 'block';
@@ -2356,6 +2360,9 @@ let adminPassword = '';
             isAuthorized = true; document.body.classList.add('signed-in');
             lastActivityWrite = 0;
             markAdminActive();
+            // Lift the cover once the player knows whether Spotify is connected (2.5s at most)
+            await Promise.race([pollNowPlaying(), new Promise(done => setTimeout(done, 2500))]);
+            if (!isAuthorized) return false;
             lock.style.display = 'none';
             lock.style.visibility = 'visible';
             updateDashboard();
@@ -2364,7 +2371,6 @@ let adminPassword = '';
         }
         async function restoreAdminSession() {
             const lock = document.getElementById('admin-lock-screen');
-            lock.style.visibility = 'hidden'; // avoid flashing the lock screen while we check
             try {
                 const s = readAdminSession();
                 if (storedSessionFresh(s) && await unlockWithToken(s.token)) return true;
@@ -2375,6 +2381,8 @@ let adminPassword = '';
                 try { const me = await (await fetch('/api/account/me')).json(); if (me && !me.loggedIn) { goToAccountLogin(); return false; } } catch (e) { /* offline: keep the lock screen */ }
             }
             lock.style.visibility = 'visible';
+            lock.classList.add('ask');
+            document.getElementById('password-input').focus();
             return false;
         }
 
@@ -3468,20 +3476,54 @@ async function verifyPassword() {
         // ---- Phone layout: tap a song to slide its details open, as on the manager page ----
         let mOpenId = null;
         const mArrow = id => `<button type="button" class="m-arrow${id === mOpenId ? ' up' : ''}" data-id="${escapeHtml(id)}" aria-label="More" onclick="mToggle('${escapeHtml(id)}')"><svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>`;
+        // Length, release date and media for the drop-down, asked for when a song is opened
+        const infoCache = new Map();
+        function infoLines(id, length) {
+            const i = infoCache.get(id);
+            const secs = i ? Math.round((i.durationMs || 0) / 1000) : 0;
+            const len = secs ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : (length && length !== '-' ? length : '');
+            const [y, m] = String((i && i.releaseDate) || '').split('-');
+            const month = ['January','February','March','April','May','June','July','August','September','October','November','December'][m - 1];
+            const wait = i ? '-' : '...';
+            const line = (k, v) => `<div class="sd-line"><span>${k}</span><b>${escapeHtml(String(v || wait))}</b></div>`;
+            return line('Length', len) + line('Released', y ? (month ? month + ' ' + y : y) : '') + line('Media', i && i.media);
+        }
+        async function mInfo(id) {
+            try {
+                const res = await fetch(eventUrl('/api/admin/track-info?id=' + id), { headers: adminHeaders() });
+                infoCache.set(id, res.ok ? await res.json() : {});
+            } catch (e) { infoCache.set(id, {}); }
+            const drop = [...document.querySelectorAll('#queue-list .m-drop')].find(el => el.dataset.id === id);
+            const box = drop && drop.querySelector('.sd-info');
+            if (box) box.innerHTML = infoLines(id, box.dataset.length);
+        }
         function mDrop(t, guest) {
             const id = escapeHtml(t.id);
-            const bpm = typeof bpmCache !== 'undefined' ? (bpmCache.get(t.id) || '-') : '-';
+            const bpm = typeof bpmCache !== 'undefined' ? bpmCache.get(t.id) : 0; // the row only shows when a tempo was found
             const line = (k, v) => `<div class="sd-line"><span>${k}</span><b>${escapeHtml(String(v || '-'))}</b></div>`;
             const act = (a, icon, label, cls) => `<button type="button" class="${cls || ''}" onclick="trackAct(this,'${a}','${id}')">${icon}<small>${label}</small></button>`;
             const blocked = (lastBlockedTracks || []).some(b => b.trackId === t.id);
             const extra = guest ? `<div class="sd-actions"><button type="button" onclick="triggerAction('${id}','played')"><small>Played</small></button><button type="button" onclick="triggerAction('${id}','remove')"><small>Drop</small></button></div>` : '';
-            return `<div class="m-drop${t.id === mOpenId ? ' open' : ''}" data-id="${id}"><div><div class="song-drop">${line('Title', t.title)}${line('Artist', t.artist)}${line('Length', t.duration)}${line('BPM', bpm)}
+            return `<div class="m-drop${t.id === mOpenId ? ' open' : ''}" data-id="${id}"><div><div class="song-drop">${line('Title', t.title)}${line('Artist', t.artist)}<div class="sd-info" data-length="${escapeHtml(t.duration || '')}">${infoLines(t.id, t.duration)}</div>${bpm ? line('BPM', bpm) : ''}
                 <div class="sd-actions">${act('now', `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M7 4.5v15L20 12z"/></svg>`, 'Play now')}${act('add', `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>`, 'Add to playlist')}${act('artist', `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 8l6 6M22 8l-6 6"/></svg>`, 'Block artist', 'full-only')}${act('block', `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM5.7 5.7l12.6 12.6"/></svg>`, blocked ? 'Unblock' : 'Block song', blocked ? 'on' : '')}</div>${extra}</div></div></div>`;
         }
         function mToggle(id) {
             mOpenId = mOpenId === id ? null : id;
             document.querySelectorAll('#queue-list .m-drop').forEach(d => d.classList.toggle('open', d.dataset.id === mOpenId));
             document.querySelectorAll('#queue-list .m-arrow').forEach(a => a.classList.toggle('up', a.dataset.id === mOpenId));
+            if (mOpenId) { mInfo(mOpenId); mBpm(mOpenId); }
+        }
+        async function mBpm(id) {
+            if (bpmCache.has(id)) return;
+            try {
+                const d = await (await fetch(eventUrl('/api/bpm?ids=' + id))).json();
+                if (!d.bpm || !(id in d.bpm)) return;
+                const bpm = Number(d.bpm[id]) || 0;
+                bpmCache.set(id, bpm);
+                const drop = [...document.querySelectorAll('#queue-list .m-drop')].find(el => el.dataset.id === id);
+                const actions = drop && drop.querySelector('.sd-actions');
+                if (bpm && actions) actions.insertAdjacentHTML('beforebegin', '<div class="sd-line"><span>BPM</span><b>' + bpm + '</b></div>');
+            } catch (e) { /* no tempo: leave the row out */ }
         }
 
         async function trackAct(btn, act, id) {
@@ -4748,7 +4790,6 @@ async function verifyPassword() {
         }
 
         window.onload = () => {
-            document.getElementById('password-input').focus();
             restoreAdminSession();
             const savedHints = localStorage.getItem('adminHintsOn');
             // Hints are off by default; the lightbulb turns them on.
