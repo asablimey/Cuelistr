@@ -1313,7 +1313,7 @@ body.has-player #player { position: absolute; }
 #queue-list.locked .drag-handle { display: none; }
 .song-expand { width: 38px; height: 38px; flex: none; padding: 0; border: none; border-radius: 8px; background: var(--hover-bg); color: var(--text); cursor: pointer; }
 .song-expand svg { width: 24px; height: 24px; fill: currentColor; }
-.song-drop { background: var(--card-bg); border: 1px solid var(--border-strong); border-radius: 10px; padding: 14px; margin-top: 6px; }
+.song-drop { position: relative; z-index: 1; background: var(--card-bg); border: 1px solid var(--border-strong); border-radius: 10px; padding: 14px; margin-top: 6px; }
 .sd-line { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
 .sd-line span { color: var(--text-muted); }
 .sd-line b { text-align: right; min-width: 0; }
@@ -2370,7 +2370,7 @@ body.has-player #player { position: absolute; }
         let lastQueueHtml = '';
 
         function renderQueueList() {
-            if (isDraggingQueue || isSwiping) return;
+            if (isDraggingQueue || isSwiping || dropAnimating) return;
             const el = $('queue-list');
             const guestIds = new Set(lastGuestQueue.map(s => s.id));
             const spotifyOnly = (spotifyUpcomingQueue || []).filter(t => !guestIds.has(t.id));
@@ -2379,9 +2379,8 @@ body.has-player #player { position: absolute; }
             const open = openSongId && lastGuestQueue.concat(spotifyOnly).find(s => s.id === openSongId);
             if (!open) openSongId = null;
             let html;
-            if (open) {
-                html = soloSongHtml(open);
-            } else if (lastGuestQueue.length === 0 && spotifyOnly.length === 0) {
+            const drop = id => id === openSongId && open ? soloSongHtml(open) : '';
+            if (lastGuestQueue.length === 0 && spotifyOnly.length === 0) {
                 html = '<p class="empty-placeholder" style="padding:30px 0;text-align:center;">Queue empty.</p>';
             } else {
                 const guestRows = lastGuestQueue.map(song => `
@@ -2405,12 +2404,13 @@ body.has-player #player { position: absolute; }
                                 </div>
                             </div>
                             <div class="actions">
-                                ${arrowBtn(song.id)}
+                                ${arrowBtn(song.id, song.id === openSongId)}
                                 <button class="drag-handle" type="button" aria-label="Drag to reorder" onpointerdown="startQueueDrag(event, this)">
                                     <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="6" width="16" height="2.2" rx="1"></rect><rect x="4" y="11" width="16" height="2.2" rx="1"></rect><rect x="4" y="16" width="16" height="2.2" rx="1"></rect></svg>
                                 </button>
                             </div>
                         </div>
+                        ${drop(song.id)}
                     </div>`).join('');
                 const spotifyRows = spotifyOnly.map(t => `
                     <div class="song-row">
@@ -2423,9 +2423,9 @@ body.has-player #player { position: absolute; }
                             </div>
                         </div>
                         <div class="actions">
-                            ${arrowBtn(t.id)}
+                            ${arrowBtn(t.id, t.id === openSongId)}
                         </div>
-                    </div>`).join('');
+                    </div>${drop(t.id)}`).join('');
                 html = `<div id="guest-queue-rows">${guestRows}</div>${spotifyRows}`;
             }
             if (html === lastQueueHtml) return;
@@ -2441,6 +2441,20 @@ body.has-player #player { position: absolute; }
 
         // ---- Song drop-down: one song soloed at the top with its details and actions ----
         let openSongId = null;
+        let dropAnimating = false;
+        // Slides the details open or shut, pushing the songs below along with it
+        async function slideDrop(opening) {
+            const el = $('queue-list').querySelector('.song-drop');
+            if (!el) return;
+            const full = { height: el.offsetHeight + 'px', opacity: 1 };
+            const shut = { height: '0px', opacity: 0, paddingTop: 0, paddingBottom: 0, marginTop: 0, borderWidth: 0 };
+            dropAnimating = true;
+            el.style.overflow = 'hidden';
+            const anim = el.animate(opening ? [shut, full] : [full, shut], { duration: 240, easing: 'ease', fill: opening ? 'none' : 'forwards' });
+            await anim.finished.catch(() => {});
+            el.style.overflow = '';
+            dropAnimating = false;
+        }
         const arrowBtn = (id, up) => `<button type="button" class="song-expand" data-track-id="${escapeHtml(id)}" aria-label="${up ? 'Close' : 'More'}" aria-expanded="${!!up}"><svg viewBox="0 0 24 24"><path d="${up ? 'M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z' : 'M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z'}"/></svg></button>`;
         const isBlocked = id => (lastBlockedTracks || []).some(t => t.trackId === id);
 
@@ -2449,11 +2463,11 @@ body.has-player #player { position: absolute; }
             const length = s.duration || (secs ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : '-');
             const bpm = bpmCache.has(s.id) ? (bpmCache.get(s.id) || '-') : '...';
             const line = (k, v) => `<div class="sd-line"><span>${k}</span><b>${escapeHtml(String(v))}</b></div>`;
-            return `<div class="song-row"><div class="song-details"><img src="${safeImageUrl(s.artwork)}" alt=""><div class="text-container"><p class="song-title">${escapeHtml(s.title)}</p><p class="song-artist">${escapeHtml(s.artist)}</p></div></div><div class="actions">${arrowBtn(s.id, true)}</div></div>
-                <div class="song-drop">${line('Title', s.title)}${line('Artist', s.artist)}${line('Length', length)}${line('BPM', bpm)}
+            return `<div class="song-drop">${line('Title', s.title)}${line('Artist', s.artist)}${line('Length', length)}${line('BPM', bpm)}
                 <div class="sd-actions">
                     <button type="button" data-act="now"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M7 4.5v15L20 12z"/></svg><small>Play now</small></button>
-                    <button type="button" data-act="next"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M4 5v14l11-7zM17 5h3v14h-3z"/></svg><small>Play next</small></button>
+                    <button type="button" data-act="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg><small>Add to playlist</small></button>
+                    <button type="button" data-act="artist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 8l6 6M22 8l-6 6"/></svg><small>Block artist</small></button>
                     <button type="button" data-act="block" class="${isBlocked(s.id) ? 'on' : ''}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM5.7 5.7l12.6 12.6"/></svg><small>${isBlocked(s.id) ? 'Unblock' : 'Block song'}</small></button>
                 </div></div>`;
         }
@@ -2465,8 +2479,12 @@ body.has-player #player { position: absolute; }
             const arrow = e.target.closest('.song-expand');
             if (arrow) {
                 const id = arrow.dataset.trackId;
-                openSongId = openSongId === id ? null : id;
+                if (dropAnimating) return;
+                const wasOpen = openSongId === id;
+                if (openSongId) await slideDrop(false);
+                openSongId = wasOpen ? null : id;
                 redrawQueue();
+                if (openSongId) slideDrop(true);
                 if (openSongId && !bpmCache.has(id)) {
                     try {
                         const d = await (await fetch(eventUrl('/api/bpm?ids=' + id))).json();
@@ -2483,7 +2501,23 @@ body.has-player #player { position: absolute; }
             btn.disabled = true;
             try {
                 if (btn.dataset.act === 'now') { await playbackCommand('play-track', { trackId: id }); openSongId = null; }
-                else if (btn.dataset.act === 'next') { await playbackCommand('play-next', { trackId: id }); openSongId = null; }
+                else if (btn.dataset.act === 'add') {
+                    let res = await adminPost('/api/admin/playlist-add', { trackId: id });
+                    let d = await res.json().catch(() => ({}));
+                    if (res.ok && d.duplicate) {
+                        if (!confirm('"' + song.title + '" is already in My Cuelistr Tracks. Add it again?')) { btn.disabled = false; return; }
+                        res = await adminPost('/api/admin/playlist-add', { trackId: id, force: true });
+                        d = await res.json().catch(() => ({}));
+                    }
+                    if (res.ok) showToast('Added to My Cuelistr Tracks', 'success');
+                    else showToast(d.error || 'Could not add the song.', 'error');
+                } else if (btn.dataset.act === 'artist') {
+                    if (!confirm('Block every song by this artist (' + song.artist + ')?')) { btn.disabled = false; return; }
+                    const res = await adminPost('/api/admin/block-artist', { trackId: id });
+                    const d = await res.json().catch(() => ({}));
+                    if (res.ok) showToast('Blocked "' + d.name + '". Undo it on the Blocked page.', 'success');
+                    else showToast(d.error || 'Could not block the artist.', 'error');
+                }
                 else if (isBlocked(id)) { await adminPost('/api/admin/unblock-track', { trackId: id }); lastBlockedTracks = lastBlockedTracks.filter(t => t.trackId !== id); }
                 else { await adminPost('/api/admin/block-track', { trackId: id, name: song.title, artist: song.artist }); lastBlockedTracks = lastBlockedTracks.concat({ trackId: id, name: song.title, artist: song.artist }); }
             } catch (err) { showToast('Could not reach the server.', 'error'); }
@@ -2497,7 +2531,7 @@ body.has-player #player { position: absolute; }
         queueEl.addEventListener('pointerdown', e => {
             if (!isAuthorized || isDraggingQueue || swipe || !managerBasicMode) return;
             if (e.pointerType === 'mouse' && e.button !== 0) return;
-            if (e.target.closest('.drag-handle')) return;
+            if (e.target.closest('.drag-handle, .song-drop')) return;
             const fg = e.target.closest('.swipe-fg');
             if (!fg) return;
             const wrap = fg.parentNode;
@@ -3432,6 +3466,7 @@ body.has-player #player { position: absolute; }
             let s = null;
             let raf = 0;
             let pending = null;
+            let holdUntil = 0;   // just after a seek, ignore readings that still show the old position
 
             const currentMs = () => {
                 if (!s) return 0;
@@ -3481,6 +3516,11 @@ body.has-player #player { position: absolute; }
                         if (next.capturedAt !== null && s.capturedAt !== null && next.capturedAt < s.capturedAt) { run(); return; }
                         const cur = currentMs();
                         const drift = est - cur;
+                        if (holdUntil > now && Math.abs(drift) > 2500) {
+                            if (s.isPlaying !== next.isPlaying) { s.isPlaying = next.isPlaying; s.baseMs = cur; s.baseAt = now; }
+                            run(); return;
+                        }
+                        holdUntil = 0;
                         if (s.isPlaying && next.isPlaying) {
                             s.durationMs = next.durationMs;
                             if (next.capturedAt !== null) s.capturedAt = next.capturedAt;
@@ -3515,7 +3555,7 @@ body.has-player #player { position: absolute; }
                 // Local seek (the user just dragged the slider)
                 seekTo(ms) {
                     if (!s) return;
-                    s.baseMs = ms; s.baseAt = Date.now(); pending = null;
+                    s.baseMs = ms; s.baseAt = Date.now(); pending = null; holdUntil = Date.now() + 8000;
                     paint();
                 },
                 positionMs: currentMs,
