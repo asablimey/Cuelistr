@@ -2303,7 +2303,10 @@
         }
 
         // ---- Song counts and lengths for the library and the blocks ----
-        const playlistStats = new Map();   // Spotify playlist id -> { count, durationMs, more }
+        // Last known numbers are kept in this browser, so they show at once on the next visit.
+        const STATS_KEY = 'cuelistr_playlist_stats:' + EVENT_SLUG;
+        const playlistStats = new Map((function () { try { return JSON.parse(localStorage.getItem(STATS_KEY) || '[]'); } catch (e) { return []; } })());   // Spotify playlist id -> { count, durationMs, more }
+        function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify([...playlistStats])); } catch (e) { /* storage blocked */ } }
         const statsAsked = new Set();
         let statsTimer = null;
         function statsFor(uri) { return playlistStats.get(extractPlaylistIdClientSide(uri || '')); }
@@ -2324,14 +2327,16 @@
         function queueStats() { clearTimeout(statsTimer); statsTimer = setTimeout(loadStats, 200); }
         async function loadStats() {
             const ids = [...new Set([...curatedPlaylists, ...playlists].map(p => extractPlaylistIdClientSide(p.uri || '')))]
-                .filter(id => id && !statsAsked.has(id)).slice(0, 10);
-            if (!ids.length || (!adminToken && !adminPassword)) return;
+                .filter(id => id && !statsAsked.has(id)).slice(0, 100);
+            // wait for the curated list, so everything is asked for (and appears) together
+            if (!curatedLoaded || !ids.length || (!adminToken && !adminPassword)) return;
             ids.forEach(id => statsAsked.add(id));
             try {
                 const res = await fetch(eventUrl('/api/admin/playlist-stats?ids=' + ids.join(',')), { headers: adminHeaders() });
                 const d = await res.json();
                 Object.entries(d.stats || {}).forEach(([id, s]) => playlistStats.set(id, s));
                 if (Object.keys(d.stats || {}).length) {
+                    saveStats();
                     renderPlaylists();
                     if (!document.querySelector('.schedule-block.dragging') && !pointerDown) renderDayBoxes();
                 }
