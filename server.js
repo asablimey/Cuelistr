@@ -4883,6 +4883,127 @@ curatedPlaylistsApi.delete('/:id', async (req, res) => {
 
 // What each event's scheduler reads. Behind the normal per-event admin auth
 // (the /e/:slug/api/admin gate registered earlier).
+// Scheduler "Make one block": combines several curated playlists into one shuffled playlist in the
+// host's own Spotify account. The same selection reuses (and refreshes) the same playlist.
+const MIX_MAX_SOURCES = 10;
+const MIX_MAX_TRACKS = 1000;
+const mixLocks = new Set();
+app.post('/e/:slug/api/admin/mix-playlist', async (req, res) => {
+    const event = req.event;
+    const ids = [...new Set(Array.isArray(req.body && req.body.curatedIds) ? req.body.curatedIds.map(String) : [])];
+    if (ids.length < 2 || ids.length > MIX_MAX_SOURCES) return res.status(400).json({ error: `Pick between 2 and ${MIX_MAX_SOURCES} playlists.` });
+    if (mixLocks.has(event.slug)) return res.status(429).json({ error: 'A mix is already being made.' });
+    mixLocks.add(event.slug);
+    try {
+        const all = await curatedPlaylistsList();
+        const sources = ids.map(id => all.find(r => r.id === id)).filter(Boolean)
+            .sort((a, b) => String(a.label).localeCompare(String(b.label)));
+        if (sources.length !== ids.length) throw new Error('One of those playlists no longer exists. Reload the page.');
+        const token = await getDjAccessToken(event);
+        if (!token) throw new Error('Connect Spotify first.');
+        const call = async (url, method = 'GET', body) => {
+            const r = await fetch(url.startsWith('http') ? url : 'https://api.spotify.com/v1' + url, {
+                method,
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: body ? JSON.stringify(body) : undefined
+            });
+            if (!r.ok) {
+                const err = new Error(r.status === 401 || r.status === 403 ? 'Press Connect Spotify again to allow playlists.'
+                    : r.status === 429 ? 'Spotify is busy. Try again in a minute.' : `Spotify error ${r.status}.`);
+                err.status = r.status;
+                throw err;
+            }
+            return r.json().catch(() => ({}));
+        };
+
+        const uris = new Set();
+        const skipped = [];
+        for (const source of sources) {
+            let url = `/playlists/${parseCuratedPlaylistId(source.uri)}/items?limit=50`;
+            let read = 0;
+            try {
+                while (url && read < 2000) {
+                    const page = await call(url);
+                    for (const entry of page.items || []) {
+                        const t = entry && (entry.item || entry.track);
+                        read++;
+                        if (!t || t.type !== 'track' || !/^[A-Za-z0-9]{22}$/.test(t.id || '')) continue;
+                        if (event.blockedTracks && event.blockedTracks[t.id]) continue;
+                        if ((t.artists || []).some(a => event.blockedArtists && event.blockedArtists[a.id])) continue;
+                        if (t.explicit && event.systemConfigs.explicitBlockActive) continue;
+                        uris.add('spotify:track:' + t.id);
+                    }
+                    url = page.next;
+                }
+            } catch (err) {
+                if (err.status !== 403 && err.status !== 404) throw err;
+                skipped.push(source.label); // this account isn't allowed to read that one
+            }
+        }
+        if (skipped.length === sources.length) throw new Error("Spotify wouldn't let this account read those playlists. Check they're public, or press Connect Spotify again.");
+        if (!uris.size) throw new Error('No playable songs were found in those playlists.');
+
+        const tracks = [...uris];
+        for (let i = tracks.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [tracks[i], tracks[j]] = [tracks[j], tracks[i]];
+        }
+        tracks.length = Math.min(tracks.length, MIX_MAX_TRACKS);
+
+        let name = 'Cuelistr Mix: ' + sources.filter(s => !skipped.includes(s.label)).map(s => s.label).join(' + ');
+        if (name.length > 100) name = name.slice(0, 91) + ' ' + crypto.createHash('sha1').update(ids.slice().sort().join()).digest('hex').slice(0, 8);
+        let found = null, next = '/me/playlists?limit=50';
+        while (next && !found) {
+            const page = await call(next);
+            found = (page.items || []).find(p => p && p.name === name);
+            next = page.next;
+        }
+        if (!found) found = await call('/me/playlists', 'POST', { name, public: false });
+        await call(`/playlists/${found.id}/items`, 'PUT', { uris: tracks.slice(0, 100) });
+        for (let i = 100; i < tracks.length; i += 100) await call(`/playlists/${found.id}/items`, 'POST', { uris: tracks.slice(i, i + 100) });
+        playlistStatsCache.delete(event.slug + ':' + found.id);
+        res.json({ success: true, uri: 'spotify:playlist:' + found.id, count: tracks.length, skipped });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    } finally {
+        mixLocks.delete(event.slug);
+    }
+});
+
+// Scheduler: song count and total length of each playlist, read with the host's Spotify account.
+const playlistStatsCache = new Map(); // "slug:playlistId" -> { at, count, durationMs, more }
+const PLAYLIST_STATS_TTL_MS = 10 * 60 * 1000;
+app.get('/e/:slug/api/admin/playlist-stats', async (req, res) => {
+    const ids = [...new Set(String(req.query.ids || '').split(','))].filter(id => /^[A-Za-z0-9]{22}$/.test(id)).slice(0, 10);
+    const out = {};
+    try {
+        const token = await getDjAccessToken(req.event);
+        if (!token) return res.json({ stats: out });
+        for (const id of ids) {
+            const key = req.event.slug + ':' + id;
+            let hit = playlistStatsCache.get(key);
+            if (!hit || Date.now() - hit.at > PLAYLIST_STATS_TTL_MS) {
+                let url = `https://api.spotify.com/v1/playlists/${id}/items?limit=50`, count = 0, durationMs = 0, ok = true;
+                for (let page = 0; url && page < 40; page++) {
+                    const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+                    if (!r.ok) { ok = false; break; }
+                    const data = await r.json();
+                    for (const entry of data.items || []) {
+                        const t = entry && (entry.item || entry.track);
+                        if (t) { count++; durationMs += t.duration_ms || 0; }
+                    }
+                    url = data.next;
+                }
+                if (!ok) continue; // unreadable or Spotify busy: show nothing rather than a wrong number
+                hit = { at: Date.now(), count, durationMs, more: !!url };
+                playlistStatsCache.set(key, hit);
+            }
+            out[id] = { count: hit.count, durationMs: hit.durationMs, more: hit.more };
+        }
+        res.json({ stats: out });
+    } catch (err) { res.json({ stats: out }); }
+});
+
 app.get('/e/:slug/api/admin/curated-playlists', async (req, res) => {
     try {
         const rows = await curatedPlaylistsList();
