@@ -572,6 +572,7 @@
             flex-wrap: wrap;
         }
 
+        .playing-from { margin: 16px 0 4px; font-size: 0.85rem; font-weight: 400; color: var(--spotify-green); text-align: center; }
         .song-title {
             font-weight: 700;
             margin: 0;
@@ -1202,6 +1203,7 @@
         </div>
         </div>
         <div id="main-display-list"></div>
+        <p id="playing-from" class="playing-from" hidden></p>
     </div>
 
     <!-- MY REQUESTS MODAL -->
@@ -2734,7 +2736,21 @@
         );
 
 
+        // "Playing from ..." under the queue; hidden while search results are showing
+        let playingFrom = [];
+        function showPlayingFrom() {
+            const line = document.getElementById('playing-from');
+            const search = document.getElementById('search-input');
+            const more = playingFrom.length - 3;
+            line.textContent = playingFrom.length ? 'Playing from ' + playingFrom.slice(0, 3).join(', ') + (more > 0 ? ', + ' + more + ' more' : '') : '';
+            line.hidden = !playingFrom.length || basicMode || !!(search && !search.disabled && search.value.trim());
+        }
+        document.addEventListener('input', showPlayingFrom);
+        document.addEventListener('click', () => setTimeout(showPlayingFrom, 0));
+
         function updateNowPlayingBar(data) {
+            playingFrom = (data && data.connected && data.title && data.playingFrom) || [];
+            showPlayingFrom();
             const bar = document.getElementById('now-playing-bar');
             if (!bar) return;
 
