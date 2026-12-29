@@ -4973,33 +4973,45 @@ app.post('/e/:slug/api/admin/mix-playlist', async (req, res) => {
 // Scheduler: song count and total length of each playlist, read with the host's Spotify account.
 const playlistStatsCache = new Map(); // "slug:playlistId" -> { at, count, durationMs, more }
 const PLAYLIST_STATS_TTL_MS = 10 * 60 * 1000;
+async function readPlaylistStats(id, token) {
+    let url = `https://api.spotify.com/v1/playlists/${id}/items?limit=50`, count = 0, durationMs = 0, waited = 0;
+    for (let page = 0; url && page < 40; page++) {
+        const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+        if (r.status === 429 && waited < 3) { // Spotify says slow down: wait, then ask for the same page again
+            waited++; page--;
+            await new Promise(done => setTimeout(done, Math.min(parseInt(r.headers.get('retry-after'), 10) || 2, 5) * 1000));
+            continue;
+        }
+        if (!r.ok) return null; // unreadable or still busy: show nothing rather than a wrong number
+        const data = await r.json();
+        for (const entry of data.items || []) {
+            const t = entry && (entry.item || entry.track);
+            if (t) { count++; durationMs += t.duration_ms || 0; }
+        }
+        url = data.next;
+    }
+    return { at: Date.now(), count, durationMs, more: !!url };
+}
 app.get('/e/:slug/api/admin/playlist-stats', async (req, res) => {
-    const ids = [...new Set(String(req.query.ids || '').split(','))].filter(id => /^[A-Za-z0-9]{22}$/.test(id)).slice(0, 10);
+    const ids = [...new Set(String(req.query.ids || '').split(','))].filter(id => /^[A-Za-z0-9]{22}$/.test(id)).slice(0, 100);
     const out = {};
     try {
         const token = await getDjAccessToken(req.event);
         if (!token) return res.json({ stats: out });
-        for (const id of ids) {
-            const key = req.event.slug + ':' + id;
-            let hit = playlistStatsCache.get(key);
-            if (!hit || Date.now() - hit.at > PLAYLIST_STATS_TTL_MS) {
-                let url = `https://api.spotify.com/v1/playlists/${id}/items?limit=50`, count = 0, durationMs = 0, ok = true;
-                for (let page = 0; url && page < 40; page++) {
-                    const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-                    if (!r.ok) { ok = false; break; }
-                    const data = await r.json();
-                    for (const entry of data.items || []) {
-                        const t = entry && (entry.item || entry.track);
-                        if (t) { count++; durationMs += t.duration_ms || 0; }
-                    }
-                    url = data.next;
+        let next = 0;
+        const worker = async () => { // several playlists at once
+            while (next < ids.length) {
+                const id = ids[next++], key = req.event.slug + ':' + id;
+                let hit = playlistStatsCache.get(key);
+                if (!hit || Date.now() - hit.at > PLAYLIST_STATS_TTL_MS) {
+                    try { hit = await readPlaylistStats(id, token); } catch (e) { hit = null; }
+                    if (!hit) continue;
+                    playlistStatsCache.set(key, hit);
                 }
-                if (!ok) continue; // unreadable or Spotify busy: show nothing rather than a wrong number
-                hit = { at: Date.now(), count, durationMs, more: !!url };
-                playlistStatsCache.set(key, hit);
+                out[id] = { count: hit.count, durationMs: hit.durationMs, more: hit.more };
             }
-            out[id] = { count: hit.count, durationMs: hit.durationMs, more: hit.more };
-        }
+        };
+        await Promise.all(Array.from({ length: 5 }, worker));
         res.json({ stats: out });
     } catch (err) { res.json({ stats: out }); }
 });
