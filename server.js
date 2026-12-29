@@ -2926,9 +2926,11 @@ async function fireScheduledSwitch(event) {
     } finally {
         sw.inFlight = false;
     }
+    sw.failed = !result.success;
     if (!result.success) sw.retryAt = Date.now() + 2000;
     if (result.success) {
         event.systemConfigs.lastSwitchedPlaylist = uri;
+        event.schedulerRuntime.switchedAt = Date.now();
         event.schedulerRuntime.pendingSwitchUri = null;
         event.schedulerRuntime.pendingSwitchLabel = null;
         event.schedulerRuntime.pendingSwitchShuffle = false;
@@ -8411,6 +8413,18 @@ app.get('/e/:slug/api/ambient-visuals', publicReadLimiter, (req, res) => {
 //           enabled, playable video for it, which one and where it starts.
 // next.known is true only when the answer is certain (catalog is
 // authoritative). When it is false the display never cuts away early.
+// A scheduler playlist switch is about to cut off whatever the old playlist has lined up next, so the
+// display must not load or show a video for it. Not while guest requests are waiting (those still
+// play), and not once a switch has failed (the old playlist really is carrying on).
+const MV_JUST_SWITCHED_MS = 8000; // the old "up next" can linger this long after a switch
+function mvSwitchDue(event) {
+    return !!(event.musicScheduler?.enabled && event.schedulerRuntime?.pendingSwitchUri
+        && !guestRequestsPending(event) && !schedulerSwitchState.get(event.slug)?.failed);
+}
+function mvJustSwitched(event) {
+    return Date.now() - (event.schedulerRuntime?.switchedAt || 0) < MV_JUST_SWITCHED_MS;
+}
+
 async function mvBuildClockAndNext(event, vcfg, runtime, np) {
     const clock = {
         trackId: np.trackId, title: np.title || '', artist: np.artist || '',
@@ -8422,6 +8436,12 @@ async function mvBuildClockAndNext(event, vcfg, runtime, np) {
     const up = Array.isArray(np.upcoming) ? np.upcoming[0] : null;
     if (!up || !up.id) return { clock, next: null };
     const next = { trackId: up.id, title: up.title || '', artist: up.artist || '', durationMs: up.durationMs || 0, year: up.year || null, videoId: null, startMs: 0, known: false };
+    if (mvSwitchDue(event) || mvJustSwitched(event)) {
+        // Remember the song being replaced, in case Spotify starts it before the switch lands.
+        if (mvSwitchDue(event) && np.trackId !== runtime.doomedTrackId) runtime.doomedTrackId = up.id;
+        next.known = true;
+        return { clock, next };
+    }
     try {
         // An active Music Videos block always decides (its videos-then-visuals pattern); the
         // Settings toggle is only the fallback for when no block is active - then videos play whenever available.
@@ -8522,6 +8542,13 @@ app.get('/e/:slug/api/music-video', publicReadLimiter, async (req, res) => {
         return res.json({ ...emptyResponse, enabled: true, reason: 'no_now_playing_info_from_spotify' });
     }
 
+
+    // The old playlist's next song starting just ahead of a scheduler switch: it is about to be
+    // replaced, so no video (and it doesn't count towards the videos-then-visuals pattern).
+    if (runtime.doomedTrackId === np.trackId && runtime.cache.trackId !== np.trackId
+        && (mvSwitchDue(event) || mvJustSwitched(event))) {
+        return res.json({ ...emptyResponse, enabled: true, reason: 'playlist_switch_due' });
+    }
 
     // Spotify isn't currently reporting this song as playing - either it's
     // genuinely paused, or the connection itself dropped for a moment (see
