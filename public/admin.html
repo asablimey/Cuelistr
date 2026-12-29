@@ -1134,6 +1134,105 @@
     .tk-btn:hover { background: var(--spotify-green); color: #000; }
     .tk-btn.on { background: var(--red-action); color: #fff; }
     .tk-btn svg { width: 18px; height: 18px; fill: currentColor; }
+    .tk-btn small, .tk-more, .tk-btn[aria-label="Block artist"] { display: none; }
+    /* Phones: the same compact rows and slide-down controls as manager */
+    @media (max-width: 720px) {
+        /* Smaller player */
+        #player .playback-artwork { width: 46px; height: 46px; }
+        #player .playback-title { font-size: .95rem; margin: 0; }
+        #player .playback-artist, #player .playback-device { font-size: .78rem; margin: 0; }
+        #player .playback-icon-btn { width: 40px; height: 40px; min-width: 40px; }
+        #player .player-inner { gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+    }
+</style>
+<style>
+    .m-vol { display: none; }
+    @media (max-width: 720px) {
+        /* Player: art and title, thin progress bar with times under it, then one row of controls */
+        body #player { padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); }
+        body #player .player-inner { display: flex; flex-direction: column; gap: 2px; padding: 0; position: relative; }
+        body #player .player-info { display: flex; align-items: center; gap: 10px; width: 100%; padding-right: 36px; box-sizing: border-box; }
+        body #player .playback-artwork { width: 40px; height: 40px; border-radius: 6px; margin: 0; }
+        body #player .player-text { min-width: 0; }
+        body #player .player-text p { margin: 0; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        body #player .playback-title { font-size: .92rem; } body #player .playback-artist { font-size: .76rem; }
+        body #player .playback-device { display: none; }
+        body #player .player-center { display: flex; flex-direction: column; width: 100%; }
+        body #player .playback-progress-wrap { order: 1; display: grid; grid-template-columns: 1fr 1fr; margin: 6px 0 0; font-size: .68rem; }
+        body #player .playback-progress-wrap input { grid-column: 1 / -1; grid-row: 1; width: 100%; height: 4px; margin: 6px 0; border-radius: 2px; background: linear-gradient(to right, var(--spotify-green) var(--p, 0%), rgba(128,128,128,.35) var(--p, 0%)); }
+        body #player .playback-progress-wrap input::-webkit-slider-thumb { width: 10px; height: 10px; background: #fff; }
+        body #player .playback-progress-wrap > :first-child { text-align: left; }
+        body #player .playback-progress-wrap > :last-child { text-align: right; }
+        body #player .playback-transport { order: 2; display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 2px 0 0; padding: 0 4px; box-sizing: border-box; }
+        body #player .playback-transport button:not(:nth-child(3)):not(.active):not(.is-active) { background: transparent; border-color: transparent; }
+        body #player .m-vol { display: grid; place-items: center; position: absolute; right: -6px; top: 2px; width: 36px; height: 36px; padding: 0; border: 0; background: none; color: inherit; }
+        .m-vol svg { width: 22px; height: 22px; fill: currentColor; }
+        body #player .player-vol { display: none; }
+        body #player.show-vol .player-vol { display: flex; justify-content: center; width: 100%; padding: 4px 0; }
+    }
+</style>
+<style>
+    /* Wide screens: the menu stays open down the left */
+    @media (min-width: 1100px) {
+        body.signed-in { padding-left: 324px; padding-right: 24px; }
+        body.signed-in .sidebar-panel { width: 300px; transform: none; transition: none; z-index: 500; }
+        body.signed-in .sidebar-backdrop, body.signed-in .sidebar-close-btn, body.signed-in .menu-btn { display: none; }
+        body.signed-in #player { left: 300px; }
+        body.signed-in #tab-panel-queue { max-width: 1100px; }
+    }
+    /* A hovered button shouldn't look switched on */
+    .tk-btn:not(.on):hover { background: rgba(128,128,128,.4); color: inherit; }
+</style>
+<style>
+    /* Bigger menu tabs */
+    body .sidebar-panel .sidebar-nav-item { font-size: 1.2rem; padding-top: 17px; padding-bottom: 17px; }
+</style>
+<style>
+    /* Song rows and drop-down, matching the manager page (all screen sizes) */
+    #queue-list .song-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0; padding: 0; margin: 0 0 8px; background: none; border: 0; box-shadow: none; }
+    #queue-list .song-row::before { content: ""; grid-area: 1 / 1 / 2 / 3; align-self: stretch; background: var(--card-bg); border: 1px solid var(--border-strong); border-radius: 10px; }
+    #queue-list .song-details { grid-area: 1 / 1; position: relative; min-width: 0; gap: 12px; padding: 10px; }
+    #queue-list .song-details img { width: 44px; height: 44px; border-radius: 6px; }
+    #queue-list .text-container { min-width: 0; }
+    #queue-list .song-title { font-size: 1rem; margin: 0; }
+    #queue-list .song-artist { font-size: .82rem; margin: 2px 0 0; }
+    #queue-list .actions { grid-area: 1 / 2; position: relative; display: flex; align-items: center; gap: 4px; width: auto; margin: 0; padding-right: 10px; }
+    #queue-list .actions > :not(.m-arrow):not(.drag-handle) { display: none; }
+    .m-arrow { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 8px; background: rgba(128,128,128,.18); color: inherit; cursor: pointer; }
+    .m-arrow svg { width: 24px; height: 24px; fill: currentColor; transition: transform .24s; }
+    .m-arrow.up svg { transform: rotate(180deg); }
+    #queue-list .m-drop { grid-area: 2 / 1 / 3 / 3; display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .24s, visibility .24s; }
+    #queue-list .m-drop.open { grid-template-rows: 1fr; visibility: visible; }
+    .m-drop > div { overflow: hidden; min-height: 0; }
+    .song-drop { background: var(--card-bg); border: 1px solid var(--border-strong); border-radius: 10px; padding: 14px; margin-top: 6px; }
+    .sd-line { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+    .sd-line span { color: var(--text-muted); }
+    .sd-line b { text-align: right; min-width: 0; }
+    .sd-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .sd-actions button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: none; border-radius: 8px; background: rgba(128,128,128,.18); color: var(--text); font-size: 1.3rem; cursor: pointer; }
+    .sd-actions small { font-size: .72rem; font-weight: 700; }
+    .sd-actions button.on { background: var(--red-action); color: #fff; }
+    body.basic-mode .sd-actions .full-only { display: none; }
+</style>
+<style>
+    /* Phone player at the same sizes as manager's */
+    @media (max-width: 720px) {
+        body #player { padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)) !important; }
+        body #player .player-inner { padding: 0 !important; gap: 0 !important; }
+        body #player .player-info { min-height: 40px; }
+        body #player .playback-artwork { width: 40px !important; height: 40px !important; }
+        body #player .playback-title { font-size: .92rem !important; }
+        body #player .playback-artist { font-size: .76rem !important; }
+        body #player .playback-progress-wrap { margin: 8px 0 0 !important; row-gap: 3px; column-gap: 0; font-size: .68rem; line-height: 14px; }
+        body #player .playback-progress-wrap * { font-size: .68rem; }
+        body #player .playback-progress-wrap input { height: 4px !important; min-height: 0; margin: 0 !important; padding: 0; }
+        body #player .playback-transport { margin: 2px 0 0 !important; }
+        body #player .playback-transport button { width: 34px !important; height: 34px !important; min-width: 34px !important; padding: 0 !important; }
+        body #player .playback-transport button:nth-child(3) { width: 44px !important; height: 44px !important; min-width: 44px !important; }
+        body #player .playback-transport button svg { width: 20px !important; height: 20px !important; }
+        body #player .playback-transport button:nth-child(3) svg { width: 24px !important; height: 24px !important; }
+        body #player .m-vol { width: 34px; height: 34px; }
+    }
 </style>
 </head>
 <body class="has-player">
@@ -1267,6 +1366,7 @@ if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
                     </div>
                 </div>
 
+                <button type="button" class="m-vol" aria-label="Volume" onclick="document.getElementById('player').classList.toggle('show-vol')"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.500-4z"/></svg></button>
                 <div class="player-vol">
                     <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
                     <input type="range" id="playback-volume" min="0" max="100" value="50" aria-label="Volume"
@@ -2249,7 +2349,7 @@ let adminPassword = '';
             if (!res.ok) return false;
             adminToken = token;
             adminPassword = '';
-            isAuthorized = true;
+            isAuthorized = true; document.body.classList.add('signed-in');
             lastActivityWrite = 0;
             markAdminActive();
             lock.style.display = 'none';
@@ -2294,7 +2394,7 @@ async function verifyPassword() {
             if (res && res.ok) {
                 adminPassword = attempt;
                 if (await startAdminSession(attempt)) adminPassword = ''; // keep the password only if a session couldn't be started
-                isAuthorized = true;
+                isAuthorized = true; document.body.classList.add('signed-in');
                 document.getElementById('admin-lock-screen').style.display = 'none';
                 updateDashboard();
                 renderGuestQR();
@@ -3348,15 +3448,58 @@ async function verifyPassword() {
 
         function trackActions(id) {
             const blocked = (lastBlockedTracks || []).some(t => t.trackId === id);
-            const b = (act, label, path, on) => `<button type="button" class="tk-btn${on ? ' on' : ''}" title="${label}" aria-label="${label}" onclick="trackAct(this,'${act}','${escapeHtml(id)}')"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`;
-            return `<span class="tk-group full-only">${b('now', 'Play now', 'M8 5v14l11-7z')}${b('add', 'Add to My Cuelistr Tracks', 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z')}${b('block', blocked ? 'Unblock song' : 'Block song', 'M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zM4 12a8 8 0 0 1 12.9-6.3L5.700 16.900A8 8 0 0 1 4 12zm8 8a8 8 0 0 1-4.900-1.700L18.300 7.100A8 8 0 0 1 12 20z', blocked)}</span>`;
+            const b = (act, label, path, on) => `<button type="button" class="tk-btn${on ? ' on' : ''}" title="${label}" aria-label="${label}" onclick="trackAct(this,'${act}','${escapeHtml(id)}')"><svg viewBox="0 0 24 24"><path d="${path}"/></svg><small>${label.replace(' to My Cuelistr Tracks', ' to playlist')}</small></button>`;
+            return `<button type="button" class="tk-more full-only${openTrack === id ? ' up' : ''}" aria-label="More" aria-expanded="${openTrack === id}" onclick="toggleTrack(this,'${escapeHtml(id)}')"><svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button><span class="tk-group full-only${openTrack === id ? ' open' : ''}">${b('now', 'Play now', 'M8 5v14l11-7z')}${b('add', 'Add to My Cuelistr Tracks', 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z')}${b('artist', 'Block artist', 'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4 0-7 2-7 6h14c0-4-3-6-7-6zm6-8h7v2h-7z')}${b('block', blocked ? 'Unblock song' : 'Block song', 'M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zM4 12a8 8 0 0 1 12.9-6.3L5.700 16.900A8 8 0 0 1 4 12zm8 8a8 8 0 0 1-4.900-1.700L18.300 7.100A8 8 0 0 1 12 20z', blocked)}</span>`;
         }
+        let openTrack = null;   // which song's controls are slid open (phones)
+        function toggleTrack(btn, id) {
+            openTrack = openTrack === id ? null : id;
+            document.querySelectorAll('#queue-list .tk-more').forEach(m => {
+                const on = m === btn && openTrack === id;
+                m.classList.toggle('up', on);
+                m.setAttribute('aria-expanded', on);
+                m.nextElementSibling.classList.toggle('open', on);
+            });
+        }
+        // ---- Phone layout: tap a song to slide its details open, as on the manager page ----
+        let mOpenId = null;
+        const mArrow = id => `<button type="button" class="m-arrow${id === mOpenId ? ' up' : ''}" data-id="${escapeHtml(id)}" aria-label="More" onclick="mToggle('${escapeHtml(id)}')"><svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>`;
+        function mDrop(t, guest) {
+            const id = escapeHtml(t.id);
+            const bpm = typeof bpmCache !== 'undefined' ? (bpmCache.get(t.id) || '-') : '-';
+            const line = (k, v) => `<div class="sd-line"><span>${k}</span><b>${escapeHtml(String(v || '-'))}</b></div>`;
+            const act = (a, icon, label, cls) => `<button type="button" class="${cls || ''}" onclick="trackAct(this,'${a}','${id}')">${icon}<small>${label}</small></button>`;
+            const blocked = (lastBlockedTracks || []).some(b => b.trackId === t.id);
+            const extra = guest ? `<div class="sd-actions"><button type="button" onclick="triggerAction('${id}','played')"><small>Played</small></button><button type="button" onclick="triggerAction('${id}','remove')"><small>Drop</small></button></div>` : '';
+            return `<div class="m-drop${t.id === mOpenId ? ' open' : ''}" data-id="${id}"><div><div class="song-drop">${line('Title', t.title)}${line('Artist', t.artist)}${line('Length', t.duration)}${line('BPM', bpm)}
+                <div class="sd-actions">${act('now', `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M7 4.5v15L20 12z"/></svg>`, 'Play now')}${act('add', `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>`, 'Add to playlist')}${act('artist', `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 8l6 6M22 8l-6 6"/></svg>`, 'Block artist', 'full-only')}${act('block', `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM5.7 5.7l12.6 12.6"/></svg>`, blocked ? 'Unblock' : 'Block song', blocked ? 'on' : '')}</div>${extra}</div></div></div>`;
+        }
+        function mToggle(id) {
+            mOpenId = mOpenId === id ? null : id;
+            document.querySelectorAll('#queue-list .m-drop').forEach(d => d.classList.toggle('open', d.dataset.id === mOpenId));
+            document.querySelectorAll('#queue-list .m-arrow').forEach(a => a.classList.toggle('up', a.dataset.id === mOpenId));
+        }
+
         async function trackAct(btn, act, id) {
             const song = lastGuestQueue.concat(spotifyUpcomingQueue || []).find(s => s.id === id);
             if (!song || !isAuthorized) return;
             btn.disabled = true;
             try {
                 if (act === 'now') await playbackCommand('play-track', { trackId: id });
+                else if (act === 'artist') {
+                    if (!confirm('Block every song by this artist (' + song.artist + ')?')) { btn.disabled = false; return; }
+                    const res = await fetch(eventUrl('/api/admin/block-artist'), { method: 'POST', headers: adminHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ trackId: id }) });
+                    const d = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(d.error || 'Could not block the artist.');
+                    showToast('Blocked "' + d.name + '"', 'success');
+                }
+                else if (act === 'artist') {
+                    if (!confirm('Block every song by this artist (' + song.artist + ')?')) { btn.disabled = false; return; }
+                    const res = await fetch(eventUrl('/api/admin/block-artist'), { method: 'POST', headers: adminHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ trackId: id }) });
+                    const d = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(d.error || 'Could not block the artist.');
+                    showToast('Blocked "' + d.name + '". Undo it on the Blocked page.', 'success');
+                }
                 else {
                     const blocked = (lastBlockedTracks || []).some(t => t.trackId === id);
                     const path = act === 'add' ? 'playlist-add' : blocked ? 'unblock-track' : 'block-track';
@@ -3428,7 +3571,9 @@ async function verifyPassword() {
                                 <rect x="4" y="16" width="16" height="2.2" rx="1"></rect>
                             </svg>
                         </button>
+                        ${mArrow(song.id)}
                     </div>
+                    ${mDrop(song, true)}
                 </div>
             `).join('');
 
@@ -3447,7 +3592,8 @@ async function verifyPassword() {
                             <p class="song-artist">${escapeHtml(artistWithYear(t.artist, t.year))}</p>
                         </div>
                     </div>
-                    <div class="actions">${trackActions(t.id)}</div>
+                    <div class="actions">${trackActions(t.id)}${mArrow(t.id)}</div>
+                    ${mDrop(t)}
                 </div>
             `).join('');
 
@@ -4796,7 +4942,7 @@ async function verifyPassword() {
                 const t = formatMsToClock(pos);
                 if (elapsed && elapsed.textContent !== t) elapsed.textContent = t;
                 const seekEl = document.getElementById('playback-seek');
-                if (seekEl) seekEl.value = dur ? Math.round((pos / dur) * SEEK_RES) : 0;
+                if (seekEl) { seekEl.value = dur ? Math.round((pos / dur) * SEEK_RES) : 0; seekEl.style.setProperty('--p', (dur ? pos / dur * 100 : 0) + '%'); }
             }
         );
 
