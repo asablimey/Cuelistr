@@ -1234,6 +1234,10 @@
         body #player .m-vol { width: 34px; height: 34px; }
     }
 </style>
+<style>
+    /* Wide screens: the now-playing bar on other tabs starts where the menu ends */
+    @media (min-width: 1100px) { body.signed-in .now-playing-bar { left: 300px; } }
+</style>
 </head>
 <body class="has-player">
 <!-- Admin is desktop only: phones and tablets are sent to the Manager page -->
