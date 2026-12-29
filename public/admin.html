@@ -1123,6 +1123,18 @@
 <style>@media (display-mode: standalone) { #toggle-fullscreen { display: none !important; } }</style>
 <style>/* iOS Home Screen app: full screen height, no gap at the bottom */
 @media (display-mode: standalone) { html { min-height: 100vh; } }</style>
+<style>
+    /* Queue: a centred column, so titles and buttons aren't a screen apart */
+    #tab-panel-queue { max-width: 960px; margin-left: auto; margin-right: auto; }
+    #queue-list .song-row { margin-bottom: 6px; padding: 8px 12px; }
+    #queue-list .song-details img { width: 56px; height: 56px; border-radius: 8px; }
+    .tk-group { display: inline-flex; gap: 6px; }
+    body.basic-mode .tk-group { display: none; }
+    .tk-btn { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(128,128,128,.18); color: inherit; cursor: pointer; }
+    .tk-btn:hover { background: var(--spotify-green); color: #000; }
+    .tk-btn.on { background: var(--red-action); color: #fff; }
+    .tk-btn svg { width: 18px; height: 18px; fill: currentColor; }
+</style>
 </head>
 <body class="has-player">
 <!-- Admin is desktop only: phones and tablets are sent to the Manager page -->
@@ -3334,6 +3346,37 @@ async function verifyPassword() {
         // LIVE QUEUE LIST (drag to reorder)
         // ==========================================================
 
+        function trackActions(id) {
+            const blocked = (lastBlockedTracks || []).some(t => t.trackId === id);
+            const b = (act, label, path, on) => `<button type="button" class="tk-btn${on ? ' on' : ''}" title="${label}" aria-label="${label}" onclick="trackAct(this,'${act}','${escapeHtml(id)}')"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`;
+            return `<span class="tk-group full-only">${b('now', 'Play now', 'M8 5v14l11-7z')}${b('add', 'Add to My Cuelistr Tracks', 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z')}${b('block', blocked ? 'Unblock song' : 'Block song', 'M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zM4 12a8 8 0 0 1 12.9-6.3L5.700 16.900A8 8 0 0 1 4 12zm8 8a8 8 0 0 1-4.900-1.700L18.300 7.100A8 8 0 0 1 12 20z', blocked)}</span>`;
+        }
+        async function trackAct(btn, act, id) {
+            const song = lastGuestQueue.concat(spotifyUpcomingQueue || []).find(s => s.id === id);
+            if (!song || !isAuthorized) return;
+            btn.disabled = true;
+            try {
+                if (act === 'now') await playbackCommand('play-track', { trackId: id });
+                else {
+                    const blocked = (lastBlockedTracks || []).some(t => t.trackId === id);
+                    const path = act === 'add' ? 'playlist-add' : blocked ? 'unblock-track' : 'block-track';
+                    const res = await fetch(eventUrl('/api/admin/' + path), { method: 'POST', headers: adminHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ trackId: id, name: song.title, artist: song.artist }) });
+                    let d = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(d.error || 'That did not work.');
+                    if (d.duplicate) {
+                        if (!confirm('"' + song.title + '" is already in My Cuelistr Tracks. Add it again?')) { btn.disabled = false; return; }
+                        const again = await fetch(eventUrl('/api/admin/playlist-add'), { method: 'POST', headers: adminHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ trackId: id, force: true }) });
+                        d = await again.json().catch(() => ({}));
+                        if (!again.ok) throw new Error(d.error || 'That did not work.');
+                    }
+                    if (act === 'block') lastBlockedTracks = blocked ? lastBlockedTracks.filter(t => t.trackId !== id) : lastBlockedTracks.concat({ trackId: id, name: song.title, artist: song.artist });
+                    showToast(act === 'add' ? 'Added to My Cuelistr Tracks' : blocked ? 'Song unblocked' : 'Song blocked', 'success');
+                }
+            } catch (e) { showToast(e.message, 'error'); }
+            btn.disabled = false;
+            renderQueueList();
+        }
+
         function renderQueueList() {
             if (isDraggingQueue) return;
             const queueList = document.getElementById('queue-list');
@@ -3375,6 +3418,7 @@ async function verifyPassword() {
                                 <span class="vote-display-count">${song.downs || 0}</span>
                             </div>
                         </div>
+                        ${trackActions(song.id)}
                         <button class="btn btn-played" onclick="triggerAction('${song.id}', 'played')">Played</button>
                         <button class="btn btn-remove" onclick="triggerAction('${song.id}', 'remove')">Drop</button>
                         <button class="drag-handle" type="button" title="Drag to reorder" aria-label="Drag to reorder" onpointerdown="startQueueDrag(event, this)">
@@ -3403,6 +3447,7 @@ async function verifyPassword() {
                             <p class="song-artist">${escapeHtml(artistWithYear(t.artist, t.year))}</p>
                         </div>
                     </div>
+                    <div class="actions">${trackActions(t.id)}</div>
                 </div>
             `).join('');
 
@@ -4643,6 +4688,7 @@ async function verifyPassword() {
             let s = null;
             let raf = 0;
             let pending = null;
+            let holdUntil = 0;   // just after a seek, ignore readings that still show the old position
 
             const currentMs = () => {
                 if (!s) return 0;
@@ -4692,6 +4738,11 @@ async function verifyPassword() {
                         if (next.capturedAt !== null && s.capturedAt !== null && next.capturedAt < s.capturedAt) { run(); return; }
                         const cur = currentMs();
                         const drift = est - cur;
+                        if (holdUntil > now && Math.abs(drift) > 2500) {
+                            if (s.isPlaying !== next.isPlaying) { s.isPlaying = next.isPlaying; s.baseMs = cur; s.baseAt = now; }
+                            run(); return;
+                        }
+                        holdUntil = 0;
                         if (s.isPlaying && next.isPlaying) {
                             s.durationMs = next.durationMs;
                             if (next.capturedAt !== null) s.capturedAt = next.capturedAt;
@@ -4726,7 +4777,7 @@ async function verifyPassword() {
                 // Local seek (the user just dragged the slider)
                 seekTo(ms) {
                     if (!s) return;
-                    s.baseMs = ms; s.baseAt = Date.now(); pending = null;
+                    s.baseMs = ms; s.baseAt = Date.now(); pending = null; holdUntil = Date.now() + 8000;
                     paint();
                 },
                 positionMs: currentMs,
