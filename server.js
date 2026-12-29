@@ -4964,6 +4964,9 @@ app.post('/e/:slug/api/admin/mix-playlist', async (req, res) => {
         await call(`/playlists/${found.id}/items`, 'PUT', { uris: tracks.slice(0, 100) });
         for (let i = 100; i < tracks.length; i += 100) await call(`/playlists/${found.id}/items`, 'POST', { uris: tracks.slice(i, i + 100) });
         playlistStatsCache.delete(event.slug + ':' + found.id);
+        if (!event.mixSources) event.mixSources = {};
+        event.mixSources[found.id] = sources.filter(s => !skipped.includes(s.label)).map(s => s.label);
+        events.scheduleSave(event.slug);
         res.json({ success: true, uri: 'spotify:playlist:' + found.id, count: tracks.length, skipped });
     } catch (err) {
         res.status(400).json({ error: err.message });
@@ -8305,6 +8308,34 @@ setInterval(syncAllLoadedEvents, SCHEDULER_FAST_POLL_MS);
 // Public (no admin auth) - the guest, kiosk, and admin pages all poll this for
 // the live "Now Playing" bar. Only ever exposes playback state, nothing about
 // the connected account itself.
+// The playlist name(s) behind whatever is playing, for the "Playing from" line on the guest page.
+// A scheduler mix gives back the playlists it was made from.
+const playlistNameCache = new Map(); // "slug:playlistId" -> { at, name }
+async function playingFromNames(event, contextUri) {
+    const m = /^spotify:(?:user:[^:]+:)?playlist:([A-Za-z0-9]{22})$/.exec(contextUri || '');
+    if (!m) return [];
+    const id = m[1];
+    if (event.mixSources && event.mixSources[id]) return event.mixSources[id];
+    try {
+        const curated = (await curatedPlaylistsList()).find(r => parseCuratedPlaylistId(r.uri) === id);
+        if (curated) return [curated.label];
+        const own = (event.musicScheduler?.playlists || []).find(p => extractSpotifyPlaylistId(p.uri) === id);
+        if (own && !own.label.startsWith('Mix: ')) return [own.label];
+        const key = event.slug + ':' + id;
+        let hit = playlistNameCache.get(key);
+        if (!hit || Date.now() - hit.at > 10 * 60 * 1000) {
+            const token = await getDjAccessToken(event);
+            const r = token ? await fetch(`https://api.spotify.com/v1/playlists/${id}?fields=name`, { headers: { Authorization: `Bearer ${token}` } }) : null;
+            hit = { at: Date.now(), name: r && r.ok ? String((await r.json()).name || '') : '' };
+            playlistNameCache.set(key, hit);
+        }
+        const name = hit.name || (own && own.label) || '';
+        // Mixes made before their sources were recorded carry them in their name
+        const mix = /^(?:Cuelistr )?Mix: (.+)$/.exec(name);
+        return mix ? mix[1].split(' + ') : (name ? [name] : []);
+    } catch (e) { return []; }
+}
+
 app.get('/e/:slug/api/now-playing', publicReadLimiter, async (req, res) => {
     // spotifyLinked / lastPolledAt / serverNow are diagnostics: they show whether this
     // event has a saved Spotify login and whether the background sync is actually running.
@@ -8314,6 +8345,7 @@ app.get('/e/:slug/api/now-playing', publicReadLimiter, async (req, res) => {
     res.json({
         ...np,
         upcoming,
+        playingFrom: await playingFromNames(req.event, np.contextUri),
         spotifyLinked: !!(req.event.spotify && req.event.spotify.djRefreshToken),
         lastPolledAt: nowPlayingLastSyncedAt.get(req.event.slug) || null,
         serverNow: Date.now()
