@@ -1054,6 +1054,9 @@
         .layout.stacked #playlist-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:8px; align-content:start; }
         .layout.stacked .playlist-chip, .layout.stacked .media-chip { margin-bottom:0; }
         .lib-empty { grid-column:1 / -1; color:var(--text-dim); font-size:0.85rem; padding:18px 4px; }
+        .mix-pick { flex:none; width:20px; height:20px; margin:0; cursor:pointer; accent-color:var(--spotify-green, #1DB954); }
+        .mix-hint, .mix-go { grid-column:1 / -1; }
+        .mix-hint { color:var(--text-dim); font-size:0.8rem; padding:2px 4px; }
         .chip-text { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
         .chip-desc { font-size:0.7rem; color:var(--text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .playlist-chip.curated { border-color:var(--lane-color, var(--border-strong)); }
@@ -2299,7 +2302,86 @@
             if (form.classList.contains('open')) document.getElementById('new-playlist-label').focus();
         }
 
+        // ---- Song counts and lengths for the library and the blocks ----
+        const playlistStats = new Map();   // Spotify playlist id -> { count, durationMs, more }
+        const statsAsked = new Set();
+        let statsTimer = null;
+        function statsFor(uri) { return playlistStats.get(extractPlaylistIdClientSide(uri || '')); }
+        function songsText(s) { return s ? `${s.count}${s.more ? '+' : ''} song${s.count === 1 ? '' : 's'}` : ''; }
+        function statsLine(uri) {
+            const s = statsFor(uri);
+            if (!s) return '';
+            const mins = Math.round(s.durationMs / 60000);
+            const length = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+            return `<span class="chip-desc">${songsText(s)} &middot; ${length}${s.more ? '+' : ''}</span>`;
+        }
+        function ruleSongs(rule) {
+            const p = playlists.find(x => x.id === rule.playlistId);
+            const text = p ? songsText(statsFor(p.uri)) : '';
+            return text ? ` &middot; ${text}` : '';
+        }
+        // Asks for whatever is on screen and not yet known, a few at a time.
+        function queueStats() { clearTimeout(statsTimer); statsTimer = setTimeout(loadStats, 200); }
+        async function loadStats() {
+            const ids = [...new Set([...curatedPlaylists, ...playlists].map(p => extractPlaylistIdClientSide(p.uri || '')))]
+                .filter(id => id && !statsAsked.has(id)).slice(0, 10);
+            if (!ids.length || (!adminToken && !adminPassword)) return;
+            ids.forEach(id => statsAsked.add(id));
+            try {
+                const res = await fetch(eventUrl('/api/admin/playlist-stats?ids=' + ids.join(',')), { headers: adminHeaders() });
+                const d = await res.json();
+                Object.entries(d.stats || {}).forEach(([id, s]) => playlistStats.set(id, s));
+                if (Object.keys(d.stats || {}).length) {
+                    renderPlaylists();
+                    if (!document.querySelector('.schedule-block.dragging') && !pointerDown) renderDayBoxes();
+                }
+            } catch (e) { /* counts are only extra information */ }
+            queueStats();
+        }
+        let pointerDown = false;
+        addEventListener('pointerdown', () => { pointerDown = true; }, true);
+        ['pointerup', 'pointercancel'].forEach(n => addEventListener(n, () => { pointerDown = false; }, true));
+
+        // ---- Tick several curated playlists, make one shuffled block ----
+        const mixPicked = new Set();
+        let mixBusy = false;
+        function toggleMixPick(id) {
+            if (mixPicked.has(id)) mixPicked.delete(id); else mixPicked.add(id);
+            renderPlaylists();
+        }
+        function mixBar(type) {
+            const n = curatedPlaylists.filter(c => c.type === type && mixPicked.has(c.id)).length;
+            if (n < 2) return `<div class="mix-hint">Tick two or more to play them as one shuffled block.</div>`;
+            return `<button type="button" class="btn btn-primary btn-small mix-go" onclick="makeMixBlock('${type}')"${mixBusy ? ' disabled' : ''}>${mixBusy ? 'Making your mix...' : `Make one block (${n} playlists)`}</button>`;
+        }
+        async function makeMixBlock(type) {
+            const picked = curatedPlaylists.filter(c => c.type === type && mixPicked.has(c.id));
+            if (mixBusy || picked.length < 2) return;
+            mixBusy = true;
+            renderPlaylists();
+            try {
+                const res = await fetch(eventUrl('/api/admin/mix-playlist'), { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ curatedIds: picked.map(c => c.id) }) });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(d.error || 'Could not make the mix.');
+                const skipped = d.skipped || [];
+                const label = ('Mix: ' + picked.filter(c => !skipped.includes(c.label)).map(c => c.label).join(' + ')).slice(0, 60);
+                playlistStats.delete(extractPlaylistIdClientSide(d.uri));
+                statsAsked.delete(extractPlaylistIdClientSide(d.uri));
+                let entry = playlists.find(p => p.uri === d.uri);
+                if (!entry) { entry = { id: genId(), label, uri: d.uri, type, shuffleOff: false }; playlists.push(entry); }
+                picked.forEach(c => mixPicked.delete(c.id));
+                showToast(skipped.length ? `Couldn't read: ${skipped.join(', ')}. Mixed the rest (${d.count} songs).` : `Mix ready: ${d.count} songs.`, skipped.length ? 'error' : 'success');
+                addFromLibrary('playlist', entry.id);
+            } catch (e) {
+                showToast(e.message, 'error');
+            } finally {
+                mixBusy = false;
+                renderPlaylists();
+            }
+        }
+
         function renderPlaylists() {
+            queueStats();
             renderLibraryTabs();
             const list = document.getElementById('playlist-list');
             const rows = [];
@@ -2307,17 +2389,19 @@
                 curatedPlaylists.filter(c => c.type === libraryTab).forEach(c => rows.push(`
                     <div class="playlist-chip curated" style="--lane-color:${LANE_TYPES[libraryTab].color}" draggable="true" data-curated-id="${escapeHtml(c.id)}"
                          ondragstart="onCuratedDragStart(event, '${escapeHtml(c.id)}')" onclick="addFromLibrary('curated', '${escapeHtml(c.id)}')" title="Tap to add to the day shown, or drag onto the timeline. Curated playlists can't be deleted.">
+                        <input type="checkbox" class="mix-pick" aria-label="Add ${escapeHtml(c.label)} to a mix" ${mixPicked.has(c.id) ? 'checked' : ''} onclick="event.stopPropagation(); toggleMixPick('${escapeHtml(c.id)}')">
                         ${c.image ? `<img class="chip-cover" src="${escapeHtml(c.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="chip-swatch" style="background:${LANE_TYPES[libraryTab].color}"></span>`}
-                        <span class="chip-text"><span class="chip-label">${escapeHtml(c.label)}</span>${c.description ? `<span class="chip-desc">${escapeHtml(c.description)}</span>` : ''}</span>
+                        <span class="chip-text"><span class="chip-label">${escapeHtml(c.label)}</span>${c.description ? `<span class="chip-desc">${escapeHtml(c.description)}</span>` : ''}${statsLine(c.uri)}</span>
                     </div>
                 `));
                 if (!rows.length) rows.push(`<div class="lib-empty">No curated ${escapeHtml(LANE_TYPES[libraryTab].label)} playlists available yet.</div>`);
+                else if (rows.length > 1) rows.unshift(mixBar(libraryTab));
             } else if (libraryTab === 'crowddj' || libraryTab === 'karaoke') {
                 playlists.filter(p => !isCuratedId(p.id) && (p.type === 'karaoke' ? 'karaoke' : 'crowddj') === libraryTab).forEach(p => rows.push(`
                     <div class="playlist-chip" draggable="true" data-playlist-id="${escapeHtml(p.id)}"
                          ondragstart="onChipDragStart(event, '${escapeHtml(p.id)}')" onclick="addFromLibrary('playlist', '${escapeHtml(p.id)}')" title="Tap to add to the day shown, or drag onto the timeline">
                         <span class="chip-swatch" style="background:${playlistColor(p.id)}"></span>
-                        <span class="chip-label">${escapeHtml(p.label)}</span>
+                        <span class="chip-text"><span class="chip-label">${escapeHtml(p.label)}</span>${statsLine(p.uri)}</span>
                         <button type="button" class="chip-action${p.shuffleOff ? '' : ' on'}" onclick="event.stopPropagation(); togglePlaylistShuffle('${escapeHtml(p.id)}')" title="${p.shuffleOff ? 'Click to shuffle this playlist when the schedule switches to it.' : 'Shuffle is turned on before the schedule switches to this playlist. Click to turn off.'}">Shuffle</button>
                         <button aria-label="Remove" class="chip-remove" onclick="event.stopPropagation(); removePlaylist('${escapeHtml(p.id)}')" title="Remove"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                     </div>
@@ -3060,7 +3144,7 @@
             el.title = isConflicting ? 'Overlaps with another block - drag to fix before saving.' : '';
             el.innerHTML = `
                 <div class="block-title">${escapeHtml(blockTitleFor(rule))}</div>
-                <div class="block-time">${rule.start}&ndash;${rule.end}</div>
+                <div class="block-time">${rule.start}&ndash;${rule.end}${ruleSongs(rule)}</div>
                 ${rule.days.length > 1 ? `<div class="block-days" title="Shared: edits change every day">${escapeHtml(daysLabel(rule.days))}</div>` : ''}
                 <div class="resize-handle resize-handle-left" data-rule-id="${rule.id}"></div>
                 <div class="resize-handle resize-handle-right" data-rule-id="${rule.id}"></div>
