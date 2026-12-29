@@ -6271,5 +6271,94 @@
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAutosave(); });
         window.addEventListener('pagehide', flushAutosave);
     </script>
+    <!-- Playback bar: same look as the guest page's, with transport buttons on the right -->
+    <style>
+        .now-playing-bar { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; display: none; align-items: center; gap: 10px; padding: 0 12px 0 16px;
+            background: var(--panel-bg); border-top: 1px solid var(--border); z-index: 400; overflow: hidden; }
+        .now-playing-bar.is-visible { display: flex; }
+        body.has-now-playing-bar { padding-bottom: 72px; }
+        body.has-now-playing-bar .toast { bottom: 76px; }
+        .now-playing-progress-track { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--overlay-soft); }
+        .now-playing-progress-fill { height: 100%; width: 0; background: var(--spotify-green); }
+        .now-playing-artwork { width: 40px; height: 40px; border-radius: 4px; object-fit: cover; flex-shrink: 0; background: var(--card-bg); }
+        .now-playing-text { flex: 1; min-width: 0; }
+        .now-playing-title { margin: 0; font-weight: 700; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .now-playing-artist { margin: 2px 0 0; font-size: .75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .np-btn { flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text); cursor: pointer; }
+        .np-btn:hover { background: rgba(128,128,128,.3); }
+        .np-btn svg { width: 22px; height: 22px; fill: currentColor; }
+        .np-btn.np-main, .np-btn.np-main:hover { background: #fff; color: #000; }
+    </style>
+    <div class="now-playing-bar" id="now-playing-bar">
+        <div class="now-playing-progress-track"><div class="now-playing-progress-fill" id="now-playing-progress-fill"></div></div>
+        <img class="now-playing-artwork" id="now-playing-artwork" src="" alt="">
+        <div class="now-playing-text">
+            <p class="now-playing-title" id="now-playing-title"></p>
+            <p class="now-playing-artist" id="now-playing-artist"></p>
+        </div>
+        <button type="button" class="np-btn" onclick="npPrevious()" aria-label="Restart or previous track" title="Restart song (press again at the start for the previous one)"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+        <button type="button" class="np-btn np-main" id="np-play" onclick="npToggle()" aria-label="Play"><svg viewBox="0 0 24 24"><path id="np-play-path" d="M8 5v14l11-7z"/></svg></button>
+        <button type="button" class="np-btn" onclick="npCommand('next')" aria-label="Skip"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+    </div>
+    <script>
+    (function () {
+        let np = null;          // last reading, re-based to this browser's clock
+        let holdUntil = 0;      // ignore readings briefly after a press, so the bar doesn't flick back
+        const el = id => document.getElementById(id);
+        const position = () => !np ? 0 : Math.min(np.durationMs, np.baseMs + (np.isPlaying ? Date.now() - np.baseAt : 0));
+        function paint() {
+            el('now-playing-progress-fill').style.width = (np && np.durationMs ? position() / np.durationMs * 100 : 0) + '%';
+        }
+        function paintButton() {
+            el('np-play-path').setAttribute('d', np && np.isPlaying ? 'M6 19h4V5H6v14zm8-14v14h4V5h-4z' : 'M8 5v14l11-7z');
+            el('np-play').setAttribute('aria-label', np && np.isPlaying ? 'Pause' : 'Play');
+        }
+        function show(on) {
+            el('now-playing-bar').classList.toggle('is-visible', on);
+            document.body.classList.toggle('has-now-playing-bar', on);
+        }
+        async function poll() {
+            if (document.hidden || (!adminToken && !adminPassword)) return;
+            try {
+                const res = await fetch(eventUrl('/api/now-playing'));
+                if (!res.ok || Date.now() < holdUntil) return;
+                const d = await res.json();
+                if (!d || !d.connected || !d.title) { np = null; show(false); return; }
+                const captured = d.progressCapturedAt || d.updatedAt;
+                const age = d.isPlaying && captured ? Math.max(0, Math.min(15000, (d.serverNow || Date.now()) - captured)) : 0;
+                np = { isPlaying: !!d.isPlaying, durationMs: d.durationMs || 0, baseMs: (d.progressMs || 0) + age, baseAt: Date.now() };
+                if (el('now-playing-artwork').getAttribute('src') !== (d.artwork || '')) el('now-playing-artwork').setAttribute('src', d.artwork || '');
+                el('now-playing-title').textContent = d.title;
+                el('now-playing-artist').textContent = d.artist || '';
+                show(true); paintButton(); paint();
+            } catch (e) { /* keep the last known state */ }
+        }
+        window.npCommand = async function (action, body) {
+            holdUntil = Date.now() + 1500;
+            try {
+                const res = await fetch(eventUrl('/api/admin/playback/' + action), { method: 'POST', headers: adminHeaders(), body: JSON.stringify(body || {}) });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(d.error || 'Playback command failed.');
+            } catch (e) { holdUntil = 0; showToast(e.message, 'error'); }
+            setTimeout(poll, 1600);
+        };
+        window.npToggle = function () {
+            if (!np) return;
+            const play = !np.isPlaying;
+            np.baseMs = position(); np.baseAt = Date.now(); np.isPlaying = play;
+            paintButton(); npCommand(play ? 'play' : 'pause');
+        };
+        // Like most players: restart the song, or go back one if it has only just started
+        window.npPrevious = function () {
+            if (!np) return;
+            if (position() <= 3000) return npCommand('previous');
+            np.baseMs = 0; np.baseAt = Date.now(); paint();
+            npCommand('seek', { positionMs: 0 });
+        };
+        setInterval(paint, 250);
+        setInterval(poll, 4000);
+        setTimeout(poll, 800);
+    })();
+    </script>
 </body>
 </html>
