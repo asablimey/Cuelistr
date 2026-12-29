@@ -2458,12 +2458,31 @@ body.has-player #player { position: absolute; }
         const arrowBtn = (id, up) => `<button type="button" class="song-expand" data-track-id="${escapeHtml(id)}" aria-label="${up ? 'Close' : 'More'}" aria-expanded="${!!up}"><svg viewBox="0 0 24 24"><path d="${up ? 'M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z' : 'M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z'}"/></svg></button>`;
         const isBlocked = id => (lastBlockedTracks || []).some(t => t.trackId === id);
 
+        // Length, release date and media for the drop-down, asked for when a song is opened
+        const infoCache = new Map();
+        function infoLines(id, length) {
+            const i = infoCache.get(id);
+            const secs = i ? Math.round((i.durationMs || 0) / 1000) : 0;
+            const len = secs ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : (length && length !== '-' ? length : '');
+            const [y, m] = String((i && i.releaseDate) || '').split('-');
+            const month = ['January','February','March','April','May','June','July','August','September','October','November','December'][m - 1];
+            const wait = i ? '-' : '...';
+            const line = (k, v) => `<div class="sd-line"><span>${k}</span><b>${escapeHtml(String(v || wait))}</b></div>`;
+            return line('Length', len) + line('Released', y ? (month ? month + ' ' + y : y) : '') + line('Media', i && i.media);
+        }
+        async function loadInfo(id) {
+            try {
+                const res = await fetch(eventUrl('/api/admin/track-info?id=' + id), { headers: adminHeaders() });
+                infoCache.set(id, res.ok ? await res.json() : {});
+            } catch (e) { infoCache.set(id, {}); }
+            if (openSongId === id && !dropAnimating) redrawQueue(); else if (openSongId === id) setTimeout(redrawQueue, 300);
+        }
         function soloSongHtml(s) {
             const secs = Math.round((s.durationMs || 0) / 1000);
             const length = s.duration || (secs ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : '-');
-            const bpm = bpmCache.has(s.id) ? (bpmCache.get(s.id) || '-') : '...';
+            const bpm = bpmCache.get(s.id); // the row only shows when a tempo was found
             const line = (k, v) => `<div class="sd-line"><span>${k}</span><b>${escapeHtml(String(v))}</b></div>`;
-            return `<div class="song-drop">${line('Title', s.title)}${line('Artist', s.artist)}${line('Length', length)}${line('BPM', bpm)}
+            return `<div class="song-drop">${line('Title', s.title)}${line('Artist', s.artist)}${infoLines(s.id, length)}${bpm ? line('BPM', bpm) : ''}
                 <div class="sd-actions">
                     <button type="button" data-act="now"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M7 4.5v15L20 12z"/></svg><small>Play now</small></button>
                     <button type="button" data-act="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg><small>Add to playlist</small></button>
@@ -2484,12 +2503,12 @@ body.has-player #player { position: absolute; }
                 if (openSongId) await slideDrop(false);
                 openSongId = wasOpen ? null : id;
                 redrawQueue();
-                if (openSongId) slideDrop(true);
+                if (openSongId) { slideDrop(true); loadInfo(id); }
                 if (openSongId && !bpmCache.has(id)) {
                     try {
                         const d = await (await fetch(eventUrl('/api/bpm?ids=' + id))).json();
                         if (d.bpm && id in d.bpm) { bpmCache.set(id, Number(d.bpm[id]) || 0); redrawQueue(); }
-                    } catch (err) { /* stays as ... */ }
+                    } catch (err) { /* no tempo: the row stays out */ }
                 }
                 return;
             }
