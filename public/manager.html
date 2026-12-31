@@ -1321,6 +1321,17 @@ body.has-player #player { position: absolute; }
 .sd-actions button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: none; border-radius: 8px; background: var(--hover-bg); color: var(--text); font-size: 1.3rem; cursor: pointer; }
 .sd-actions small { font-size: .72rem; font-weight: 700; }
 .sd-actions button.on { background: var(--red-action); color: #fff; }
+.sd-actions button[data-act] { border: 2px solid transparent; }
+.sd-actions button[data-act="now"] { background: rgba(29,185,84,.22); border-color: #1db954; }
+.sd-actions button[data-act="block"] { background: rgba(229,57,53,.22); border-color: #e53935; }
+.sd-actions button[data-act="block"].on { background: rgba(128,128,128,.18); border-color: transparent; }
+.sd-actions button[data-act="artist"] { background: #e53935; border-color: #e53935; color: #fff; }
+@media (max-width: 600px) {
+    .sd-actions { gap: 6px; }
+    .sd-actions button { flex: 1 1 auto; min-width: 0; gap: 2px; padding: 5px 2px; font-size: 1rem; }
+    .sd-actions small { font-size: .66rem; white-space: nowrap; }
+        @media (max-width: 340px) { .sd-actions small { font-size: .58rem; } }
+}
 </style>
 </head>
 <body>
@@ -2486,8 +2497,8 @@ body.has-player #player { position: absolute; }
                 <div class="sd-actions">
                     <button type="button" data-act="now"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M7 4.5v15L20 12z"/></svg><small>Play now</small></button>
                     <button type="button" data-act="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:currentColor;stroke:none"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg><small>Add to playlist</small></button>
-                    <button type="button" data-act="artist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 8l6 6M22 8l-6 6"/></svg><small>Block artist</small></button>
                     <button type="button" data-act="block" class="${isBlocked(s.id) ? 'on' : ''}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:1em;height:1em;vertical-align:-0.125em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM5.7 5.7l12.6 12.6"/></svg><small>${isBlocked(s.id) ? 'Unblock' : 'Block song'}</small></button>
+                    <button type="button" data-act="artist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 8l6 6M22 8l-6 6"/></svg><small>Block artist</small></button>
                 </div></div>`;
         }
 
